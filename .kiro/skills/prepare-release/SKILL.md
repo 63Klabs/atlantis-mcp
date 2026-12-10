@@ -18,11 +18,10 @@ Steps:
    - `git status --porcelain` lists only ` M CHANGELOG.md`. Untracked or other modified files mean the verify pass is not finished or committed.
    - `git diff -U0 CHANGELOG.md` shows one changed line: the top header going from `(unreleased)` to a `(YYYY-MM-DD)` date, for the same version.
 
-2. **Run the four update skills, in this order.** Activate each skill, tell it to apply its updates in the working tree and not to commit, and read its report before starting the next.
+2. **Run the three update skills, in this order.** Activate each skill, tell it to apply its updates in the working tree and not to commit, and read its report before starting the next.
    1. `audit-update-npm-packages`
-   2. `audit-update-python-packages`
-   3. `update-lambda-layers`
-   4. `update-mcp-schemas`
+   2. `update-aws-lambda-layers`
+   3. `update-mcp-schemas`
 
    Stop if a skill reports it needs a code change, for example an update that makes a test fail, or if `update-mcp-schemas` reports the upstream as unavailable (exit code 3). Do not guess at a fix.
 

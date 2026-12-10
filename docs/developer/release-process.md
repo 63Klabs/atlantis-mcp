@@ -27,7 +27,7 @@ The prepare pass runs on `dev` after the verify pass is finished and committed.
 
 1. **Date the version.** In [`CHANGELOG.md`](../../CHANGELOG.md), change the top header from `## [vX.Y.Z] (unreleased)` to `## [vX.Y.Z] (YYYY-MM-DD)` and save. Change nothing else, and do not commit yet.
 2. **Run `prepare-release`.** On your next prompt in Kiro, the `detect-release-transition` hook prints a one-line instruction to run the skill. If the hook did not fire, ask Kiro to run [`prepare-release`](../../.kiro/skills/prepare-release/SKILL.md) by hand. See [how the hook decides](#how-the-hook-decides).
-3. **Review the summary.** The skill runs four update skills in order, then every test suite, then the allow-list check, and reports what each update changed. It never commits.
+3. **Review the summary.** The skill runs three update skills in order, then every test suite, then the allow-list check, and reports what each update changed. It never commits.
 4. **Commit only allowed files.** Name them explicitly. Do not use `git add -A` or `git add .`.
 5. **Promote through every stage again.** Merge `dev → test → beta → main`, confirming Build, deploy, and PostDeploy at each stage, as in the verify pass.
 
@@ -39,7 +39,7 @@ Before it changes anything, the skill checks that the branch is `dev` and that t
 
 It then:
 
-1. Runs these skills in order, each applying its updates in the working tree without committing: `audit-update-npm-packages`, `audit-update-python-packages`, `update-lambda-layers`, and [`update-mcp-schemas`](../../.kiro/skills/update-mcp-schemas/SKILL.md).
+1. Runs these skills in order, each applying its updates in the working tree without committing: `audit-update-npm-packages`, `update-aws-lambda-layers`, and [`update-mcp-schemas`](../../.kiro/skills/update-mcp-schemas/SKILL.md).
 2. Runs every test suite, one at a time with a timeout: each Lambda function and layer, the static site, `tests/postdeploy-verify`, `tests/kiro-skills`, and the Python unit tests in `build-scripts`. It stops at the first failure.
 3. Checks the changed files against the allow-list below.
 
@@ -50,7 +50,7 @@ It then:
 | `CHANGELOG.md` | The date on the top version header |
 | `package.json`, `package-lock.json` (any directory) | Dependency updates |
 | `requirements*.txt` | Dependency updates |
-| `application-infrastructure/template.yml` | The `Mappings:` section only (the Lambda layer ARNs `update-lambda-layers` edits) |
+| `application-infrastructure/template.yml` | The `Mappings:` section only (the Lambda layer ARNs `update-aws-lambda-layers` edits) |
 | `application-infrastructure/tests/mcp-schemas/**` | The vendored schemas and `PROVENANCE.md`, written by `update-mcp-schemas` |
 
 The skill compares `git status --short` and `git diff --name-only` with this list. For `template.yml`, it also checks that every changed hunk lies between the `Mappings:` line and the next top-level key, and that only layer ARN values and the comments above them changed.

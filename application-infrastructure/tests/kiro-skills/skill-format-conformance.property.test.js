@@ -102,10 +102,8 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 13: Skill format c
 
   const discoveredSkills = discoverSkills();
 
-  // Guard against the property vacuously passing over an empty corpus - this
-  // spec requires at least the generic platform skill plus the three
-  // converted automate-* skills to exist by task 21.4 (R11.7: `skills` is not
-  // enabled until content is published).
+  // Guard against the format properties vacuously passing over an empty
+  // corpus (R11.7: `skills` is not enabled until content is published).
   test('discovers at least one authored skill under .kiro/skills/', () => {
     expect(discoveredSkills.length).toBeGreaterThan(0);
   });
@@ -163,7 +161,7 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 13: Skill format c
    * **Validates: Requirements 11.5**
    *
    * For every discovered skill whose frontmatter records a
-   * `metadata.convertedFrom` source (the converted `automate-*` skills), a
+   * `metadata.convertedFrom` source (a skill converted from a steering asset), a
    * `metadata.sourceSha256` content-identity hash must also be present and
    * look like a valid 64-character hex SHA-256 digest, so that later
    * divergence from the published steering source is detectable.
@@ -174,14 +172,14 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 13: Skill format c
       (skill) => skill.frontmatter.metadata && skill.frontmatter.metadata.convertedFrom
     );
 
-    test('at least one converted skill exists in the discovered corpus', () => {
-      // Sanity check on the test's own premise: this spec converts three
-      // automate-* steering docs into skills (task 21.3), so this half of
-      // the property must have something to exercise.
-      expect(convertedSkills.length).toBeGreaterThan(0);
-    });
-
     test('every converted skill\'s sourceSha256 is a valid hex SHA-256 digest', () => {
+      // The skills first converted from steering (the original automate-*
+      // skills) have since been replaced by skills authored directly as skills,
+      // so the corpus may hold no converted skills. The property then holds
+      // vacuously; fc.constantFrom() rejects an empty list, so skip it.
+      if (convertedSkills.length === 0) {
+        return;
+      }
       fc.assert(
         fc.property(
           fc.constantFrom(...convertedSkills.map((skill) => skill.skillName)),
