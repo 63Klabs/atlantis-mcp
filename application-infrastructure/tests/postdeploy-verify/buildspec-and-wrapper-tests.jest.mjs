@@ -9,6 +9,10 @@
  * with `bash -n`. Nothing is executed beyond `bash -n`: no network, no npm.
  *
  * Validates: Requirements 1.1, 1.2, 11.1, 11.6, 12.1, 12.2, 16.2, 16.3, 16.6
+ *
+ * 0-0-8-prune-tests-and-ensure-automation Requirements 11.7, 11.8: each install is found as the
+ * first install command after its own block's cd line, the verifier's order is install, lint,
+ * tests, and the tests/postdeploy block runs install, lint, tests, and the two all-scope audits.
  */
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -36,6 +40,33 @@ const SKIP_PARAM_SUFFIX = 'Mcp_PostDeployTestVerifySkip';
  */
 function parseBuildspec(filePath) {
   return loadYaml(fs.readFileSync(filePath, 'utf8'));
+}
+
+// 0-0-8-prune-tests-and-ensure-automation: the exact lines of each block in pre_build
+const STATIC_CD = 'cd "$CODEBUILD_SRC_DIR/application-infrastructure/src/static"';
+const VERIFIER_CD = 'cd "$CODEBUILD_SRC_DIR/application-infrastructure/tests/postdeploy-verify"';
+// >! Exact string: includes('tests/postdeploy') would also match the Verifier's own path
+const POSTDEPLOY_CD = 'cd "$CODEBUILD_SRC_DIR/application-infrastructure/tests/postdeploy"';
+const ROOT_CD = 'cd "$CODEBUILD_SRC_DIR"';
+const INSTALL = 'npm ci --include=dev --ignore-scripts';
+const AUDIT_CRITICAL = 'npm audit --include=dev --audit-level=critical';
+const AUDIT_HIGH = 'npm audit --include=dev --audit-level=high || echo "WARN: npm audit (all scopes) found high-severity advisories; see Dependabot alerts"';
+
+/**
+ * Index of the first install command (`npm ci` or `npm install`) after a block's cd line and
+ * before the block's closing cd to the repository root. Returns -1 when the block has none.
+ *
+ * @param {string[]} commands - pre_build commands in order
+ * @param {number} cdIndex - Index of the block's cd line
+ * @returns {number} Index of the install command, or -1
+ */
+function installAfter(commands, cdIndex) {
+  for (let i = cdIndex + 1; i < commands.length && commands[i] !== ROOT_CD; i += 1) {
+    if (/^npm (ci|install)\b/.test(commands[i])) {
+      return i;
+    }
+  }
+  return -1;
 }
 
 /**
@@ -78,36 +109,31 @@ describe('post-deploy buildspec (design section 10)', () => {
     expect(typeof spec.env.variables.VERIFY_SKIP).toBe('string');
   });
 
-  it('installs the Verifier package with npm ci --include=dev, after the static site', () => {
-    const staticCd = preBuildCommands.findIndex((c) => c.includes('application-infrastructure/src/static'));
-    const staticInstall = preBuildCommands.findIndex((c) => c.startsWith('npm install --include=dev'));
+  it('installs the static site and the Verifier with npm ci --ignore-scripts, each after its own cd', () => {
+    const staticCd = preBuildCommands.indexOf(STATIC_CD);
+    const verifierCd = preBuildCommands.indexOf(VERIFIER_CD);
     const staticAudit = preBuildCommands.findIndex((c) => c.startsWith('npm audit --omit=dev'));
-    const verifierCd = preBuildCommands.findIndex((c) =>
-      c.includes('application-infrastructure/tests/postdeploy-verify')
-    );
-    const verifierInstall = preBuildCommands.findIndex((c) => c === 'npm ci --include=dev');
-
-    [staticCd, staticInstall, staticAudit, verifierCd, verifierInstall].forEach((i) => {
+    [staticCd, verifierCd, staticAudit].forEach((i) => {
       expect(i).toBeGreaterThanOrEqual(0);
     });
+    expect(preBuildCommands[installAfter(preBuildCommands, staticCd)]).toBe(INSTALL);
+    expect(preBuildCommands[installAfter(preBuildCommands, verifierCd)]).toBe(INSTALL);
     expect(verifierCd).toBeGreaterThan(staticAudit);
+  });
+  it('lints, then tests the Verifier after its install, and returns to the repository root', () => {
+    const verifierCd = preBuildCommands.indexOf(VERIFIER_CD);
+    const verifierInstall = installAfter(preBuildCommands, verifierCd);
     expect(verifierInstall).toBeGreaterThan(verifierCd);
-  });
-
-  it('runs the Verifier tests after the install, and returns to the repository root', () => {
-    const verifierInstall = preBuildCommands.findIndex((c) => c === 'npm ci --include=dev');
-    const verifierTests = preBuildCommands.findIndex(
-      (c, i) => i > verifierInstall && /^NODE_ENV=test npm test$/.test(c)
-    );
-    expect(verifierTests).toBe(verifierInstall + 1);
-    expect(preBuildCommands[preBuildCommands.length - 1]).toBe('cd "$CODEBUILD_SRC_DIR"');
-
+    expect(preBuildCommands[verifierInstall + 1]).toBe('npm run lint');
+    expect(preBuildCommands[verifierInstall + 2]).toBe('NODE_ENV=test npm test');
+    expect(preBuildCommands[preBuildCommands.length - 1]).toBe(ROOT_CD);
     // The static site's own tests run first, so the Verifier's step is the later one
-    const staticTests = preBuildCommands.findIndex((c) => /^NODE_ENV=test npm test$/.test(c));
+    const staticTests = preBuildCommands.findIndex(
+      (c, i) => i > preBuildCommands.indexOf(STATIC_CD) && /^NODE_ENV=test npm test$/.test(c)
+    );
     expect(staticTests).toBeGreaterThanOrEqual(0);
-    expect(staticTests).toBeLessThan(verifierTests);
+    expect(staticTests).toBeLessThan(verifierInstall + 2);
   });
-
   it('runs the Verifier test step in pre_build, which precedes build', () => {
     const phaseOrder = Object.keys(spec.phases);
     expect(phaseOrder.indexOf('pre_build')).toBeGreaterThanOrEqual(0);
@@ -119,23 +145,22 @@ describe('post-deploy buildspec (design section 10)', () => {
   // 0-0-8-revive-postdeploy-tests: cross-guard for the tests/postdeploy block (revive D12).
   // That package cannot notice its own removal from the buildspec, so this package checks it.
   it('runs the tests/postdeploy suites after the Verifier tests, as the last pre_build block', () => {
-    // >! Exact match: includes('tests/postdeploy') would also match the Verifier's own path
-    const postdeployCd = preBuildCommands.indexOf(
-      'cd "$CODEBUILD_SRC_DIR/application-infrastructure/tests/postdeploy"'
-    );
-    const verifierInstall = preBuildCommands.findIndex((c) => c === 'npm ci --include=dev');
-    expect(preBuildCommands[verifierInstall + 1]).toBe('NODE_ENV=test npm test');
-    expect(postdeployCd).toBeGreaterThan(verifierInstall + 1);
-    expect(preBuildCommands.slice(postdeployCd, postdeployCd + 4)).toEqual([
-      'cd "$CODEBUILD_SRC_DIR/application-infrastructure/tests/postdeploy"',
-      'npm ci --include=dev',
+    const postdeployCd = preBuildCommands.indexOf(POSTDEPLOY_CD);
+    const verifierInstall = installAfter(preBuildCommands, preBuildCommands.indexOf(VERIFIER_CD));
+    expect(preBuildCommands[verifierInstall + 2]).toBe('NODE_ENV=test npm test');
+    expect(postdeployCd).toBeGreaterThan(verifierInstall + 2);
+    expect(preBuildCommands.slice(postdeployCd, postdeployCd + 7)).toEqual([
+      POSTDEPLOY_CD,
+      INSTALL,
+      'npm run lint',
       'NODE_ENV=test npm test',
-      'cd "$CODEBUILD_SRC_DIR"'
+      AUDIT_CRITICAL,
+      AUDIT_HIGH,
+      ROOT_CD
     ]);
-    expect(postdeployCd + 4).toBe(preBuildCommands.length);
+    expect(postdeployCd + 7).toBe(preBuildCommands.length);
   });
 });
-
 describe('main buildspec (design section 10)', () => {
   let ssmCommands;
 

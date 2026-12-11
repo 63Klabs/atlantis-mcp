@@ -319,36 +319,36 @@ A test-stage pipeline run took 6 to 10 minutes in recent executions.
     - Stage by path; commit: `0-0-8-prune-tests-and-ensure-automation: phase 3 C6, lint the verifier, postdeploy-scripts, and tests/postdeploy`
     - _Requirements: 1.2, 18.11_
 
-- [ ] 15. C7: buildspecs, buildspec tests, Dependabot, and the Guard test (Phase 3, needs revive)
-  - [ ] 15.1 `buildspec.yml`
+- [x] 15. C7: buildspecs, buildspec tests, Dependabot, and the Guard test (Phase 3, needs revive)
+  - [x] 15.1 `buildspec.yml`
     - Insert the Python unit tests item, then the repo-checks entry, directly before the comment block that introduces `write_release_version.py` and so before the Function loop (Design 3.5, OD3), each with the Marker comment and its `# >!` comments
     - Add the two all-scope audit lines to both loops, after `NODE_ENV=test npm test || exit 1` and before the `rm -rf` line, the critical one with `|| exit 1` (Design 3.5)
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 12.2, 12.3_
-  - [ ] 15.2 `buildspec-postdeploy.yml`
+  - [x] 15.2 `buildspec-postdeploy.yml`
     - Rewrite the static, verifier, and revive blocks as in Design 3.7, keeping revive's `echo` and `cd` lines, the block order, the `build` phase, and the last `pre_build` command
     - _Requirements: 11.2, 11.3, 11.4, 11.5, 11.6, 11.9, 12.1, 12.4, 12.5_
-  - [ ] 15.3 Buildspec tests
+  - [x] 15.3 Buildspec tests
     - In `tests/postdeploy-verify/buildspec-and-wrapper-tests.jest.mjs`, add the constants and `installAfter` helper and replace the two tests as in Design 3.7; update revive's cross-guard to the Requirement 11.4 sequence, keeping its exact `cd` match and position check
     - Update revive's buildspec suite in `tests/postdeploy` (as named on `origin/test`) to the same sequence; keep its other tests. Add Requirement 11.7 and 11.8 to each file's `Validates:` line
     - _Requirements: 11.7, 11.8_
-  - [ ] 15.4 Dependabot
+  - [x] 15.4 Dependabot
     - Replace `.github/dependabot.yml` with the file in Design 3.9: a weekly `github-actions` block for `/` and one weekly `npm` block with the 12 directories and `group-by: dependency-name`; no `pip` block
     - _Requirements: 13.1, 13.2, 13.3, 13.4_
-  - [ ] 15.5 Guard test
+  - [x] 15.5 Guard test
     - Create `application-infrastructure/tests/repo-checks/helpers/pipeline-guard-rules.mjs` (rules G1 to G9 as pure functions) and `pipeline-guard.jest.mjs` (header with `Validates:`, inputs, `SKIP_CALL`, `MANUAL_TESTS`, the `repository` block with floors, including a test file in every one of the 12 packages) as in Design 3.11. G2 also checks that the Python item and then the repo-checks `cd` line come before `write_release_version.py` and the Function loop
     - File reads only: no child process, no network, no test runner; YAML through the pinned `js-yaml`; the root by relative path
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.8, 15.9, 15.11_
-  - [ ] 15.6 Guard fixtures
+  - [x] 15.6 Guard fixtures
     - Add the `rule fixtures` block: one failing fixture per rule from the Design 3.11 table (including the repo-checks entry after the Layer loop for G2) and the passing `process.exit(0);` fixture for G6. Every failure line names the file, the rule, and `docs/developer/testing.md`
     - _Requirements: 15.10_
-  - [ ] 15.7 Checks
+  - [x] 15.7 Checks
     - Both buildspecs and `dependabot.yml` parse as YAML; the repo-checks, verifier, and `tests/postdeploy` suites pass
     - Mutation checks (Design 3.11), each on a file with no other uncommitted change and restored with `git restore`: remove `|| exit 1` from the Function loop's test line (G5 fails); add `application-infrastructure/tests/scratch/a.test.js` (G3 fails; delete it); remove the `tests/repo-checks` line from `dependabot.yml` (G1 fails); change the verifier install to `npm ci --include=dev` (G8 and the verifier's buildspec test fail); move the repo-checks entry after the Layer loop (G2 fails)
     - Revive-block deletion check (Design 3.7): delete revive's block from a working copy; both guards and the Guard test fail; `git restore`
     - Local all-scope audit (Design 3.8): `npm audit --include=dev --audit-level=critical` exits 0 in all 12 packages. A critical advisory: record it and stop; add no override (Requirement 12.6)
     - Dependabot validation once (R10); record the result and that SchemaStore is community-maintained
     - _Requirements: 12.6, 15.10, 20.1, 20.2_
-  - [ ] 15.8 Scan and commit
+  - [x] 15.8 Scan and commit
     - Stage by path; commit: `0-0-8-prune-tests-and-ensure-automation: phase 3 C7, Build and PostDeploy gates, Dependabot for all packages, pipeline guard test`
     - _Requirements: 1.2, 18.11_
 

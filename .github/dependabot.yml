@@ -1,19 +1,33 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
-# https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
-
+# Dependabot version updates for this repository.
+# GitHub reads this file from the default branch (main) only.
+# Options: https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference
+# Every directory with a package.json must be listed below; the guard test in
+# application-infrastructure/tests/repo-checks fails when one is missing.
 version: 2
 updates:
-
-  # Maintain dependencies for GitHub Actions
-  # - package-ecosystem: "github-actions"
-  #   directory: "/"
-  #   schedule:
-  #     interval: "weekly"
-
-  # Maintain dependencies for npm
-  - package-ecosystem: "npm"
-    directory: "/application-infrastructure/src/"
+  # SHA-pinned actions in .github/workflows/
+  - package-ecosystem: "github-actions"
+    directory: "/"
     schedule:
       interval: "weekly"
+  # One npm block for all 12 package directories. group-by: dependency-name opens one
+  # pull request per dependency across the listed directories (version updates only).
+  - package-ecosystem: "npm"
+    directories:
+      - "/application-infrastructure/src/lambda/auth-function"
+      - "/application-infrastructure/src/lambda/cleanup-function"
+      - "/application-infrastructure/src/lambda/doc-indexer"
+      - "/application-infrastructure/src/lambda/read-function"
+      - "/application-infrastructure/src/lambda/s3-vectors-provisioner"
+      - "/application-infrastructure/src/lambda/layers/doc-ai-common"
+      - "/application-infrastructure/src/lambda/layers/search-common"
+      - "/application-infrastructure/src/lambda/layers/tier-common"
+      - "/application-infrastructure/src/static"
+      - "/application-infrastructure/tests/postdeploy"
+      - "/application-infrastructure/tests/postdeploy-verify"
+      - "/application-infrastructure/tests/repo-checks"
+    schedule:
+      interval: "weekly"
+    groups:
+      npm-by-dependency:
+        group-by: dependency-name

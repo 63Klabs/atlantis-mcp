@@ -454,7 +454,35 @@ Check that the suite follows the page: the redirect delay `2000` in `public/logi
 - Lockfiles: `npm install --include=dev` once in each package (additions only: +707 and +714 lines, no existing version changed), then `rm -rf node_modules && npm ci --include=dev --ignore-scripts` exit 0 in both.
 - Results: both `npm run lint` exit 0. Verifier `Test Suites: 16 passed`, `Tests: 953 passed` (unchanged, as in revive's record); `tests/postdeploy` `Test Suites: 24 passed`, `Tests: 138 passed` (unchanged), which run scripts `01` to `04` against stubs and so show the script fixes change no output. The assertion-keyword diff of Design 3.6 prints only the `describe(` line whose indentation changed, as a whitespace change that keeps the call; for the verifier package it prints nothing.
 
-#### Mutation checks
+#### Build and PostDeploy gates, Dependabot, Guard test (C7, task 15)
+
+**Buildspec edits.** `buildspec.yml` `pre_build` now runs, in order: `ls -l -a`; the Python unit tests entry; the repo-checks entry (`echo`, `cd`, `npm ci --include=dev --ignore-scripts`, `npm run lint`, `NODE_ENV=test npm test`, the critical audit, the high warn audit, `rm -rf node_modules`, `cd "$CODEBUILD_SRC_DIR"`); `write_release_version.py`; the Function loop; the Layer loop; then the SSM calls (OD3). Both loops gained the two all-scope audit lines after `NODE_ENV=test npm test || exit 1` (`|| exit 1` on the critical one, `|| echo "WARN…` on the high one). `git diff --numstat` for the file: 38 added, 0 removed. `buildspec-postdeploy.yml`: the static, verifier, and revive blocks are rewritten as in Design 3.7 (the static block's `npm audit fix --force --omit=dev` and `npm audit --omit=dev --audit-level=high` are unchanged); the block order, the `build` phase, and the last `pre_build` command (`cd "$CODEBUILD_SRC_DIR"`) are unchanged; each edited block, revive's included, has the Marker comment. All three files parse as YAML.
+
+**Design correction found while testing (see Deviations).** A single-line list item `- npm audit --include=dev --audit-level=high || echo "WARN: npm audit …"` parses as a one-key YAML mapping, because the plain scalar contains `: `. CodeBuild would not read it as a command. The four single-line WARN items (one in `buildspec.yml`, three in `buildspec-postdeploy.yml`) are therefore single-quoted: `- 'npm audit … || echo "WARN: npm audit (all scopes) …"'`. The multi-line loop entries are block scalars and need no quoting. Both buildspecs now parse with every `pre_build` command a string, and Guard rule G5 fails on a non-string command entry.
+
+**Buildspec tests.** `tests/postdeploy-verify/buildspec-and-wrapper-tests.jest.mjs` has the constants and the `installAfter` helper; the two install and test-order tests find each install as the first install after its own block's `cd`; the verifier's order is install, lint, tests; the last command is `cd "$CODEBUILD_SRC_DIR"`; the cross-guard checks the seven-command sequence of Requirement 11.4 from its exact `cd`, after the verifier's tests and last in `pre_build`. `tests/postdeploy/unit/buildspec-structure-tests.jest.mjs` has the same seven-command block and the verifier's `cd`+3 position. Both `Validates:` lines name Requirements 11.7 and 11.8. Results: verifier file `Tests: 17 passed`, revive suite `Tests: 14 passed`, both lint clean.
+
+**Dependabot.** `.github/dependabot.yml` is the file of Design 3.9: a weekly `github-actions` block for `/` and one weekly `npm` block with the 12 directories and `group-by: dependency-name`; no `pip` block. One-off schema check (not committed), from `tests/postdeploy-verify` with its `ajv` and `js-yaml`: the schema `https://json.schemastore.org/dependabot-2.0.json` (draft-07, 52583 bytes; the URL answers 301 to `www.schemastore.org`, followed with `curl -L`, one download) accepted the file: `version 2 valid true []`. A negative control with `interval: "bogus"` was invalid. SchemaStore is community-maintained, not GitHub's.
+
+Nothing on GitHub changes when `dev` or `test` is pushed. Whether GitHub accepts the file, whether the weekly version-update jobs run and succeed, and how many pull requests they open can be checked only after the owner pushes `main` to GitHub. The read-only check for after that push: `gh api repos/63Klabs/atlantis-mcp/actions/runs`, looking at event `dynamic` runs named `npm_and_yarn in …` and the new GitHub Actions job (an owner check, or a later agent check when the owner asks).
+
+**Guard test.** `tests/repo-checks/helpers/pipeline-guard-rules.mjs` (rules G1 to G9 as pure functions) and `tests/repo-checks/pipeline-guard.jest.mjs` (header with `Validates:`, `SKIP_CALL`, `MANUAL_TESTS` with the one doc-ai smoke entry, the `rule fixtures` block of 26 tests, and the `repository` block with the floors: 12 package directories, both buildspecs with a non-empty `pre_build`, a test file in every package). It reads files only (`readFileSync`, `readdirSync`, `existsSync`), parses YAML with the pinned `js-yaml`, and resolves the root by relative path. The package now reports `Test Suites: 2 passed`, `Tests: 33 passed` (4 skill-format, 29 guard); `npm run lint` exits 0. The real files pass every rule, with `MANUAL_TESTS` holding exactly `doc-ai-smoke.jest.js`.
+
+**Mutation checks** (each on a copy of the file restored afterwards from the copy, because `buildspec.yml`, `buildspec-postdeploy.yml`, and `dependabot.yml` carry this commit's uncommitted edits, so `git restore` would have discarded them; after each, the file was byte-identical to the working copy):
+
+| Mutation | Result |
+|----------|--------|
+| `|| exit 1` removed from the Function loop's test line | Guard: 1 failed, `G5 Gating suffixes: a gating line in a multi-line entry must end with || exit 1: NODE_ENV=test npm test` |
+| the same for the Layer loop | Guard: 1 failed, the same `G5` line |
+| `application-infrastructure/tests/scratch/a.test.js` added (then deleted) | Guard: 1 failed, `G3 … test file is outside every package` |
+| the `tests/repo-checks` line removed from `dependabot.yml` | Guard: 1 failed, `G1 … /application-infrastructure/tests/repo-checks has a package.json but is not in the npm directories list` |
+| the verifier install changed to `npm ci --include=dev` | Guard: 1 failed (`G8`); verifier buildspec test: 1 failed ("installs the static site and the Verifier with npm ci --ignore-scripts, each after its own cd") |
+| the repo-checks entry moved after the Layer loop | Guard: 1 failed (`G2 … must run the Python unit tests, then the repo-checks block, then write_release_version.py, then the Function loop, then the Layer loop`) |
+| revive's block deleted from `buildspec-postdeploy.yml` | Guard: 1 failed (`G2 … has no exact line cd "$CODEBUILD_SRC_DIR/application-infrastructure/tests/postdeploy"`); verifier cross-guard: 1 failed; revive's `buildspec-structure` suite: 4 failed |
+
+**Local all-scope audit** (`npm audit --include=dev --audit-level=critical`): exit 0 in all 12 packages (the eight Lambda packages in the gate runs of C1 and C2, the four others now); `--audit-level=high` also exits 0 in the four others, so no `WARN` line is expected from them.
+
+#### Mutation checks (other)
 
 Not reached.
 
@@ -481,5 +509,7 @@ Not reached. Fix pushes: none. Cap used: 0 of 3.
 - The `process.exit(0)` block line numbers in Requirement 5.5, Design 3.1, and task 8.3 now read `:4-7` (the earlier deviation above is fixed in the spec files; the edit to `index.test.js` itself was already correct).
 - New tests created in task 8.4 are `*.test.js`, not `*.jest.mjs`: the Lambda packages discover only `*.test.js` until task 9, and the design is silent on the name before it (the Probe file of Requirement 4.1 follows the same rule).
 - Task 11.1: Design 3.6 names the unused `basename` import as the only change to `tests/helpers/load-page.mjs`. The file also needed one single-quote fix and the removal of two unused `eslint-disable no-new-func` directives to pass `--max-warnings 0`. No assertion or logic changed.
+- Task 15.1 and 15.2: Design 3.5 and 3.7 write the single-line WARN items as plain YAML scalars. They parse as mappings (the `: ` in `"WARN: npm audit …"`), so the four single-line items are single-quoted. The command text is unchanged. Guard rule G5 now also fails on a non-string command entry.
+- Task 15.7: the mutation checks restore files from a copy, not with `git restore`, because the three files carry the uncommitted C7 edits.
 - Task 8.4 edited one file outside this spec's directory, as OD6 allows: the handoff note in `.kiro/specs/0-0-8-check-bucket-access-tag/ISSUE.md` (appended section, no existing text changed).
 - The Allow tests (5) are handed off by naming them in the Coverage map, as the design says; that spec's `ISSUE.md` already lists the skipped file as a test to update. The `IndexPriority` cases are listed in the note, which the owner asked for (OD6).

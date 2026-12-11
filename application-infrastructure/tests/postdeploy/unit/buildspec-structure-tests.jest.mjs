@@ -1,5 +1,7 @@
 // Unit tests for buildspec-postdeploy.yml structure
 // Validates: Requirements 1.1, 1.2, 1.3, 1.4, 9.1, 9.4
+// 0-0-8-prune-tests-and-ensure-automation Requirements 11.4, 11.8: install without scripts, lint, tests,
+// and the two all-scope audits, in that order
 
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import fs from 'node:fs';
@@ -57,8 +59,11 @@ describe('buildspec-postdeploy.yml structure', () => {
     const POSTDEPLOY_CD = 'cd "$CODEBUILD_SRC_DIR/application-infrastructure/tests/postdeploy"';
     const POSTDEPLOY_BLOCK = [
       POSTDEPLOY_CD,
-      'npm ci --include=dev',
+      'npm ci --include=dev --ignore-scripts',
+      'npm run lint',
       'NODE_ENV=test npm test',
+      'npm audit --include=dev --audit-level=critical',
+      'npm audit --include=dev --audit-level=high || echo "WARN: npm audit (all scopes) found high-severity advisories; see Dependabot alerts"',
       'cd "$CODEBUILD_SRC_DIR"'
     ];
     let preBuild;
@@ -73,18 +78,19 @@ describe('buildspec-postdeploy.yml structure', () => {
 
     it('runs the post-deploy script tests as consecutive commands', () => {
       expect(start).toBeGreaterThanOrEqual(0);
-      expect(preBuild.slice(start, start + 4)).toEqual(POSTDEPLOY_BLOCK);
+      expect(preBuild.slice(start, start + POSTDEPLOY_BLOCK.length)).toEqual(POSTDEPLOY_BLOCK);
     });
 
     it('runs them after the verifier tests', () => {
       const verifierCd = preBuild.indexOf(VERIFIER_CD);
       expect(verifierCd).toBeGreaterThanOrEqual(0);
-      expect(preBuild[verifierCd + 2]).toBe('NODE_ENV=test npm test');
-      expect(start).toBeGreaterThan(verifierCd + 2);
+      // The verifier's block is cd, install, lint, tests
+      expect(preBuild[verifierCd + 3]).toBe('NODE_ENV=test npm test');
+      expect(start).toBeGreaterThan(verifierCd + 3);
     });
 
     it('runs them last in pre_build', () => {
-      expect(start + 4).toBe(preBuild.length);
+      expect(start + POSTDEPLOY_BLOCK.length).toBe(preBuild.length);
     });
 
     it('labels the block for the build log', () => {

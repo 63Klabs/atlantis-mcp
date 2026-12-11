@@ -54,6 +54,30 @@ phases:
 
       - ls -l -a
 
+      # 0-0-8-prune-tests-and-ensure-automation
+      # Release-script unit tests (stdlib unittest, no install). A failure stops the build here,
+      # before any SSM parameter is written. test_detect_release_transition.py needs git on PATH.
+      - PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s application-infrastructure/build-scripts -p 'test_*.py'
+
+      # 0-0-8-prune-tests-and-ensure-automation
+      # Repository checks: skill format conformance and the pipeline guard test. Each list item
+      # fails the build on its own; the guard test reads both buildspecs and dependabot.yml.
+      # Runs before the Lambda loops, which delete each package's tests/ directory, so the
+      # guard test scans the full source.
+      - echo "--- Testing Repository Checks ---"
+      - cd "$CODEBUILD_SRC_DIR/application-infrastructure/tests/repo-checks"
+      # >! Install scripts are disabled: dev tools here run with the Build role's credentials.
+      - npm ci --include=dev --ignore-scripts
+      - npm run lint
+      - NODE_ENV=test npm test
+      # >! All-scope audit: gate on critical, warn on high. --include=dev is required because
+      # >! NODE_ENV=production makes npm audit skip dev dependencies.
+      - npm audit --include=dev --audit-level=critical
+      - 'npm audit --include=dev --audit-level=high || echo "WARN: npm audit (all scopes) found high-severity advisories; see Dependabot alerts"'
+      # Keep this package's node_modules out of the Build artifact (application-infrastructure/**/*)
+      - rm -rf node_modules
+      - cd "$CODEBUILD_SRC_DIR"
+
       # Generate release-version.js for each Lambda function
       # This must run before the per-function loop so the generated file is present
       # when each function's tests run (Requirement 2.1)
@@ -84,6 +108,13 @@ phases:
           # >! CodeBuild judges a multi-line entry by its last command, so a command in the
           # >! middle of this loop fails the build only through its own `|| exit 1`.
           NODE_ENV=test npm test || exit 1
+
+          # 0-0-8-prune-tests-and-ensure-automation
+          # >! All-scope audit while dev dependencies are still installed: they run with the Build
+          # >! role's credentials. Gate on critical, warn on high. --include=dev is required because
+          # >! NODE_ENV=production makes npm audit skip dev dependencies.
+          npm audit --include=dev --audit-level=critical || exit 1
+          npm audit --include=dev --audit-level=high || echo "WARN: npm audit (all scopes) found high-severity advisories; see Dependabot alerts"
 
           # Clean up test artifacts and reinstall only production dependencies to reduce Lambda package size
           rm -rf __tests__ tests coverage node_modules
@@ -123,6 +154,13 @@ phases:
               # >! CodeBuild judges a multi-line entry by its last command, so a command in the
               # >! middle of this loop fails the build only through its own `|| exit 1`.
               NODE_ENV=test npm test || exit 1
+
+              # 0-0-8-prune-tests-and-ensure-automation
+              # >! All-scope audit while dev dependencies are still installed: they run with the Build
+              # >! role's credentials. Gate on critical, warn on high. --include=dev is required because
+              # >! NODE_ENV=production makes npm audit skip dev dependencies.
+              npm audit --include=dev --audit-level=critical || exit 1
+              npm audit --include=dev --audit-level=high || echo "WARN: npm audit (all scopes) found high-severity advisories; see Dependabot alerts"
 
               # Clean up test artifacts and reinstall only production dependencies to reduce Lambda package size
               rm -rf __tests__ tests coverage node_modules

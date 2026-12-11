@@ -45,10 +45,13 @@ phases:
       # Static Site: install dependencies, run jsdom tests, and audit before
       # the doc-generation build runs. The static site is a self-contained
       # resource with its own package.json, .nvmrc, and node_modules.
+      # 0-0-8-prune-tests-and-ensure-automation: lockfile install without install scripts, lint, all-scope audit
       - echo "--- Building and Testing Static Site ---"
       - cd "$CODEBUILD_SRC_DIR/application-infrastructure/src/static"
-      # Install dev dependencies so we can run tests
-      - npm install --include=dev
+      # >! Install dev dependencies from the lockfile with install scripts disabled: dev tools run with
+      # >! the PostDeploy role's credentials. NODE_ENV=production requires --include=dev.
+      - npm ci --include=dev --ignore-scripts
+      - npm run lint
       # Run tests under the test environment
       - NODE_ENV=test npm test
       # >! FAIL the build if npm audit has vulnerabilities it can't fix.
@@ -57,22 +60,38 @@ phases:
       # >! Gate on production dependencies only; dev deps are not deployed and their
       # >! advisories must not fail the build. Matches the --omit=dev audit fix above.
       - npm audit --omit=dev --audit-level=high
+      # >! All-scope audit: gate on critical, warn on high. --include=dev is required because
+      # >! NODE_ENV=production makes npm audit skip dev dependencies.
+      - npm audit --include=dev --audit-level=critical
+      - 'npm audit --include=dev --audit-level=high || echo "WARN: npm audit (all scopes) found high-severity advisories; see Dependabot alerts"'
       - cd "$CODEBUILD_SRC_DIR"
 
       # Post-deploy verifier: install its pinned test dependencies and run its tests
       # before any post-deploy script runs (NODE_ENV=production requires --include=dev)
+      # 0-0-8-prune-tests-and-ensure-automation: install scripts off, lint (this package and postdeploy-scripts), all-scope audit
       - echo "--- Testing Post-Deploy Verifier ---"
       - cd "$CODEBUILD_SRC_DIR/application-infrastructure/tests/postdeploy-verify"
-      - npm ci --include=dev
+      # >! Install scripts are disabled: dev tools run with the PostDeploy role's credentials.
+      - npm ci --include=dev --ignore-scripts
+      - npm run lint
       - NODE_ENV=test npm test
+      # >! All-scope audit, as in the static site block.
+      - npm audit --include=dev --audit-level=critical
+      - 'npm audit --include=dev --audit-level=high || echo "WARN: npm audit (all scopes) found high-severity advisories; see Dependabot alerts"'
       - cd "$CODEBUILD_SRC_DIR"
 
       # Post-deploy scripts: install pinned test dependencies and test the scripts and
       # helpers before any of them runs (NODE_ENV=production requires --include=dev)
+      # 0-0-8-prune-tests-and-ensure-automation: install scripts off, lint, all-scope audit (block owned by 0-0-8-revive-postdeploy-tests)
       - echo "--- Testing Post-Deploy Scripts ---"
       - cd "$CODEBUILD_SRC_DIR/application-infrastructure/tests/postdeploy"
-      - npm ci --include=dev
+      # >! Install scripts are disabled: dev tools run with the PostDeploy role's credentials.
+      - npm ci --include=dev --ignore-scripts
+      - npm run lint
       - NODE_ENV=test npm test
+      # >! All-scope audit, as in the static site block.
+      - npm audit --include=dev --audit-level=critical
+      - 'npm audit --include=dev --audit-level=high || echo "WARN: npm audit (all scopes) found high-severity advisories; see Dependabot alerts"'
       - cd "$CODEBUILD_SRC_DIR"
 
   build:
