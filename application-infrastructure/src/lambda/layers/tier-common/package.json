@@ -4,7 +4,7 @@
   "description": "Shared Lambda Layer holding the one rule for reading a user's tier end date (effective tier, expiry state, remembered lower tier). Consumed by the read-function and auth-function.",
   "main": "nodejs/effective-tier.js",
   "scripts": {
-    "test": "jest --passWithNoTests",
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --passWithNoTests",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix"
   },

@@ -230,16 +230,16 @@ A test-stage pipeline run took 6 to 10 minutes in recent executions.
     - Stage the deleted, edited, and new paths, `VERIFICATION.md`, and `.kiro/specs/0-0-8-check-bucket-access-tag/ISSUE.md` by explicit path; confirm no Revive file and no other spec's file is staged. Commit through R1: `0-0-8-prune-tests-and-ensure-automation: phase 3 C1, prune dead tests and map the skipped suites`
     - _Requirements: 1.2, 1.6, 1.9, 18.11, 23.4_
 
-- [ ] 9. C2: Lambda packages discover `*.jest.mjs` (Phase 3, window-safe)
-  - [ ] 9.1 Change the configs and scripts
+- [x] 9. C2: Lambda packages discover `*.jest.mjs` (Phase 3, window-safe)
+  - [x] 9.1 Change the configs and scripts
     - In all 8 Lambda `jest.config.js` files, set `testMatch` to `['**/tests/**/*.test.js', '**/tests/**/*.jest.mjs']` (Design 3.3)
     - In all 8 `package.json` files, set `test` to `node --experimental-vm-modules ./node_modules/jest/bin/jest.js`, with `--passWithNoTests` in `s3-vectors-provisioner` and the three layers; edit with a single-line replacement so key order stays. No lockfile change. Rename no `*.test.js` file
     - _Requirements: 7.1, 7.2, 7.3, 7.5_
-  - [ ] 9.2 Check counts and the discovery probe
+  - [x] 9.2 Check counts and the discovery probe
     - Run the Lambda part of R2: each package's counts equal its C1 count, 0 failed
     - Create `LAMBDA/layers/tier-common/tests/unit/esm-discovery-probe.jest.mjs` with one passing test importing from `@jest/globals`, run the package, confirm one more suite, delete the file, confirm `git status` shows nothing for it. Record the result
     - _Requirements: 7.4_
-  - [ ] 9.3 Scan and commit
+  - [x] 9.3 Scan and commit
     - Stage the 16 files by path; commit through R1: `0-0-8-prune-tests-and-ensure-automation: phase 3 C2, Lambda packages discover *.jest.mjs`
     - _Requirements: 1.2, 18.11_
 

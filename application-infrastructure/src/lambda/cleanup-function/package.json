@@ -4,7 +4,7 @@
   "description": "Cleanup Lambda function for 63Klabs Atlantis MCP Server - Removes orphaned Cognito accounts on DynamoDB TTL deletions",
   "main": "index.js",
   "scripts": {
-    "test": "jest",
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix"
   },

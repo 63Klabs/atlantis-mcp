@@ -4,7 +4,7 @@
   "description": "Shared Lambda Layer for search normalization (tokenize/normalize, stop words, length policy). Consumed by the read-function and doc-indexer.",
   "main": "nodejs/index.js",
   "scripts": {
-    "test": "jest --passWithNoTests",
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --passWithNoTests",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix"
   },

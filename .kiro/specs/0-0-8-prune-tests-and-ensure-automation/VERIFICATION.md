@@ -374,6 +374,27 @@ Local gate before C1 (Lambda part of R2 with the all-scope critical audit; every
 
 ### Discovery probe, rename check, lint listing for postdeploy-scripts, mutation checks
 
+#### Discovery probe (C2, task 9.2)
+
+C2 changed `testMatch` to `['**/tests/**/*.test.js', '**/tests/**/*.jest.mjs']` in the 8 Lambda `jest.config.js` files and `test` to `node --experimental-vm-modules ./node_modules/jest/bin/jest.js` in the 8 `package.json` files (`--passWithNoTests` kept in `s3-vectors-provisioner` and the three layers). Each file changed by one line; no lockfile and no `*.test.js` file changed.
+
+Per-package counts after C2 equal the C1 counts, with 0 failed, and every lint, production audit, and all-scope critical audit exits 0:
+
+| Package | Suites | Tests |
+|---------|--------|-------|
+| auth-function | 45 passed of 45 | 559 passed of 559 |
+| cleanup-function | 2 passed of 2 | 18 passed of 18 |
+| doc-indexer | 36 passed of 36 | 561 passed of 561 |
+| read-function | 201 passed of 201 | 2397 passed of 2397 |
+| s3-vectors-provisioner | 2 passed of 2 | 36 passed of 36 |
+| layers/doc-ai-common | 12 passed of 12 | 247 passed of 247 |
+| layers/search-common | 3 passed of 3 | 40 passed of 40 |
+| layers/tier-common | 2 passed of 2 | 169 passed of 169 |
+
+Probe: `layers/tier-common/tests/unit/esm-discovery-probe.jest.mjs` (one passing test importing `describe`, `it`, `expect` from `@jest/globals`) was created, `npm test` reported `Test Suites: 3 passed, 3 total` and `Tests: 170 passed, 170 total` (169 plus one) with `PASS tests/unit/esm-discovery-probe.jest.mjs`, then the file was deleted. After the deletion the package reports `Test Suites: 2 passed, 2 total` and `Tests: 169 passed`, and `git status --short` shows no probe file.
+
+#### Rename check, lint listing for postdeploy-scripts, mutation checks
+
 Not reached.
 
 ### Dependabot local validation
