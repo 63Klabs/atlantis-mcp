@@ -373,46 +373,46 @@ A test-stage pipeline run took 6 to 10 minutes in recent executions.
     - Stage by path; commit: `0-0-8-prune-tests-and-ensure-automation: phase 3 C8, prepare-release CDN check and testing documentation`
     - _Requirements: 1.2, 18.11_
 
-- [ ] 17. Phase 3 push, expected green (Phase 3)
-  - [ ] 17.1 Full local gate
+- [x] 17. Phase 3 push, expected green (Phase 3)
+  - [x] 17.1 Full local gate
     - Run R2 on all 12 packages and the Python tests: every lint exits 0; every test suite passes (the Guard test included); every critical audit exits 0; `Ran N tests` and `OK` from the Python tests; no stray process; `git status --short` shows only the owner's files. Record the per-package counts as the Local baseline
     - _Requirements: 12.6, 19.1_
-  - [ ] 17.2 Push
+  - [x] 17.2 Push
     - Confirm revive is still finished (7.1). Idle check (R3). Sync (R4); if it changed `dev`, repeat 17.1. Ride-along check: this spec's commits, its Sync merge commits, the Phase 1 Record commit, and revive's final dev-only record commit; anything else stops the run. Then push as in 4.2 and record the SHA and time
     - _Requirements: 1.7, 1.8, 19.3, 19.4, 19.5_
-  - [ ] 17.3 Poll
+  - [x] 17.3 Poll
     - As in 4.3
     - _Requirements: 19.6_
-  - [ ] 17.4 Check the Build log
+  - [x] 17.4 Check the Build log
     - Pattern: R6, Phase 3 Build. Expected: the Python `Ran N tests in …` and `OK` lines, then the repo-checks lint, `Test Suites:`, and audit lines, all before the first `Processing function:` line (OD3); for each of the 8 Lambda packages its `Processing …` line, lint line, `Test Suites:` and `Tests:` equal to the Local baseline with no `failed`, the critical all-scope audit passing, and the production audit passing
     - A `WARN: npm audit` line is recorded and reported; it does not fail the run
     - _Requirements: 9.5, 9.6, 19.8_
-  - [ ] 17.5 Check the PostDeploy log
+  - [x] 17.5 Check the PostDeploy log
     - Pattern: R6, Phase 3 PostDeploy. Expected: lint, `Test Suites:`, and audit lines for `src/static`, `tests/postdeploy-verify`, and `tests/postdeploy` in that order; `[04-consolidate-and-deploy] INFO: Deployment complete` (bucket written as `${S3_STATIC_HOST_BUCKET}`); `[05-verify-deployment] INFO: Outcome: passed` with its core and advisory counts; execution `Succeeded`
     - _Requirements: 11.5, 19.9_
-  - [ ] 17.6 Stage health
+  - [x] 17.6 Stage health
     - R7, as in 5.4
     - _Requirements: 19.9_
-  - [ ] 17.7 Handle an unexpected result
+  - [x] 17.7 Handle an unexpected result
     - Red in this spec's change: fix on `dev`, full local gate, Fix push expected green. Flake: one empty-commit re-run. Another spec's code: record and stop. Cap of 3 across both phases (R8)
     - _Requirements: 19.10, 19.11, 19.12_
 
-- [ ] 18. Final task: Phase 3 record and `CHANGELOG.md` (C9), pushed to `dev` only
-  - [ ] 18.1 Write the Phase 3 record
+- [x] 18. Final task: Phase 3 record and `CHANGELOG.md` (C9), pushed to `dev` only
+  - [x] 18.1 Write the Phase 3 record
     - Fill in the Phase 3 sections of `VERIFICATION.md` (R11): commit SHAs, Sync merge commits, the execution ID, durations, phase and stage statuses, the Local baseline, the Build and PostDeploy lines, any `WARN` lines, stage health, Fix pushes and cap used; the deletion evidence, Coverage map, discovery probe, rename check, `postdeploy-scripts` listing, mutation checks, revive-block deletion check, revive delivery differences, Dependabot validation, and the documentation check
     - State that nothing on GitHub changes when `dev` or `test` is pushed, and that Dependabot's acceptance, jobs, and pull requests can be checked only after the owner pushes `main` to GitHub, with the read-only `gh api repos/63Klabs/atlantis-mcp/actions/runs` check (Requirement 20.4)
     - Write the owner checks of Requirement 21.4 as unchecked boxes, with suggested `TODO.md` wording, and the separate issues L16 and L17 for the owner to create
     - _Requirements: 20.3, 20.4, 21.1, 21.3, 21.4, 21.5, 21.6_
-  - [ ] 18.2 Add the changelog entries
+  - [x] 18.2 Add the changelog entries
     - Repeat the version lookup now. Continue only if the newest version heading is `## v0.0.8 (unreleased)` and it is the only `(unreleased)` heading; otherwise leave `CHANGELOG.md` unchanged, record why in `VERIFICATION.md`, and report it
     - Add the `### Fixed` and `### Changed` entries from Design 3.14 in the convention's category order, merging into existing `### Fixed` or `### Changed` headings. Keep the `- TODO` line, every dated section, intro text, and other specs' entries
     - Check the convention's "Before finishing" list: component first, ` - ` separator, spec link at the end pointing to this directory, no issue link, no empty category, `docs/developer/testing.md` link resolves
     - _Requirements: 22.1, 22.2, 22.3, 22.4, 22.5, 22.6_
-  - [ ] 18.3 Commit and push `dev` only
+  - [x] 18.3 Commit and push `dev` only
     - Mark tasks 7 to 18 done in this file. Stage `CHANGELOG.md` and this spec directory's `requirements.md`, `design.md`, `tasks.md`, and `VERIFICATION.md` by path; `git diff --cached` shows only this spec's changelog entries and spec files. Commit through R1: `0-0-8-prune-tests-and-ensure-automation: phase 3 verification record and CHANGELOG entries`
     - Sync (R4), then `git push origin dev` only. Do not merge into `test`
     - _Requirements: 1.8, 19.5_
-  - [ ] 18.4 Final report
+  - [x] 18.4 Final report
     - Confirm no Jest process is running and `git status --short` shows only the owner's pre-existing files
     - Report: the commit SHAs per phase, the execution IDs and results, the Local baselines, the Coverage map summary, Fix pushes used, any `WARN` lines, deviations recorded, and the owner checks waiting in `VERIFICATION.md`
     - _Requirements: 21.4, 21.5_

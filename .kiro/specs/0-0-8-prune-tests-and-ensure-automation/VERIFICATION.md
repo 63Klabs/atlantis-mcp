@@ -113,7 +113,7 @@ Checked 2026-12-11T19:21Z against the live state after `git fetch origin` (Task 
 - Revive record on `origin/dev`: present (`.kiro/specs/0-0-8-revive-postdeploy-tests/VERIFICATION.md`, in revive's record commit `b58027b`).
 - Revive's last `0-0-8-revive-postdeploy-tests:` commit on `origin/test`: `c4d7a21` (merge of `revive-push2` into `dev`).
 - Newest execution that contains `c4d7a21`: `d5c57a0a-b81d-4b28-995e-a4d504d9fb3d`, `Succeeded`. The execution before it (`44b6bae0-b1a8-44cf-bffc-5ea2fee16495`, source `268dc6f`) is `Failed`; revive's own record covers it. The one before that is this spec's push 2 (`13e3cb00-5570-46e5-956f-dccdd4268e32`, `Succeeded`).
-- Result: revive is finished. Task 7.3 (the not-finished branch) does not apply.
+- Result: revive is finished. Task 7.3 (the not-finished branch) does not apply and is left unchecked in `tasks.md`.
 - Revive's delivery against Requirement 11.1 is recorded at task 13.4.
 
 Sync at task 8.1 (`PHASE=3`): local `dev` (`b9d1de2`) had no local commits and was behind `origin/dev` by 6 commits, so the Sync was `git merge --ff-only origin/dev`; `dev` is now at `b58027b`. The incoming commits changed no `TODO.md`. `TODO.md` keeps the owner's uncommitted edit.
@@ -487,7 +487,7 @@ Nothing on GitHub changes when `dev` or `test` is pushed. Whether GitHub accepts
 - `.kiro/skills/prepare-release/SKILL.md`: `:37` now names `application-infrastructure/tests/repo-checks`; the report-only CDN paragraph is at the end of step 2; step 6 adds "the CDN check report" to the summary. The frontmatter and the step 4 allow-list are unchanged; the skill-format test passes (`Tests: 4 passed`; the package reports `Tests: 33 passed` with the guard test).
 - Dry run of the CDN commands in a test shell (read-only): `REDOC_PINNED=2.5.4` (`npm view redoc version`: `3.3.0`); `COGNITO_PINNED=6.3.22`, one version on all four references (`npm view amazon-cognito-identity-js dist-tags`: `stable-5` `6.3.22`, `latest` `10.0.2`, plus a `v5-post-publish` and an `unstable` tag); `gh` is authenticated, and both `gh api -X GET /advisories` calls exit 0 and list no advisory for `redoc@2.5.4` or `amazon-cognito-identity-js@6.3.22`.
 - `docs/developer/testing.md` rewritten per Design 3.13 (overview; per-package table with stage, install flags, lint, and audit lines, plus the Python tests; run commands with the Jest binary; how the pipeline gates; audit policy with the `overrides` route; writing tests; the guard test rules G1 to G9 and how to add a package or a manual test; the doc-ai smoke test as a manual check; debugging). None of the strings of Requirement 17.2 occurs in it (`grep -i` for `src/.nvmrc`, `test:unit`, `test:integration`, `test:performance`, `lambda/read/tests`, and `four Lambda` prints nothing). One correction to the old page: it told readers to set `FC_SEED`; only `tests/postdeploy` reads it, so the page now shows the `seed` and `path` options of `fc.assert`.
-- Other files (Design 3.13 table): `docs/developer/release-process.md` (the review sentence, the two items of "What `prepare-release` does`, the override table row, the "Build tests" gate row, and a new section "npm audit in the pipeline" before "Dev-tool overrides"), `docs/developer/documentation-semantic-search.md` (`testMatch` wording and the "When to run" sentence), `DEPLOYMENT.md` (the same sentence), `ARCHITECTURE.md` (the PostDeploy paragraph and Build Pipeline step 2), `docs/developer/code-style.md` (the lint scope and the Build gate paragraph), `CONTRIBUTING.md` (file pattern, "Running Tests" without a repository-wide `npm test`, naming conventions), `docs/developer/README.md` (the description of `testing.md`), and this spec's `ISSUE.md` (four sibling link targets, `0-0-7-revive-postdeploy-tests` to `0-0-8-revive-postdeploy-tests`; no other text).
+- Other files (Design 3.13 table): `docs/developer/release-process.md` (the review sentence, the two items of "What `prepare-release` does", the override table row, the "Build tests" gate row, and a new section "npm audit in the pipeline" before "Dev-tool overrides"), `docs/developer/documentation-semantic-search.md` (`testMatch` wording and the "When to run" sentence), `DEPLOYMENT.md` (the same sentence), `ARCHITECTURE.md` (the PostDeploy paragraph and Build Pipeline step 2), `docs/developer/code-style.md` (the lint scope and the Build gate paragraph), `CONTRIBUTING.md` (file pattern, "Running Tests" without a repository-wide `npm test`, naming conventions), `docs/developer/README.md` (the description of `testing.md`), and this spec's `ISSUE.md` (four sibling link targets, `0-0-7-revive-postdeploy-tests` to `0-0-8-revive-postdeploy-tests`; no other text).
 - `git grep -n "tests/kiro-skills" -- . ':!.kiro/specs'` prints nothing: the three references (`SKILL.md`, `release-process.md:43` and `:144`) are fixed, and `CHANGELOG.md` has none.
 - Markdown check of every edited file: one H1, no skipped heading level, a language on every fence, relative links resolve. Two findings that were already there and sit in edited files were fixed so the check passes: 18 fences without a language in `ARCHITECTURE.md` (they are ASCII diagrams, now `text`), and a link in `release-process.md` to `.kiro/steering/changelog-convention.md`, which does not exist (it now points to `changelog-convention-application.md`).
 - `grep -rn -i -E "kiro-skills|testing.md|npm audit|npm test|lint" docs/admin-ops docs/end-user`: only the generic sidecar CI examples in `docs/admin-ops/deployment/sidecar-metadata-codebuild.md` and `sidecar-metadata-github-actions.md` (examples for other repositories' builds) and a hook file name in `agent-asset-layout.md`. Nothing this change makes untrue, so no `docs/admin-ops` or `docs/end-user` file was edited.
@@ -498,15 +498,105 @@ Recorded above under "Mutation checks" (C7).
 
 ### Dependabot local validation
 
-Not reached.
+Recorded under "Build and PostDeploy gates, Dependabot, Guard test (C7, task 15)" above: the file passed the SchemaStore `dependabot-2.0.json` schema once with `ajv` (`valid true`, and a negative control failed), SchemaStore is community-maintained and not GitHub's, and the Guard test (G1, G7) is the committed check. Nothing on GitHub changes when `dev` or `test` is pushed. Whether GitHub accepts the file, whether the weekly jobs run and succeed, and how many pull requests they open can be checked only after the owner pushes `main` to GitHub. The read-only check for after that push is `gh api repos/63Klabs/atlantis-mcp/actions/runs`, looking at event `dynamic` runs named `npm_and_yarn in …` and the GitHub Actions job (an owner check, or a later agent check when the owner asks).
 
 ### Documentation check (docs/admin-ops, docs/end-user)
 
-Not reached.
+Recorded under "Skill, documentation, and rename references (C8, task 16)" above: the search found only generic sidecar CI examples for other repositories and a hook file name; no `docs/admin-ops` or `docs/end-user` file was edited.
 
 ### Phase 3 push
 
-Not reached. Fix pushes: none. Cap used: 0 of 3.
+Commits (Spec prefix omitted). No Sync merge commit was made: `origin/dev` stayed at `b58027b` (revive's dev-only record commit) from the Sync at task 8.1 through the push, so every Sync was a no-op.
+
+| Commit | SHA | Subject |
+|--------|-----|---------|
+| C1 | `a735b41` | phase 3 C1, prune dead tests and map the skipped suites |
+| C2 | `90f228c` | phase 3 C2, Lambda packages discover *.jest.mjs |
+| C3 | `fd84886` | phase 3 C3, rename tests/kiro-skills to tests/repo-checks with exact pins |
+| C4 | `1f780b2` | phase 3 C4, lint src/static and tests/repo-checks |
+| C5 | `ee4d46a` | phase 3 C5, login test loads the real page |
+| C6 | `37f92ff` | phase 3 C6, lint the verifier, postdeploy-scripts, and tests/postdeploy |
+| C7 | `2be6dd6` | phase 3 C7, Build and PostDeploy gates, Dependabot for all packages, pipeline guard test |
+| C8 | `dfada9b` | phase 3 C8, prepare-release CDN check and testing documentation |
+
+**Local baseline (task 17.1, R2 on all 12 packages plus the Python tests).** Every lint, test run, production audit, and all-scope critical audit exited 0. `npm ci --include=dev --ignore-scripts` exited 0 in the four non-Lambda packages. No Jest process ran before or after, and `git status --short` showed only the owner's `TODO.md`.
+
+| Package | Suites | Tests |
+|---------|--------|-------|
+| auth-function | 45 passed of 45 | 559 passed of 559 |
+| cleanup-function | 2 passed of 2 | 18 passed of 18 |
+| doc-indexer | 36 passed of 36 | 561 passed of 561 |
+| read-function | 201 passed of 201 | 2397 passed of 2397 |
+| s3-vectors-provisioner | 2 passed of 2 | 36 passed of 36 |
+| layers/doc-ai-common | 12 passed of 12 | 247 passed of 247 |
+| layers/search-common | 3 passed of 3 | 40 passed of 40 |
+| layers/tier-common | 2 passed of 2 | 169 passed of 169 |
+| src/static | 15 passed of 15 | 312 passed of 312 |
+| tests/postdeploy-verify | 16 passed of 16 | 953 passed of 953 |
+| tests/postdeploy | 24 passed of 24 | 138 passed of 138 |
+| tests/repo-checks | 2 passed of 2 | 33 passed of 33 |
+
+Python: `Ran 127 tests`, `OK`.
+
+**Push (task 17.2).** Revive was still finished (record on `origin/dev`; `c4d7a21` on `origin/test`; execution `d5c57a0a-b81d-4b28-995e-a4d504d9fb3d` `Succeeded`). Idle check: the newest execution was `Succeeded`. Ride-along check: `git log --oneline origin/test..dev` listed C1 to C8 and `b58027b` (revive's dev-only record commit, allowed) and nothing else. `origin/test` was an ancestor of `dev`. Pushed `dfada9b` to `origin/dev` at 2026-12-11T20:24:05Z and to `origin/test` (`git merge --ff-only`) at 2026-12-11T20:24:07Z. Neither push was rejected.
+
+**Execution `055cf23f-1373-4f41-822b-00ce2dfe994d`, `Succeeded`, start 20:24:17Z, end 20:33:14Z, 8 min 57 s.** Actions, all `Succeeded`: Source `ApplicationSource`; Build `PackageExport`; Deploy `GenerateChangeSet` and `ExecuteChangeSet`; PostDeploy `PackageExport`. This was the first run of the Phase 3 tree: no Fix push was needed.
+
+**Build** (CodeBuild build UUID `29b788d9-9e8f-41bd-83dc-b8e2701a2fd7`; `PRE_BUILD` `SUCCEEDED` in 235 s, `BUILD` `SUCCEEDED`), matched lines in order, masked:
+
+```text
+Running command PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s application-infrastructure/build-scripts -p 'test_*.py'
+Ran 127 tests in 0.588s
+OK
+--- Testing Repository Checks ---
+> eslint . --max-warnings 0
+Test Suites: 2 passed, 2 total
+Tests:       33 passed, 33 total
+Running command npm audit --include=dev --audit-level=critical
+Running command npm audit --include=dev --audit-level=high || echo "WARN: npm audit (all scopes) found high-severity advisories; see Dependabot alerts"
+Processing function: application-infrastructure/src/lambda/auth-function/
+```
+
+All of these came before the first `Processing function:` line (OD3). Each package then showed `> eslint . --max-warnings 0`, its `Test Suites:` and `Tests:` lines below, and `found 0 vulnerabilities` three times (the `npm install --omit=dev`, the `npm audit fix --force --omit=dev`, and the production audit). The all-scope audits print `17 moderate severity vulnerabilities`, below the `high` level, so they neither gate nor warn.
+
+| Package | `Test Suites:` | `Tests:` |
+|---------|----------------|----------|
+| auth-function | 45 passed, 45 total | 559 passed, 559 total |
+| cleanup-function | 2 passed, 2 total | 18 passed, 18 total |
+| doc-indexer | 36 passed, 36 total | 561 passed, 561 total |
+| read-function | 201 passed, 201 total | 2397 passed, 2397 total |
+| s3-vectors-provisioner | 2 passed, 2 total | 36 passed, 36 total |
+| layers/doc-ai-common | 12 passed, 12 total | 247 passed, 247 total |
+| layers/search-common | 3 passed, 3 total | 40 passed, 40 total |
+| layers/tier-common | 2 passed, 2 total | 169 passed, 169 total |
+
+Every count equals the Local baseline, with no `failed`. The critical all-scope audit and the production audit passed in every package (a failing one would have stopped `PRE_BUILD` through `|| exit 1`). `WARN: npm audit` lines: none. The `echo` lines in the log are the command text only; no log message starts with `WARN: npm audit`.
+
+**PostDeploy** (CodeBuild build UUID `b5a8804a-a8e5-403b-86de-64dc07f03d28`; `PRE_BUILD` `SUCCEEDED` in 35 s, `BUILD` `SUCCEEDED` in 12 s), in order: `--- Building and Testing Static Site ---`, `> eslint . --max-warnings 0`, `Test Suites: 15 passed, 15 total`, `Tests: 312 passed, 312 total`, `found 0 vulnerabilities` (twice: the audit fix and the production audit), the all-scope audits; `--- Testing Post-Deploy Verifier ---`, `> cd ../.. && eslint --config tests/postdeploy-verify/eslint.config.js --max-warnings 0 tests/postdeploy-verify postdeploy-scripts`, `Test Suites: 16 passed, 16 total`, `Tests: 953 passed, 953 total`, the all-scope audits; `--- Testing Post-Deploy Scripts ---`, `> eslint . --max-warnings 0`, `Test Suites: 24 passed, 24 total`, `Tests: 138 passed, 138 total`, the all-scope audits. Then `[04-consolidate-and-deploy] INFO: Deployment complete. 22 file(s) synced to s3://${S3_STATIC_HOST_BUCKET}/<stage>/public/`, `[05-verify-deployment] INFO: Core: 38 passed, 0 failed, 0 skipped. Advisory: 5 passed, 0 warned, 5 skipped`, and `[05-verify-deployment] INFO: Outcome: passed`. No `WARN: npm audit` message in PostDeploy either.
+
+**Stage health** (one unkeyed `server/discover` POST to `${MCP_ENDPOINT}`): `http=200`, `supportedVersions: ['2024-11-05', '2025-11-25', '2026-07-28']`.
+
+**Fix pushes: none. Cap used: 0 of 3.**
+
+## Owner checks
+
+These are not executed by an agent (Requirement 21.4). None blocks completion of this plan (Requirement 21.6).
+
+- [ ] Promote `test` to `beta` to `main`, and push `main` to GitHub.
+- [ ] Confirm Dependabot accepts `.github/dependabot.yml` and its jobs succeed, after `main` is on GitHub: `gh api repos/63Klabs/atlantis-mcp/actions/runs`, event `dynamic`, runs named `npm_and_yarn in …`, and the GitHub Actions job; note how many pull requests they open. An agent may run this read-only check when the owner asks.
+- [ ] Run the doc-ai smoke test when its trigger applies (a change to `doc-ai-common`'s embedding or vector-store code, or to its `@aws-sdk/client-s3vectors` version), against a deployed test stack with the operator variables in `DEPLOYMENT.md`: from the layer directory, `DOC_AI_SMOKE_TEST=1 npx jest --runInBand --testMatch "**/smoke/**/*.jest.js"`.
+- [ ] Push on the agent's behalf if the sandbox refused `git push`. Not needed: both phases were pushed.
+- [ ] Decide how to proceed if Phase 1 push 1 came back green. Not needed: push 1 was red as expected.
+- [ ] Decide whether to wait or release the order if revive was not finished. Not needed: revive was finished.
+- [ ] Update the `TODO.md` lines for this spec and revive. Suggested wording: "0-0-8-prune-tests-and-ensure-automation: done on `test` (Build gates tests and audits, repo checks and guard test, lint and Dependabot for all 12 packages); owner checks pending: promote to `main`, confirm Dependabot on GitHub". The "fold into" wording for revive no longer applies: revive is finished and this spec built on it.
+- [ ] Review the 22 "dropped" rows of the Coverage map (tests of a dependency's behavior, retired APIs, behavior the code does not have). Three are product questions: GitHub results carry no `rateLimit` field, `repositoryType` accepts one string and not a list, and a limit of 0 lets the first request through.
+- [ ] Date the v0.0.8 release in `CHANGELOG.md` when releasing.
+
+## Separate issues for the owner to create
+
+- L16: enable `no-undef` in the 8 Lambda ESLint configs and replace the `fail(...)` calls.
+- L17: `npm audit fix --force` after the tests, and `npm install` instead of `npm ci` in the Function loop.
+- From the Coverage map: `S3Templates.list` reports no error when namespace discovery fails (the bucket is silently empty). `0-0-8-check-bucket-access-tag` now lists the `IndexPriority` cases.
 
 ## Deviations
 

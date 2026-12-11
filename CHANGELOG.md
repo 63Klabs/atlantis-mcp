@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - New test `src/static/tests/external-scripts-pinned.jest.mjs` fails the PostDeploy build when a static page loads an external script or stylesheet from a host other than `cdn.jsdelivr.net`, or without an exact version, an integrity hash, and `crossorigin="anonymous"`.
   - New developer page `docs/developer/static-site-cdn-scripts.md` with the procedure for changing the pinned version.
 
+### Fixed
+- **`buildspec.yml`: Build stage fails when a Lambda test or production audit fails** - In each Lambda function and layer, a failing test or a high-severity production `npm audit` finding did not fail the Build stage, because CodeBuild judges a multi-line command by its last command. The build now stops at the failing package, before anything deploys. Affects v0.0.6 through v0.0.7. Run each package's tests before you push. [Spec: 0-0-8-prune-tests-and-ensure-automation](.kiro/specs/0-0-8-prune-tests-and-ensure-automation/)
+  - `docs/developer/testing.md` was rewritten. It described scripts, paths, and an install location that no longer exist.
 ### Changed
 
 - **Lambda packages: 2-space indentation and a lint gate in the Build stage** - All 8 packages under `application-infrastructure/src/lambda/` now use 2-space indentation and pass `npm run lint` with no errors or warnings. The functions behave as before. The Build stage now runs `npm run lint` (`eslint . --max-warnings 0`) in every function and layer before its tests, and any lint error or warning fails the build. Run `npm run lint` in each package you change before pushing, and run `git config blame.ignoreRevsFile .git-blame-ignore-revs` so `git blame` skips the reindent commit. See [Code style and lint](docs/developer/code-style.md). [Spec: 0-0-8-lint-indent-and-code-style](.kiro/specs/0-0-8-lint-indent-and-code-style/)
@@ -23,6 +26,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `doc-indexer`: no longer logs the SSM parameter path of the GitHub token on each token fetch.
   - New root `.editorconfig` for JavaScript files.
 - **`buildspec-postdeploy.yml`, `tests/postdeploy`: the PostDeploy stage tests the post-deploy scripts before running them** - The PostDeploy stage now installs and runs the `application-infrastructure/tests/postdeploy` suites in `pre_build`, after the verifier's tests. A failing test fails the build before any post-deploy script runs, so the site is not published and `05-verify-deployment.sh` does not run for that deployment. The suites now run the real scripts against fixtures with stub `aws` and `pandoc` commands, instead of copies of their logic. To run them, use `npm ci --include=dev` and then `npm test` in `application-infrastructure/tests/postdeploy`, on Linux. [Spec: 0-0-8-revive-postdeploy-tests](.kiro/specs/0-0-8-revive-postdeploy-tests/)
+- **All 12 packages: test, lint, and audit coverage in the pipeline** - Every package now lints, tests, and audits in a pipeline stage, and Dependabot watches all of them. See [Testing](docs/developer/testing.md). [Spec: 0-0-8-prune-tests-and-ensure-automation](.kiro/specs/0-0-8-prune-tests-and-ensure-automation/)
+  - `buildspec.yml`, `buildspec-postdeploy.yml`: all 12 packages run `npm audit --include=dev`, which fails the build on a critical advisory and warns on a high one.
+  - `src/static`, `postdeploy-scripts`, `tests/postdeploy-verify`, `tests/postdeploy`, `tests/repo-checks`: linted with `--max-warnings 0`; the test packages and `src/static` install with `npm ci --ignore-scripts`.
+  - `buildspec.yml`: the Build stage runs the Python unit tests in `build-scripts` and the repository checks, including a guard test that fails when a package or test file is left out of the pipeline.
+  - `tests/kiro-skills` is renamed `tests/repo-checks`.
+  - Lambda functions and layers: Jest also discovers `*.jest.mjs` test files.
+  - `.github/dependabot.yml`: one npm entry for the 12 package directories and a GitHub Actions entry. It takes effect when `main` is pushed to GitHub.
+  - `prepare-release` skill: reports newer releases and advisories for the pinned Redoc and Cognito SDK scripts.
 
 ## v0.0.7 (2026-11-12)
 
