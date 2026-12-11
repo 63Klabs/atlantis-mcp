@@ -39,11 +39,11 @@ npm run lint:fix
 
 ## Build gate
 
-The Build stage runs `npm run lint` in every function and layer, right after the dev dependencies are installed and before that package's tests (`application-infrastructure/buildspec.yml`, `pre_build`, in both the function loop and the layer loop). A lint error or warning in any package stops the build at that package, so nothing is deployed.
+The Build stage runs `npm run lint` in `tests/repo-checks`, then in every function and layer, right after the dev dependencies are installed and before that package's tests (`application-infrastructure/buildspec.yml`, `pre_build`, in both the function loop and the layer loop). A lint error or warning in any package stops the build at that package, so nothing is deployed.
 
 Run `npm run lint` in each package you changed before you push.
 
-The static site (`application-infrastructure/src/static`), the post-deploy verifier (`application-infrastructure/postdeploy-scripts`), and the packages under `application-infrastructure/tests/` are not linted yet.
+Every package is linted with `eslint` and `--max-warnings 0`: the Lambda functions and layers and `tests/repo-checks` in the Build stage, and `src/static`, `tests/postdeploy-verify` (which also lints `postdeploy-scripts/*.js`), and `tests/postdeploy` in the PostDeploy stage. Inline `<script>` blocks in the HTML pages are not linted.
 
 ## Logging
 

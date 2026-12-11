@@ -25,6 +25,19 @@ Steps:
 
    Stop if a skill reports it needs a code change, for example an update that makes a test fail, or if `update-mcp-schemas` reports the upstream as unavailable (exit code 3). Do not guess at a fix.
 
+   Then check the two pinned CDN scripts. This check only reports; it never edits a file. Read the pinned versions from the repository, not from this skill:
+
+   ```bash
+   REDOC_PINNED=$(sed -n "s/^const REDOC_VERSION = '\([0-9.]*\)';$/\1/p" application-infrastructure/postdeploy-scripts/resolve-and-render-spec.js)
+   COGNITO_PINNED=$(grep -rhoE 'amazon-cognito-identity-js@[0-9]+\.[0-9]+\.[0-9]+' application-infrastructure/src/static/public | sed 's/.*@//' | sort -u)
+   timeout 60s npm view redoc version
+   timeout 60s npm view amazon-cognito-identity-js dist-tags --json
+   timeout 60s gh api -X GET /advisories -f ecosystem=npm -f affects="redoc@${REDOC_PINNED}" --jq '.[] | [.ghsa_id, .severity, .summary] | @tsv'
+   timeout 60s gh api -X GET /advisories -f ecosystem=npm -f affects="amazon-cognito-identity-js@${COGNITO_PINNED}" --jq '.[] | [.ghsa_id, .severity, .summary] | @tsv'
+   ```
+
+   Report each pinned version, the newest release in the same major and overall, and any advisory. If `COGNITO_PINNED` holds more than one version, report that the pages disagree. A bump is not part of the prepare pass: it goes into the next verify pass, following [api-reference-page.md](../../../docs/developer/api-reference-page.md) for Redoc and [static-site-cdn-scripts.md](../../../docs/developer/static-site-cdn-scripts.md) for the Cognito SDK.
+
 3. **Run every test suite**, one at a time. Before the first run and after the last, check for stray processes with `ps aux | grep -E "jest|node.*test" | grep -v grep`. If the count grows, run `pkill -f "jest"` and stop. If `node_modules` is missing in a package, run `npm ci --include=dev` there first.
 
    | Directory | Command | Timeout |
@@ -34,7 +47,7 @@ Steps:
    | `application-infrastructure/src/static` | `NODE_ENV=test npm test` | 600s |
    | `application-infrastructure/tests/postdeploy-verify` | `NODE_ENV=test npm test` | 600s |
    | `application-infrastructure/tests/postdeploy` | `NODE_ENV=test npm test` | 300s |
-   | `application-infrastructure/tests/kiro-skills` | `NODE_ENV=test npm test` | 300s |
+   | `application-infrastructure/tests/repo-checks` | `NODE_ENV=test npm test` | 300s |
    | `application-infrastructure/build-scripts` | `python3 -m unittest` | 120s |
 
    Run each with `timeout <seconds>`, for example `timeout 900s npm test`. Record pass or fail for each. Stop at the first failure.
@@ -70,7 +83,7 @@ Steps:
 
    Then tell the maintainer to restore the `CHANGELOG.md` header to `(unreleased)` with `git checkout -- CHANGELOG.md`, which is safe only because step 1 showed that the date was the sole change there. Show the command. Do not run it, and do not revert the other updated files yourself.
 
-6. **Hand off.** When every check passes, summarize what each update skill changed, grouped by skill, and the test result for each suite. Then tell the maintainer to:
+6. **Hand off.** When every check passes, summarize what each update skill changed, grouped by skill, the CDN check report, and the test result for each suite. Then tell the maintainer to:
    1. Review `git diff`.
    2. Commit only the allowed files, naming them explicitly. Do not use `git add -A` or `git add .`.
    3. Promote `dev → test → beta → main`, confirming that Build, deploy, and PostDeploy pass at each stage.

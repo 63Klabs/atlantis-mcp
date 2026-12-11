@@ -482,9 +482,19 @@ Nothing on GitHub changes when `dev` or `test` is pushed. Whether GitHub accepts
 
 **Local all-scope audit** (`npm audit --include=dev --audit-level=critical`): exit 0 in all 12 packages (the eight Lambda packages in the gate runs of C1 and C2, the four others now); `--audit-level=high` also exits 0 in the four others, so no `WARN` line is expected from them.
 
+#### Skill, documentation, and rename references (C8, task 16)
+
+- `.kiro/skills/prepare-release/SKILL.md`: `:37` now names `application-infrastructure/tests/repo-checks`; the report-only CDN paragraph is at the end of step 2; step 6 adds "the CDN check report" to the summary. The frontmatter and the step 4 allow-list are unchanged; the skill-format test passes (`Tests: 4 passed`; the package reports `Tests: 33 passed` with the guard test).
+- Dry run of the CDN commands in a test shell (read-only): `REDOC_PINNED=2.5.4` (`npm view redoc version`: `3.3.0`); `COGNITO_PINNED=6.3.22`, one version on all four references (`npm view amazon-cognito-identity-js dist-tags`: `stable-5` `6.3.22`, `latest` `10.0.2`, plus a `v5-post-publish` and an `unstable` tag); `gh` is authenticated, and both `gh api -X GET /advisories` calls exit 0 and list no advisory for `redoc@2.5.4` or `amazon-cognito-identity-js@6.3.22`.
+- `docs/developer/testing.md` rewritten per Design 3.13 (overview; per-package table with stage, install flags, lint, and audit lines, plus the Python tests; run commands with the Jest binary; how the pipeline gates; audit policy with the `overrides` route; writing tests; the guard test rules G1 to G9 and how to add a package or a manual test; the doc-ai smoke test as a manual check; debugging). None of the strings of Requirement 17.2 occurs in it (`grep -i` for `src/.nvmrc`, `test:unit`, `test:integration`, `test:performance`, `lambda/read/tests`, and `four Lambda` prints nothing). One correction to the old page: it told readers to set `FC_SEED`; only `tests/postdeploy` reads it, so the page now shows the `seed` and `path` options of `fc.assert`.
+- Other files (Design 3.13 table): `docs/developer/release-process.md` (the review sentence, the two items of "What `prepare-release` does`, the override table row, the "Build tests" gate row, and a new section "npm audit in the pipeline" before "Dev-tool overrides"), `docs/developer/documentation-semantic-search.md` (`testMatch` wording and the "When to run" sentence), `DEPLOYMENT.md` (the same sentence), `ARCHITECTURE.md` (the PostDeploy paragraph and Build Pipeline step 2), `docs/developer/code-style.md` (the lint scope and the Build gate paragraph), `CONTRIBUTING.md` (file pattern, "Running Tests" without a repository-wide `npm test`, naming conventions), `docs/developer/README.md` (the description of `testing.md`), and this spec's `ISSUE.md` (four sibling link targets, `0-0-7-revive-postdeploy-tests` to `0-0-8-revive-postdeploy-tests`; no other text).
+- `git grep -n "tests/kiro-skills" -- . ':!.kiro/specs'` prints nothing: the three references (`SKILL.md`, `release-process.md:43` and `:144`) are fixed, and `CHANGELOG.md` has none.
+- Markdown check of every edited file: one H1, no skipped heading level, a language on every fence, relative links resolve. Two findings that were already there and sit in edited files were fixed so the check passes: 18 fences without a language in `ARCHITECTURE.md` (they are ASCII diagrams, now `text`), and a link in `release-process.md` to `.kiro/steering/changelog-convention.md`, which does not exist (it now points to `changelog-convention-application.md`).
+- `grep -rn -i -E "kiro-skills|testing.md|npm audit|npm test|lint" docs/admin-ops docs/end-user`: only the generic sidecar CI examples in `docs/admin-ops/deployment/sidecar-metadata-codebuild.md` and `sidecar-metadata-github-actions.md` (examples for other repositories' builds) and a hook file name in `agent-asset-layout.md`. Nothing this change makes untrue, so no `docs/admin-ops` or `docs/end-user` file was edited.
+
 #### Mutation checks (other)
 
-Not reached.
+Recorded above under "Mutation checks" (C7).
 
 ### Dependabot local validation
 

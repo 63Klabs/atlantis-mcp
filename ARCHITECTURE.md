@@ -4,7 +4,7 @@ The 63Klabs Atlantis MCP Server is a serverless application that exposes 63Klabs
 
 ## High-Level Architecture
 
-```
+```text
 ┌──────────────────┐
 │   AI Assistant   │
 │  (Claude, etc.)  │
@@ -109,7 +109,7 @@ The primary request handler. Receives all MCP tool calls through `POST /mcp/v1` 
 
 **Request lifecycle:**
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────────┐
 │                        Read Lambda Handler                          │
 │                                                                     │
@@ -141,7 +141,7 @@ The primary request handler. Receives all MCP tool calls through `POST /mcp/v1` 
 
 **Internal structure (MVC-like):**
 
-```
+```text
 src/lambda/read-function/
 ├── index.js              # Handler entry point
 ├── config/               # Settings, connections, tool descriptions, validations
@@ -181,7 +181,7 @@ Handles server-side authentication operations. Dual-purpose: responds to Cognito
 
 **Event routing:**
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────────┐
 │                        Auth Lambda Handler                          │
 │                                                                     │
@@ -232,7 +232,7 @@ Handles server-side authentication operations. Dual-purpose: responds to Cognito
 
 **Internal structure:**
 
-```
+```text
 src/lambda/auth-function/
 ├── index.js              # Handler entry point (event type detection + CORS)
 ├── handlers/
@@ -256,7 +256,7 @@ A scheduled Lambda triggered by EventBridge (daily in production, weekly in test
 
 **Pipeline:**
 
-```
+```text
 EventBridge Schedule
         │
         ▼
@@ -283,7 +283,7 @@ A read-only family of MCP tools, served by the Read Lambda, that let AI assistan
 
 Rather than one tool pair per asset type, the feature exposes a **fixed** set of generic tools — `list_agent_assets`, `get_agent_asset`, `list_agent_asset_types`, and `get_agent_asset_chunk` — that take the asset type as an `assetType` parameter, mirroring how `list_templates`/`get_template` take a `category` parameter. The full set of accepted `assetType` values is generated from a single registry, `config/agent-asset-types.js`'s `AGENT_ASSET_TYPES` array. Each entry declares `name` (the `assetType` enum value), `toolToken`, `folder` (the S3 subfolder), `extensions` (allowed file extensions), a `description`, and an optional `enabled` flag (`skills` ships with `enabled: false`). `validateRegistry()` runs once at module load and fails initialization fast — exposing no agent-asset tools — if any entry is missing a required field or duplicates another entry's `name`, `toolToken`, or `folder`.
 
-```
+```text
 AGENT_ASSET_TYPES registry
   │
   ├─ generateToolDefinitions() / generateSchemas() / generateExtendedDescriptions() / getToolDispatch()
@@ -325,7 +325,7 @@ than an addition to `doc-ai-common`, since normalization is required by the alwa
 keyword search path regardless of whether the optional Bedrock semantic-search feature
 (`doc-ai-common`'s actual purpose) is enabled.
 
-```
+```text
 layers/search-common/nodejs/normalize.js
   │
   ├── required by doc-indexer/lib/extractors/{markdown,cloudformation,jsdoc,python}.js
@@ -362,7 +362,7 @@ clock is read only through a `nowMs` argument.
 | `malformedExpiryLogFields(...)` | Size-bounded fields for the `TIER_EXPIRY_MALFORMED` log line |
 | `EXPIRY_STATE` | The four state names |
 
-```
+```text
 layers/tier-common/nodejs/effective-tier.js
   │
   ├── read-function/utils/auth-resolver.js
@@ -406,7 +406,7 @@ use guidance, and structured examples — in one module keyed by tool name, mirr
 `validateRegistry()` runs at module load and fails Lambda cold start if a manifest tool has
 no entry, an entry names a nonexistent tool, or a required field is missing.
 
-```
+```text
 config/tool-metadata.js (TOOL_METADATA registry)
   │
   ├── generateAnnotations() / generateTitles() / getDiscoveryBlock()
@@ -436,7 +436,7 @@ agent what repositories exist to search instead. The field degrades through a `f
 (`MCP_CORPUS_MANIFEST_MAX_BYTES`), and is always degraded or omitted before the manifest can
 cause a caller's requested search results to be truncated.
 
-```
+```text
 models/corpus.js  (DAO: GetItem on corpus:{version}/manifest, version-keyed cache)
   │
   ├── 'indexer' source  — doc-indexer/lib/dynamo-writer.js writeCorpusManifest()
@@ -460,7 +460,7 @@ Era is a **per-request response-shaping decision**. The Lambda holds no state be
 
 ### Request path
 
-```
+```text
 POST /mcp/v1 body + headers
   │
   ▼
@@ -646,7 +646,7 @@ sequenceDiagram
 
 ### DynamoDB Tables
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────────┐
 │  Users Table (Prefix-ProjectId-StageId-Users)                       │
 │  Billing: PAY_PER_REQUEST                                           │
@@ -865,7 +865,7 @@ When enabled, CloudWatch metric filters on the Read Lambda log group publish usa
 
 The static documentation site is hosted on S3 and includes both generated API documentation and authentication pages.
 
-```
+```text
 Static Site Structure:
 ├── index.html                    # Landing page with "Manage Account" link
 ├── css/index.css                 # Shared styles
@@ -925,11 +925,11 @@ After the CloudFormation stack deploys, a separate CodeBuild project runs the po
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-Three packages are installed and tested in the `pre_build` phase, before any script runs:
+Three packages are installed, linted, tested, and audited in the `pre_build` phase, before any script runs. Each installs with `npm ci --include=dev --ignore-scripts` (`NODE_ENV=production` would otherwise skip the pinned dev dependencies, and install scripts are off because dev tools run with the build role's credentials). A failing step stops the build before the site is built or published:
 
-- `application-infrastructure/src/static`: the static site, tested with jsdom and audited (production dependencies only).
-- `application-infrastructure/tests/postdeploy-verify`: the tests for the verifier that `05-verify-deployment.sh` runs. It installs with `npm ci --include=dev` because `NODE_ENV=production` would otherwise skip the pinned test dependencies. A failing test stops the build before the site is built or published. The package also tests the API page generator (`postdeploy-scripts/resolve-and-render-spec.js`).
-- `application-infrastructure/tests/postdeploy`: the tests for the post-deploy scripts, their Node helpers, the landing page, and this buildspec. Scripts `01` to `04` run against fixtures with stub `aws` and `pandoc` commands, and every numbered script gets convention checks. It also installs with `npm ci --include=dev`. A failing test stops the build before any script runs, so the site is not published and `05-verify-deployment.sh` does not run.
+- `application-infrastructure/src/static`: the static site, linted, tested with jsdom, and audited (production dependencies at `high`, all dependencies at `critical`).
+- `application-infrastructure/tests/postdeploy-verify`: the tests for the verifier that `05-verify-deployment.sh` runs. Its lint also covers `postdeploy-scripts/*.js`. The package also tests the API page generator (`postdeploy-scripts/resolve-and-render-spec.js`).
+- `application-infrastructure/tests/postdeploy`: the tests for the post-deploy scripts, their Node helpers, the landing page, and this buildspec. Scripts `01` to `04` run against fixtures with stub `aws` and `pandoc` commands, and every numbered script gets convention checks. A failing step stops the build before any script runs, so the site is not published and `05-verify-deployment.sh` does not run.
 
 Because `05-verify-deployment.sh` runs last, the documentation site is already published when verification runs. For how verification works, see [Post-deploy verification (developer)](docs/developer/post-deploy-verification.md). For operating it (skip switch, reading results, retrying), see [Post-deploy verification (admin-ops)](docs/admin-ops/post-deploy-verification.md).
 
@@ -938,7 +938,7 @@ Because `05-verify-deployment.sh` runs last, the documentation site is already p
 The main build (`buildspec.yml`) runs during the CodePipeline deploy phase:
 
 1. **Install** — Node.js + Python runtimes, npm dependencies, pip dependencies for build scripts
-2. **Pre-build** — Lint and test all Lambda functions and layers, create SSM parameters (hash salt, domain lists) if they don't exist
+2. **Pre-build** — Run the Python unit tests for the build scripts; run the repository checks (skill format and the pipeline guard test); lint, test, and audit all Lambda functions and layers (a failing test or audit stops the build); create SSM parameters (hash salt, domain lists) if they don't exist
 3. **Build** — Package Lambda functions, run `sam build`
 4. **Post-build** — SAM package and prepare artifacts
 
@@ -984,7 +984,7 @@ Production environments use CodeDeploy gradual deployment (`Linear10PercentEvery
 
 **Helper duplication, not sharing.** A single `captureClient()` helper — it applies `captureAWSv3Client()` when tracing is enabled and the X-Ray SDK is resolvable, and otherwise returns the client unchanged — is implemented once and deliberately copied to four locations rather than consolidated into one shared module:
 
-```
+```text
 src/lambda/layers/doc-ai-common/nodejs/xray-capture.js   (embedding-provider.js, assist-provider.js, vector-store-s3.js)
 src/lambda/read-function/utils/xray-capture.js           (models/doc-index.js)
 src/lambda/doc-indexer/lib/xray-capture.js                (lib/dynamo-writer.js)
@@ -995,7 +995,7 @@ It is duplicated because the Auth Lambda does not attach `DocAiCommonLayer` (onl
 
 **Why a layer-only install of a shared dependency doesn't work.** The `doc-ai-common` layer's `ContentUri` is `src/lambda/layers/doc-ai-common/`, and that directory holds `node_modules/` as a **sibling** of `nodejs/`, not nested inside it. At runtime this extracts to `/opt/node_modules` — **not** `/opt/nodejs/node_modules`:
 
-```
+```text
 src/lambda/layers/doc-ai-common/
 ├── nodejs/            → extracts to /opt/nodejs/
 │   ├── embedding-provider.js
@@ -1012,7 +1012,7 @@ See [Spec: 0-0-6-xray-downstream-tracing](.kiro/specs/0-0-6-xray-downstream-trac
 
 All resources follow the Atlantis naming convention:
 
-```
+```text
 <Prefix>-<ProjectId>-<StageId>-<ResourceId>
 ```
 
@@ -1173,7 +1173,7 @@ The always-free tier significantly reduces costs, especially for Lambda and Dyna
 
 ### Cost Breakdown by Service (1M Requests, Before Free Tier)
 
-```
+```text
 API Gateway     ████████████████████████  $3.54  (23%)
 Lambda compute  ████████████████████████████████████████████  $6.93  (46%)
 DynamoDB        █████████████████████  $3.13  (21%)

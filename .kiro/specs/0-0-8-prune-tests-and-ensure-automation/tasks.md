@@ -352,24 +352,24 @@ A test-stage pipeline run took 6 to 10 minutes in recent executions.
     - Stage by path; commit: `0-0-8-prune-tests-and-ensure-automation: phase 3 C7, Build and PostDeploy gates, Dependabot for all packages, pipeline guard test`
     - _Requirements: 1.2, 18.11_
 
-- [ ] 16. C8: CDN check, documentation, and the rename references (Phase 3, needs revive)
-  - [ ] 16.1 `prepare-release` skill
+- [x] 16. C8: CDN check, documentation, and the rename references (Phase 3, needs revive)
+  - [x] 16.1 `prepare-release` skill
     - In `.kiro/skills/prepare-release/SKILL.md`: `:36` uses `application-infrastructure/tests/repo-checks`; add the report-only CDN paragraph at the end of step 2 and "the CDN check report" to step 6 (Design 3.10). Leave the frontmatter and the step 4 allow-list unchanged
     - Dry-run the paragraph's commands once in a test shell (`npm view`, `gh api -X GET /advisories`) and record the output. If `gh` is not authenticated, record that and continue
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 17.4_
-  - [ ] 16.2 Rewrite `docs/developer/testing.md`
+  - [x] 16.2 Rewrite `docs/developer/testing.md`
     - Follow the outline in Design 3.13 (sections 1 to 8). None of the strings in Requirement 17.2 may remain. Update its description line in `docs/developer/README.md`
     - _Requirements: 17.1, 17.2_
-  - [ ] 16.3 Other documents
+  - [x] 16.3 Other documents
     - Apply the "Other files" table in Design 3.13: `release-process.md` (`:30`, `:42-43`, `:144` and the count sentence above it, `:173`, the new "npm audit in the pipeline" section), `documentation-semantic-search.md`, `DEPLOYMENT.md`, `ARCHITECTURE.md` (`:928-931` as revive left it, `:940`), `code-style.md:46`, `CONTRIBUTING.md:55-61`, and this spec's `ISSUE.md` sibling links (no other `ISSUE.md` text)
     - _Requirements: 8.4, 17.3, 17.5, 17.6, 17.7, 17.8, 17.10_
-  - [ ] 16.4 Checks
+  - [x] 16.4 Checks
     - `git grep -n "tests/kiro-skills" -- . ':!.kiro/specs'` matches only released `CHANGELOG.md` sections
     - The skill-format test passes
     - Every edited Markdown file: one H1, no skipped heading level, a language on every fence, and relative links and anchors that resolve
     - Run `grep -rn -i -E "kiro-skills|testing.md|npm audit|npm test|lint" docs/admin-ops docs/end-user`; edit only statements this change makes untrue; record the result in `VERIFICATION.md`
     - _Requirements: 8.5, 14.4, 17.9, 17.11_
-  - [ ] 16.5 Scan and commit
+  - [x] 16.5 Scan and commit
     - Stage by path; commit: `0-0-8-prune-tests-and-ensure-automation: phase 3 C8, prepare-release CDN check and testing documentation`
     - _Requirements: 1.2, 18.11_
 

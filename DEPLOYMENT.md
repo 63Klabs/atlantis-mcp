@@ -259,6 +259,8 @@ The `DOC_AI_USAGE` usage line is logged at INFO level (visible in production, wh
 
 A gated smoke test exercises the real Bedrock + S3 Vectors runtime path end to end. It is double-gated: it lives outside the default Jest test match and self-skips unless explicitly opted in, so it never runs in CI.
 
+When to run: after a change to `doc-ai-common`'s embedding or vector-store code, or to its `@aws-sdk/client-s3vectors` version. The owner runs it; it writes to S3 Vectors and calls Bedrock.
+
 To run it against a deployed TEST stack:
 
 1. Deploy a TEST stack with the feature enabled so the S3 Vectors bucket/index and IAM exist (`EnableDocAi=true`).

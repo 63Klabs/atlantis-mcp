@@ -1,389 +1,275 @@
-# Testing Guide
+# Testing
 
-This guide covers how to run, write, and maintain tests for the 63Klabs Atlantis MCP Server.
+This guide covers where each test runs, what stops the pipeline, and how to write and debug tests for the 63Klabs Atlantis MCP Server.
 
-## Prerequisites
+Every package has its own `package.json`, lockfile, Jest config, and pipeline step. Nothing runs from `application-infrastructure/src/`: change into the package you are working on, install, and run its tests there.
 
-- Node.js 24+ (see `application-infrastructure/src/.nvmrc`)
-- Dependencies installed: run `npm install` from `application-infrastructure/src/`
+## Where each test runs
 
-## Running Tests
+There are 12 packages and one Python test directory. Every one is linted, tested, and audited in a pipeline stage, and Dependabot watches all 12.
 
-All test commands run from the `application-infrastructure/src/` directory.
+| Package (under `application-infrastructure/`) | Stage and step | Install in the pipeline | Lint | Audit lines |
+|-----------------------------------------------|----------------|--------------------------|------|-------------|
+| `src/lambda/auth-function`, `cleanup-function`, `doc-indexer`, `read-function`, `s3-vectors-provisioner` | Build, Function loop (one pass per directory) | `npm install --include=dev` | `npm run lint` | production, all-scope |
+| `src/lambda/layers/doc-ai-common`, `search-common`, `tier-common` | Build, Layer loop | `npm ci --include=dev` | `npm run lint` | production, all-scope |
+| `tests/repo-checks` (skill format and the guard test) | Build, before the Lambda loops | `npm ci --include=dev --ignore-scripts` | `npm run lint` | all-scope |
+| `build-scripts/` (Python) | Build, before the Lambda loops | none (standard library) | none | none |
+| `src/static` | PostDeploy, first block | `npm ci --include=dev --ignore-scripts` | `npm run lint` | production, all-scope |
+| `tests/postdeploy-verify` | PostDeploy, second block | `npm ci --include=dev --ignore-scripts` | `npm run lint` (also lints `postdeploy-scripts/*.js`) | all-scope |
+| `tests/postdeploy` | PostDeploy, third block | `npm ci --include=dev --ignore-scripts` | `npm run lint` | all-scope |
 
-### Full suite
+The Build stage runs from `buildspec.yml` and the PostDeploy stage from `buildspec-postdeploy.yml`, both in `application-infrastructure/`. The Lambda loops delete each package's `tests/` directory after its tests pass, which is why the repo checks run before them.
 
-```bash
-npm test
-```
+### Run a package locally
 
-This invokes Jest across all four Lambda functions (read, indexer, auth, cleanup). The CI/CD pipeline runs this command — if any test fails, deployment is blocked.
-
-### By category
-
-```bash
-# Unit tests only
-npm run test:unit
-
-# Integration tests only
-npm run test:integration
-
-# Performance tests only (excluded from default suite)
-npm run test:performance
-```
-
-### Single file
+Each package pins Node.js 24 in its `.nvmrc`. In the package directory:
 
 ```bash
-npx jest lambda/read/tests/unit/utils/naming-validation.test.js
+cd application-infrastructure/src/lambda/read-function
+npm ci --include=dev
+npm run lint
+NODE_ENV=test npm test
 ```
 
-### Pattern matching
+The other packages work the same way. Install the test packages with `--ignore-scripts`, as the pipeline does:
 
 ```bash
-# All property tests for the read lambda
-npx jest lambda/read/tests/property/
-
-# All auth tests
-npx jest lambda/auth/tests/
+cd application-infrastructure/tests/repo-checks
+npm ci --include=dev --ignore-scripts
+npm run lint
+NODE_ENV=test npm test
 ```
 
-### With coverage
+`tests/postdeploy` runs the post-deploy shell scripts against stubs and is Linux only: `03-generate-markdown-docs.sh` uses GNU `sed` and `grep -P`. The Python tests need only `python3` and `git` on `PATH`:
 
 ```bash
-npx jest --coverage
+# From the repository root
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s application-infrastructure/build-scripts -p 'test_*.py'
 ```
 
-### Verbose output
+### Run one file or a pattern
+
+Call the Jest binary in the package directory, not `npm test`. The `test` script of every package passes `--experimental-vm-modules`, and so must a direct call:
 
 ```bash
-npx jest --verbose
+cd application-infrastructure/src/lambda/read-function
+NODE_ENV=test node --experimental-vm-modules ./node_modules/jest/bin/jest.js tests/unit/utils/naming-validation.test.js
+NODE_ENV=test node --experimental-vm-modules ./node_modules/jest/bin/jest.js tests/property/
+NODE_ENV=test node --experimental-vm-modules ./node_modules/jest/bin/jest.js --coverage
 ```
 
-## Test Structure
+Put `timeout 300s` in front of a long run, and check for stray processes before and after:
 
-Tests live alongside each Lambda function under a `tests/` directory:
-
-```
-application-infrastructure/src/
-└── lambda/
-    ├── read/tests/
-    │   ├── unit/            # ~70 files, organized by source module
-    │   │   ├── config/
-    │   │   ├── controllers/
-    │   │   ├── lambda/
-    │   │   ├── models/
-    │   │   ├── routes/
-    │   │   ├── services/
-    │   │   └── utils/
-    │   ├── property/        # ~17 files, correctness properties via fast-check
-    │   ├── integration/     # ~7 files, cross-module interaction tests
-    │   └── performance/     # 1 file, excluded from default suite
-    ├── indexer/tests/
-    │   ├── unit/
-    │   └── property/
-    ├── auth/tests/
-    │   ├── unit/
-    │   └── property/
-    └── cleanup/tests/
-        ├── unit/
-        └── property/
+```bash
+ps aux | grep -E "jest|node.*test" | grep -v grep
 ```
 
-### File naming
+## How the pipeline gates
 
-All test files use the `.test.js` extension. The naming convention reflects the test category:
+CodeBuild fails a phase when a list item exits with a non-zero status. A multi-line list item, such as the Function loop and the Layer loop in `buildspec.yml`, is judged by its last command only. Inside those loops a command stops the build only through its own `|| exit 1`.
 
-| Category | Pattern | Example |
-|----------|---------|---------|
-| Unit | `{module-name}.test.js` | `naming-validation.test.js` |
-| Property | `{feature}.property.test.js` | `error-codes.property.test.js` |
-| Integration | `{feature}-integration.test.js` | `s3-integration.test.js` |
-| Performance | `{feature}-performance.test.js` | `lambda-performance.test.js` |
+| Check | Gates the build | Only warns |
+|-------|-----------------|------------|
+| `npm run lint` (`--max-warnings 0`) | yes | |
+| `NODE_ENV=test npm test` | yes | |
+| `npm audit --omit=dev --audit-level=high` (production scope) | yes | |
+| `npm audit --include=dev --audit-level=critical` (all scopes) | yes | |
+| `npm audit --include=dev --audit-level=high` (all scopes) | | yes, prints `WARN: npm audit (all scopes) …` |
+| Python `unittest` | yes | |
 
-## Jest Configuration
+`npm audit fix --force --omit=dev` runs before the production audit in the loops and the static site block. It does not gate.
 
-The Jest config lives at `application-infrastructure/src/jest.config.js`:
+## Audit policy
 
-- **Test environment**: Node
-- **Test match**: `**/lambda/{read,indexer,auth,cleanup}/tests/**/*.test.js`
-- **Excluded from default run**: `tests/performance/`
-- **Module resolution**: Each Lambda's `node_modules` is included so local dependencies resolve correctly
+- **Production scope** (`--omit=dev`) fails at `high`. It covers what is deployed. It has nothing to check in a package with no production dependencies.
+- **All scopes** (`--include=dev`) fails at `critical` and warns at `high`. Dev tools run in CodeBuild with the pipeline role's credentials, so a critical advisory in one blocks the build. The flag is required: both CodeBuild projects set `NODE_ENV=production`, and `npm audit` then skips dev dependencies unless told otherwise.
+- A `WARN` line is not a failure. The same advisories show as Dependabot alerts on the default branch on GitHub.
+- A critical advisory with no fixed release is handled with an `overrides` entry, as in [Dev-tool overrides](release-process.md#dev-tool-overrides), because `npm audit` has no way to dismiss one.
 
-## Test Categories
+## Writing new tests
 
-### Unit tests
-
-Test individual functions and methods in isolation. Mock external dependencies (AWS SDK, other modules). These should be fast and deterministic.
+- **Framework and names.** Write new tests as Jest `*.jest.mjs` files that import from `@jest/globals`. Existing `*.test.js` files stay as they are. Lambda packages and `tests/repo-checks` discover both patterns.
+- **Place and mirror.** Put a test in the package it covers, in `unit/`, `property/`, or `integration/`, and mirror the source module (`utils/naming-rules.js` is tested by `tests/unit/utils/naming-validation.test.js`).
+- **Mock at the boundary.** Mock the AWS SDK client, `fetch`, the clock, and the logger. Do not mock the function under test, and do not assert on a value your own mock returned: such a test passes whatever the code does.
+- **Isolate.** Reset mocks in `beforeEach` and restore mocks and globals in `afterEach`. Do not depend on test order, and clean up timers, connections, and temporary files.
+- **Timeouts.** Unit tests 5 seconds, integration tests 30, property tests 60, and tests that start a process 120.
+- **Property tests.** Use `fast-check` with at least 100 runs. A property that starts a process runs 3 to 10 times.
+- **Never run a test runner from a test.** No test calls `npm test` or starts Jest. A test that must run another test calls the Jest binary directly on one file, with a timeout, and is kept out of the default pattern.
+- **No network.** Tests do not call the network. Use `aws-sdk-client-mock` or a stub.
 
 ```javascript
-'use strict';
+import { describe, it, expect, jest, afterEach } from '@jest/globals';
 
-const mockRouteDispatcher = jest.fn();
+describe('example', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
 
-jest.mock('../../routes/index', () => ({
-    route: mockRouteDispatcher
+  it('returns the value the code computes from its input', () => {
+    expect(2 + 2).toBe(4);
+  });
+});
+```
+
+### Property tests
+
+```javascript
+import { describe, it, expect } from '@jest/globals';
+import fc from 'fast-check';
+
+describe('naming validation properties', () => {
+  it('never throws on arbitrary string input', () => {
+    fc.assert(
+      fc.property(fc.string({ minLength: 1, maxLength: 200 }), (name) => {
+        expect(() => String(name).trim()).not.toThrow();
+      }),
+      { numRuns: 100 }
+    );
+  });
+});
+```
+
+### Mocking AWS services
+
+The project uses [aws-sdk-client-mock](https://github.com/m-radzikowski/aws-sdk-client-mock) for AWS SDK v3 clients.
+
+```javascript
+const { mockClient } = require('aws-sdk-client-mock');
+const { S3Client, GetObjectCommand } = require('@aws-sdk/client-s3');
+
+const s3Mock = mockClient(S3Client);
+
+beforeEach(() => {
+  s3Mock.reset();
+});
+
+test('gets an object from S3', async () => {
+  s3Mock.on(GetObjectCommand).resolves({ Body: 'test content' });
+  // Call the code under test here
+});
+```
+
+`DynamoDBDocumentClient` with `GetCommand` and `SSMClient` with `GetParameterCommand` follow the same pattern. The Read function's DAOs call the S3 client that `@63klabs/cache-data` exposes as `AWS.s3.client`, so their tests replace `send` on that client instead:
+
+```javascript
+const mockS3Send = jest.fn();
+
+jest.mock('@63klabs/cache-data', () => ({
+  tools: {
+    DebugAndLog: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
+    AWS: { s3: { client: { send: (...args) => mockS3Send(...args) } } }
+  }
 }));
-
-const { handler } = require('../../index');
-
-describe('Handler', () => {
-    beforeEach(() => {
-        jest.clearAllMocks();
-    });
-
-    it('should return 200 for valid requests', async () => {
-        mockRouteDispatcher.mockResolvedValue({
-            statusCode: 200,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ result: 'ok' })
-        });
-
-        const event = { httpMethod: 'GET', path: '/test', headers: {} };
-        const result = await handler(event);
-
-        expect(result.statusCode).toBe(200);
-        expect(mockRouteDispatcher).toHaveBeenCalledTimes(1);
-    });
-});
 ```
 
-### Property-based tests
+### Mocking getter properties
 
-Use [fast-check](https://github.com/dubzzz/fast-check) to validate correctness properties across many randomly generated inputs. These tests express universal invariants that must hold for all valid inputs.
+Some classes use getters that return a new object on each access, such as `AWS.dynamo`. You cannot mock a method on the returned object. Spy on the getter:
 
 ```javascript
-const fc = require('fast-check');
-const { validateNaming } = require('../../utils/naming-rules');
-
-describe('Naming validation properties', () => {
-    it('should never crash on arbitrary string input', () => {
-        fc.assert(
-            fc.property(
-                fc.string({ minLength: 1, maxLength: 200 }),
-                (name) => {
-                    const result = validateNaming(name);
-                    // Must always return a result object, never throw
-                    expect(result).toHaveProperty('valid');
-                    expect(result).toHaveProperty('errors');
-                }
-            ),
-            { numRuns: 100 }
-        );
-    });
-});
-```
-
-Guidelines for property tests:
-
-- Use at least 100 runs (`numRuns: 100`) for standard properties
-- Limit to 3-10 runs for tests that spawn child processes
-- Log the seed on failure for reproducibility (`verbose: true`)
-- Set timeouts for expensive properties (60s max for standard, 120s for subprocess tests)
-
-### Integration tests
-
-Test interactions between modules with mocked AWS services. These verify that components work together correctly.
-
-```javascript
-const { mockClient } = require('aws-sdk-client-mock');
-const { S3Client, GetObjectCommand } = require('@aws-sdk/client-s3');
-
-const s3Mock = mockClient(S3Client);
-
-describe('S3 integration', () => {
-    beforeEach(() => {
-        s3Mock.reset();
-    });
-
-    it('should retrieve and parse template from S3', async () => {
-        s3Mock.on(GetObjectCommand).resolves({
-            Body: '{"AWSTemplateFormatVersion": "2010-09-09"}'
-        });
-
-        // Test the full flow from request to parsed response
-        const result = await getTemplate('my-template', 'storage');
-        expect(result.content).toBeDefined();
-    });
-});
-```
-
-### Performance tests
-
-Excluded from the default test suite (configured in `jest.config.js`). Run explicitly with:
-
-```bash
-npm run test:performance
-```
-
-## Mocking AWS Services
-
-The project uses [aws-sdk-client-mock](https://github.com/m-radzikowski/aws-sdk-client-mock) for mocking AWS SDK v3 clients.
-
-### DynamoDB
-
-```javascript
-const { mockClient } = require('aws-sdk-client-mock');
-const { DynamoDBDocumentClient, GetCommand } = require('@aws-sdk/lib-dynamodb');
-
-const ddbMock = mockClient(DynamoDBDocumentClient);
-
-beforeEach(() => {
-    ddbMock.reset();
-});
-
-test('should get item from DynamoDB', async () => {
-    ddbMock.on(GetCommand).resolves({
-        Item: { id: '123', name: 'Test' }
-    });
-
-    // Your test code here
-});
-```
-
-### S3
-
-```javascript
-const { mockClient } = require('aws-sdk-client-mock');
-const { S3Client, GetObjectCommand } = require('@aws-sdk/client-s3');
-
-const s3Mock = mockClient(S3Client);
-
-beforeEach(() => {
-    s3Mock.reset();
-});
-
-test('should get object from S3', async () => {
-    s3Mock.on(GetObjectCommand).resolves({
-        Body: 'test content'
-    });
-
-    // Your test code here
-});
-```
-
-### SSM Parameter Store
-
-```javascript
-const { mockClient } = require('aws-sdk-client-mock');
-const { SSMClient, GetParameterCommand } = require('@aws-sdk/client-ssm');
-
-const ssmMock = mockClient(SSMClient);
-
-beforeEach(() => {
-    ssmMock.reset();
-});
-
-test('should get parameter from SSM', async () => {
-    ssmMock.on(GetParameterCommand).resolves({
-        Parameter: { Name: '/my/parameter', Value: 'secret-value' }
-    });
-
-    // Your test code here
-});
-```
-
-## Mocking Getter Properties
-
-Some classes use getter properties that return new objects on each access (e.g., `AWS.dynamo`). You cannot mock the returned object directly — you must spy on the getter itself:
-
-```javascript
-const { jest } = require('@jest/globals');
-
-const tools = await import('../../lib/tools/index.js');
-
 const mockGet = jest.fn().mockResolvedValue({ Item: { id: '123' } });
 
-jest.spyOn(tools.default.AWS, 'dynamo', 'get').mockReturnValue({
-    client: {},
-    get: mockGet,
-    put: jest.fn(),
-    scan: jest.fn(),
-    delete: jest.fn(),
-    update: jest.fn(),
-    sdk: {}
+jest.spyOn(AWS, 'dynamo', 'get').mockReturnValue({
+  client: {},
+  get: mockGet,
+  put: jest.fn(),
+  scan: jest.fn(),
+  delete: jest.fn(),
+  update: jest.fn(),
+  sdk: {}
 });
 
 afterEach(() => {
-    jest.restoreAllMocks();
+  jest.restoreAllMocks();
 });
 ```
 
-## Writing New Tests
-
-### Checklist
-
-1. Place the test file in the correct category directory (`unit/`, `property/`, `integration/`)
-2. Mirror the source module structure for unit tests (e.g., `utils/naming-rules.js` → `tests/unit/utils/naming-validation.test.js`)
-3. Use `jest.mock()` for external dependencies
-4. Reset mocks in `beforeEach()` and restore in `afterEach()`
-5. Use descriptive test names that explain the expected behavior
-6. Test both success and failure paths
-7. For property tests, document which requirements or correctness properties are being validated
-
-### Test isolation
-
-Each test must be independent. Avoid shared mutable state between tests:
-
-- Reset mocks with `jest.clearAllMocks()` or `jest.restoreAllMocks()`
-- Don't rely on test execution order
-- Clean up timers, connections, and temporary files
-- Use unique identifiers in tests to avoid collisions
-
 ### Prototype pollution guard
 
-When looking up values in plain objects using dynamic keys (e.g., user-provided resource types), always guard against inherited properties:
+When you look up a value in a plain object with a dynamic key, guard against inherited properties:
 
 ```javascript
-// Safe lookup — won't match "constructor", "toString", etc.
+// Safe lookup: does not match "constructor", "toString", and so on
 const rules = Object.hasOwn(rulesMap, key) ? rulesMap[key] : undefined;
 ```
 
-This prevents `TypeError` crashes when fast-check generates strings like `"constructor"` or `"__proto__"`.
+This stops a `TypeError` when `fast-check` generates `"constructor"` or `"__proto__"`.
 
-## Debugging Failing Tests
+## The guard test
 
-### Run a single test with verbose output
+`application-infrastructure/tests/repo-checks/pipeline-guard.jest.mjs` keeps this page true. It reads files only: both buildspecs, `.github/dependabot.yml`, and each package's `package.json` and `jest.config.js`. It fails with a line of the form `<path>: <rule> <text> (see docs/developer/testing.md)`, and one run lists every problem.
+
+| Rule | What it enforces |
+|------|------------------|
+| G1 | Every directory with a `package.json` is in the single Dependabot `npm` block, and every listed directory has one |
+| G2 | Each package runs where the pipeline puts it, matched by its exact `cd` line or by the loop that visits it; the Python tests and then the repo checks come before `write_release_version.py` and the Function loop |
+| G3 | Every `*.test.js`, `*.test.mjs`, `*.jest.mjs`, and `*.jest.js` file is inside a package, matches its `testMatch`, and is not in `testPathIgnorePatterns`, or is in the manual list |
+| G4 | Lambda packages and `tests/repo-checks` discover both `*.test.js` and `*.jest.mjs`, and their `test` script passes `--experimental-vm-modules` |
+| G5 | Gating lines in a multi-line entry end with `\|\| exit 1`; the only other audit fallback is the all-scope `high` warning; every all-scope audit has `--include=dev`; every command entry is a string |
+| G6 | No `describe.skip`, `it.skip`, `test.skip`, `xit`, or `xdescribe` call outside the manual list |
+| G7 | Every `requirements*.txt` has a `pip` block in Dependabot |
+| G8 | The test packages install with `npm ci --include=dev --ignore-scripts` |
+| G9 | Each manual-list entry exists and names its command and its trigger |
+
+### Add a package
+
+1. Add its directory to the `directories` list of the `npm` block in `.github/dependabot.yml`.
+2. Add a block to a buildspec: a Lambda function or layer under `src/lambda/` is picked up by the loops; any other package needs its own `cd` block with install, `npm run lint`, `NODE_ENV=test npm test`, and the two all-scope audit lines.
+3. Give it a `jest.config.js` with a literal `testMatch` array that covers the test files.
+
+### Add a test that no stage runs
+
+Add an entry to `MANUAL_TESTS` in the guard test with its `path`, the `command` that runs it, and the `trigger` that says when to run it. Add it to the list below too.
+
+## Manual checks
+
+The `doc-ai-common` smoke test, `application-infrastructure/src/lambda/layers/doc-ai-common/smoke/doc-ai-smoke.jest.js`, writes to S3 Vectors and calls Bedrock, so no pipeline stage runs it. The owner runs it against a deployed test stack, after a change to `doc-ai-common`'s embedding or vector-store code or to its `@aws-sdk/client-s3vectors` version. From the layer directory, with the operator variables in [DEPLOYMENT.md](../../DEPLOYMENT.md) set:
 
 ```bash
-npx jest lambda/read/tests/unit/utils/naming-validation.test.js --verbose
+DOC_AI_SMOKE_TEST=1 npx jest --runInBand --testMatch "**/smoke/**/*.jest.js"
+```
+
+## Debugging failing tests
+
+### Run one test with verbose output
+
+```bash
+cd application-infrastructure/src/lambda/read-function
+NODE_ENV=test node --experimental-vm-modules ./node_modules/jest/bin/jest.js tests/unit/utils/naming-validation.test.js --verbose
 ```
 
 ### Reproduce a property test failure
 
-Property test failures include a seed value. Reproduce with:
+A failing `fast-check` property prints its seed and the failing path. Pass them back to `fc.assert` to replay the same run:
+
+```javascript
+fc.assert(property, { seed: 1234567890, path: '0:1', numRuns: 100 });
+```
+
+`tests/postdeploy` also reads the `FC_SEED` environment variable in `helpers/property-support.mjs`:
 
 ```bash
-FC_SEED=1234567890 npx jest lambda/read/tests/property/error-codes.property.test.js
+cd application-infrastructure/tests/postdeploy
+FC_SEED=1234567890 NODE_ENV=test node --experimental-vm-modules ./node_modules/jest/bin/jest.js property/
 ```
 
 ### Check for runaway processes
 
-If tests hang or seem to loop:
+If a run hangs or seems to loop:
 
 ```bash
-# Check for orphaned test processes
+# List test processes, and leave other people's alone
 ps aux | grep -E "(jest|node.*test)" | grep -v grep
 
-# Kill them if needed
+# Stop the ones this run started
 pkill -f "jest"
 ```
 
-## CI/CD
+## Related documentation
 
-The pipeline runs `npm test` during the build phase. All tests must pass for deployment to proceed. Performance tests are excluded from the default suite and do not block deployment.
-
-The test suite runs across all branches:
-
-| Branch | Stage | Environment |
-|--------|-------|-------------|
-| test | test | TEST |
-| beta | beta | PROD |
-| main | prod | PROD |
-
-## Resources
-
+- [Release process](release-process.md)
+- [Code style](code-style.md)
+- [Post-deploy verification](post-deploy-verification.md)
 - [Jest documentation](https://jestjs.io/)
 - [fast-check documentation](https://github.com/dubzzz/fast-check)
 - [aws-sdk-client-mock documentation](https://github.com/m-radzikowski/aws-sdk-client-mock)
-- [AWS SDK v3 documentation](https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/)

@@ -21,7 +21,7 @@ Find tests that are dead, redundant, or no longer relevant, and prune them. Make
 | `src/lambda/layers/search-common` | 3, all run | `buildspec.yml` layer loop | Yes |
 | `src/static` | 13 | `buildspec-postdeploy.yml` `pre_build` | Yes |
 | `tests/postdeploy-verify` | 12, all run | `buildspec-postdeploy.yml` `pre_build` | No |
-| `tests/postdeploy` | 25 | Nothing. Cannot load as committed. See [0-0-7-revive-postdeploy-tests](../0-0-7-revive-postdeploy-tests/ISSUE.md) | No |
+| `tests/postdeploy` | 25 | Nothing. Cannot load as committed. See [0-0-7-revive-postdeploy-tests](../0-0-8-revive-postdeploy-tests/ISSUE.md) | No |
 | `tests/kiro-skills` | 1 | Nothing | No |
 | `tests/unit/models` | 1, outside any package | Nothing. Its dependencies are installed nowhere | No |
 | `build-scripts/test_write_release_version.py` | 1 Python file | Nothing. No buildspec runs `pytest` | No `pip-audit` (no `requirements*.txt` exists) |
@@ -47,7 +47,7 @@ For each one, decide whether to rewrite it with mocks, move it to a gated live c
 
 ### Tests that check a copy instead of the real code
 
-- Nine suites in `tests/postdeploy` copy the logic they claim to test (listed in [0-0-7-revive-postdeploy-tests](../0-0-7-revive-postdeploy-tests/ISSUE.md#what-the-suites-cover)).
+- Nine suites in `tests/postdeploy` copy the logic they claim to test (listed in [0-0-7-revive-postdeploy-tests](../0-0-8-revive-postdeploy-tests/ISSUE.md#what-the-suites-cover)).
 - `application-infrastructure/src/static/tests/login-unverified-tests.jest.mjs` copies the login page's DOM and logic into the test (lines 28-52) instead of loading `public/login/index.html` with `loadPage`, so it cannot catch changes to the real page. Found in `0-0-8-pin-auth-page-cdn-script`.
 
 ### Dependency monitoring
@@ -76,7 +76,7 @@ Handed over by [0-0-8-lint-indent-and-code-style](../0-0-8-lint-indent-and-code-
 
 ## Open points for planning
 
-- How this spec relates to [0-0-7-revive-postdeploy-tests](../0-0-7-revive-postdeploy-tests/ISSUE.md), which covers `tests/postdeploy`, `tests/kiro-skills`, and `tests/unit/models`: fold that spec in, or keep it and depend on it.
+- How this spec relates to [0-0-7-revive-postdeploy-tests](../0-0-8-revive-postdeploy-tests/ISSUE.md), which covers `tests/postdeploy`, `tests/kiro-skills`, and `tests/unit/models`: fold that spec in, or keep it and depend on it.
 - Which stage runs each package that runs nowhere today.
 - Whether dev-only packages get an `npm audit` step that warns rather than fails.
 - Whether Python tests (`test_write_release_version.py`, and the schema refresh script's test from the schema validation spec) run in the Build stage. The schema validation spec's GitHub release gate runs the refresh script's test on GitHub, but not in CodeBuild.
@@ -85,6 +85,6 @@ Handed over by [0-0-8-lint-indent-and-code-style](../0-0-8-lint-indent-and-code-
 ## Related documentation
 
 - [Schema validation plan](../0-0-7-schema-validation-of-modern-results/PLAN.md), Q4
-- [Revive post-deploy tests](../0-0-7-revive-postdeploy-tests/ISSUE.md)
+- [Revive post-deploy tests](../0-0-8-revive-postdeploy-tests/ISSUE.md)
 - [Multi-resource source restructure](../0-0-6-update-to-multi-resource-spec/), which moved the manifests out of `src/`
 - [Build buildspec](../../../application-infrastructure/buildspec.yml) and [post-deploy buildspec](../../../application-infrastructure/buildspec-postdeploy.yml)

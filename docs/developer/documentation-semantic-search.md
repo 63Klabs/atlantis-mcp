@@ -111,7 +111,7 @@ All commands run from the relevant function/layer directory under `application-i
 
 ```bash
 # Layer unit + property tests (AWS SDK mocked with aws-sdk-client-mock; fast-check for
-# cosine/ranking invariants). testMatch is **/tests/**/*.test.js.
+# cosine/ranking invariants). testMatch is **/tests/**/*.test.js and **/tests/**/*.jest.mjs.
 cd application-infrastructure/src/lambda/layers/doc-ai-common
 npm test
 
@@ -131,7 +131,7 @@ Unit tests mock the AWS SDK and never make real calls. Restore mocks in `afterEa
 
 A real end-to-end check (`layers/doc-ai-common/smoke/doc-ai-smoke.jest.js`) embeds text with the real Titan model and upserts/queries a real S3 Vectors index. It is **double-gated** so it never runs in CI:
 
-1. **Location/name:** it lives in `smoke/` and is named `*.jest.js`, so the layer's `testMatch` (`**/tests/**/*.test.js`) never discovers it.
+1. **Location/name:** it lives in `smoke/` and is named `*.jest.js`, so the layer's `testMatch` (`**/tests/**/*.test.js` and `**/tests/**/*.jest.mjs`) never discovers it.
 2. **Env gate:** even when explicitly targeted, it self-skips unless `DOC_AI_SMOKE_TEST=1` and the required operator env vars are set — no AWS call is made when skipped.
 
 Run it against a deployed TEST stack (with the vector bucket/index and IAM in place) from the layer directory:
@@ -139,6 +139,8 @@ Run it against a deployed TEST stack (with the vector bucket/index and IAM in pl
 ```bash
 DOC_AI_SMOKE_TEST=1 npx jest --runInBand --testMatch "**/smoke/**/*.jest.js"
 ```
+
+When to run: after a change to `doc-ai-common`'s embedding or vector-store code, or to its `@aws-sdk/client-s3vectors` version. The owner runs it; it writes to S3 Vectors and calls Bedrock.
 
 See the [deployment guide](../../DEPLOYMENT.md#gated-integration-smoke-test) for the full env-var list and prerequisites.
 

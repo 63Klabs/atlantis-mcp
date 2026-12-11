@@ -27,7 +27,7 @@ The prepare pass runs on `dev` after the verify pass is finished and committed.
 
 1. **Date the version.** In [`CHANGELOG.md`](../../CHANGELOG.md), change the top header from `## [vX.Y.Z] (unreleased)` to `## [vX.Y.Z] (YYYY-MM-DD)` and save. Change nothing else, and do not commit yet.
 2. **Run `prepare-release`.** On your next prompt in Kiro, the `detect-release-transition` hook prints a one-line instruction to run the skill. If the hook did not fire, ask Kiro to run [`prepare-release`](../../.kiro/skills/prepare-release/SKILL.md) by hand. See [how the hook decides](#how-the-hook-decides).
-3. **Review the summary.** The skill runs three update skills in order, then every test suite, then the allow-list check, and reports what each update changed. It never commits.
+3. **Review the summary.** The skill runs three update skills in order, reports the two CDN pins, then runs every test suite, then the allow-list check, and reports what each update changed. It never commits.
 4. **Commit only allowed files.** Name them explicitly. Do not use `git add -A` or `git add .`.
 5. **Promote through every stage again.** Merge `dev → test → beta → main`, confirming Build, deploy, and PostDeploy at each stage, as in the verify pass.
 
@@ -39,8 +39,8 @@ Before it changes anything, the skill checks that the branch is `dev` and that t
 
 It then:
 
-1. Runs these skills in order, each applying its updates in the working tree without committing: `audit-update-npm-packages`, `update-aws-lambda-layers`, and [`update-mcp-schemas`](../../.kiro/skills/update-mcp-schemas/SKILL.md).
-2. Runs every test suite, one at a time with a timeout: each Lambda function and layer, the static site, `tests/postdeploy-verify`, `tests/postdeploy`, `tests/kiro-skills`, and the Python unit tests in `build-scripts`. It stops at the first failure.
+1. Runs these skills in order, each applying its updates in the working tree without committing: `audit-update-npm-packages`, `update-aws-lambda-layers`, and [`update-mcp-schemas`](../../.kiro/skills/update-mcp-schemas/SKILL.md). Then it reports newer releases and advisories for the two pinned CDN scripts (Redoc and the Cognito SDK) without changing them.
+2. Runs every test suite, one at a time with a timeout: each Lambda function and layer, the static site, `tests/postdeploy-verify`, `tests/postdeploy`, `tests/repo-checks`, and the Python unit tests in `build-scripts`. It stops at the first failure.
 3. Checks the changed files against the allow-list below.
 
 ### Prepare-pass allow-list
@@ -133,7 +133,11 @@ After the release, add a header for the next version at the top of the version l
 ## [v0.0.8] (unreleased)
 ```
 
-Add new entries only under that header. Never edit text under a dated version. See the [changelog convention](../../.kiro/steering/changelog-convention.md).
+Add new entries only under that header. Never edit text under a dated version. See the [changelog convention](../../.kiro/steering/changelog-convention-application.md).
+
+## npm audit in the pipeline
+
+Every package is audited in the stage that tests it. The production scope (`--omit=dev`) fails the build at `high`. All scopes (`--include=dev`) fail it at `critical` and only warn at `high`, because dev tools run with the pipeline role's credentials but are never deployed. Dependabot alerts on the default branch show the advisories that only warn. A critical advisory with no fixed release is handled with an `overrides` entry, described next, because `npm audit` has no way to dismiss one. The full policy and the commands are in [Testing](testing.md#audit-policy).
 
 ## Dev-tool overrides
 
@@ -141,7 +145,7 @@ Twelve `package.json` files carry an `overrides` entry that raises a transitive 
 
 | Override | Projects | Why | Remove when |
 |----------|----------|-----|-------------|
-| `"minimatch": "^11.0.12"` | All 12 projects with a `package.json` and lockfile: the 8 under `application-infrastructure/src/lambda/` (functions and layers), `src/static`, `tests/kiro-skills`, `tests/postdeploy-verify`, and `tests/postdeploy` | `eslint`, `@eslint/config-array`, `glob`, and `test-exclude` cap `minimatch` at 10.x or 9.x, and versions before 11.0.1 are affected by [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) | The latest `eslint`, `@eslint/config-array`, `test-exclude`, and the `glob` that `@jest/reporters` uses all declare a `minimatch` range that includes 11.x |
+| `"minimatch": "^11.0.12"` | All 12 projects with a `package.json` and lockfile: the 8 under `application-infrastructure/src/lambda/` (functions and layers), `src/static`, `tests/repo-checks`, `tests/postdeploy-verify`, and `tests/postdeploy` | `eslint`, `@eslint/config-array`, `glob`, and `test-exclude` cap `minimatch` at 10.x or 9.x, and versions before 11.0.1 are affected by [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) | The latest `eslint`, `@eslint/config-array`, `test-exclude`, and the `glob` that `@jest/reporters` uses all declare a `minimatch` range that includes 11.x |
 
 Because an override is not a dependency entry, `npm audit fix` leaves it alone, and the `audit-update-npm-packages` skill neither updates nor removes it. Check it by hand in each prepare pass:
 
@@ -170,7 +174,7 @@ If `deepmerge` has a release newer than 4.3.1, update the lockfiles to it and no
 | Hook | Kiro, on each prompt | Whether the top `CHANGELOG.md` version was just dated | Forgetting to prepare: it prompts and never blocks | A date committed outside Kiro, or a release without Kiro |
 | `prepare-release` skill | `dev`, when you run it | Pending updates, every test suite, the preconditions | A prepare pass that starts with other uncommitted changes, or goes on with a failing suite | Anything if nobody runs it: it never commits, and nothing forces it to run |
 | Allow-list check | Step of `prepare-release` | Changed file names, and `template.yml` hunks against `Mappings:` | A prepare pass that carries unrelated files or template changes | A wrong edit inside an allowed file, other than in `template.yml` |
-| Build tests | Build stage of every pipeline | Each Lambda function's tests, including responses against the vendored schemas | A deploy on any stage | Upstream schema drift after vendoring; the Python script tests (not run by Build) |
+| Build tests | Build stage of every pipeline | Each Lambda function's and layer's lint, tests, production audit, and all-scope audit; the Python script tests; the repo checks (skill format, guard test) | A deploy on any stage | Upstream schema drift after vendoring; a high-severity dev-dependency advisory (it only warns) |
 | PostDeploy verifier | PostDeploy stage of every pipeline | The verifier and fake-server tests, then the deployed stage, including `-32022` and `-32020` status and keys | Promotion to the next stage | A misreading shared with the fake server (the fake server's conformance test covers that) |
 | Release gate | GitHub, on publish | Vendored schemas against upstream `main` | The public release page | The deployment: `prod` already runs the code |
 

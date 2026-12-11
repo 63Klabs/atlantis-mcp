@@ -52,13 +52,19 @@ This project uses Jest as its test framework.
 - Assertions: Jest built-in (`expect`)
 - Property Testing: fast-check
 - Mocking: Jest built-in (`jest.spyOn`, `jest.fn`)
-- File Pattern: `*test.js`
+- File Pattern: `*.test.js` (existing tests) and `*.jest.mjs` (new tests)
 
 ### Running Tests
 
+Each package has its own `package.json` and tests. Run the tests of the package you changed:
+
 ```bash
-# Run all tests
-npm test
+cd application-infrastructure/src/lambda/<package>
+npm ci --include=dev
+NODE_ENV=test npm test
+```
+
+[docs/developer/testing.md](docs/developer/testing.md) lists every package, how to run it, and which pipeline stage runs and gates it.
 
 ### Writing Tests
 
@@ -84,10 +90,10 @@ describe('Cache', () => {
 
 ### Test Naming Conventions
 
-- Test files: `*.test.js`
-- Property tests: `*.property.test.js`
-- Integration tests: `*.integration.test.js`
-- Unit tests: `*.test.js`
+- New test files: `*.jest.mjs` (existing `*.test.js` files stay as they are)
+- Property tests: `*.property.test.js` or `*-property-tests.jest.mjs`
+- Integration tests: `*.integration.test.js` or `*-integration-tests.jest.mjs`
+- Unit tests: `*.test.js` or `*.jest.mjs`
 
 ## Documentation Standards
 

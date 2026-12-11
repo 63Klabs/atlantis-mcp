@@ -12,7 +12,7 @@ Core Documents:
 
 Guides:
 
-- [Testing guide](testing.md) - Running, writing, and debugging tests
+- [Testing guide](testing.md) - Where each package's tests run, what gates the build, and how to write tests
 - [Code style and lint](code-style.md) - 2-space indentation, running lint in a package, the Build-stage lint gate, and skipping the reindent commit in `git blame`
 - [Documentation semantic search](documentation-semantic-search.md) - Bedrock-assisted retrieval layer internals and how to extend it
 - [Agent asset tools](agent-asset-tools.md) - Registry-driven steering/hooks/AGENTS.md tools and how to add a new asset type
