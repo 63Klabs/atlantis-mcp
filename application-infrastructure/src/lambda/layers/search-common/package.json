@@ -20,7 +20,7 @@
   "license": "MIT",
   "dependencies": {},
   "devDependencies": {
-    "eslint": "^10.0.2",
+    "eslint": "^10.16.0",
     "fast-check": "^3.0.0",
     "jest": "^30.2.0"
   },
