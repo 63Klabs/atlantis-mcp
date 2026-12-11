@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `auth-function`: the two Cognito trigger log lines (`Post-Confirmation trigger error`, `Unhandled Cognito trigger source`) are now written through `DebugAndLog`, so their format changes. No metric filter matches them.
   - `doc-indexer`: no longer logs the SSM parameter path of the GitHub token on each token fetch.
   - New root `.editorconfig` for JavaScript files.
+- **`buildspec-postdeploy.yml`, `tests/postdeploy`: the PostDeploy stage tests the post-deploy scripts before running them** - The PostDeploy stage now installs and runs the `application-infrastructure/tests/postdeploy` suites in `pre_build`, after the verifier's tests. A failing test fails the build before any post-deploy script runs, so the site is not published and `05-verify-deployment.sh` does not run for that deployment. The suites now run the real scripts against fixtures with stub `aws` and `pandoc` commands, instead of copies of their logic. To run them, use `npm ci --include=dev` and then `npm test` in `application-infrastructure/tests/postdeploy`, on Linux. [Spec: 0-0-8-revive-postdeploy-tests](.kiro/specs/0-0-8-revive-postdeploy-tests/)
 
 ## v0.0.7 (2026-11-12)
 
