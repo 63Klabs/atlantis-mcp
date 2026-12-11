@@ -115,6 +115,25 @@ describe('post-deploy buildspec (design section 10)', () => {
     // And it is not repeated in build
     expect(buildCommands.some((c) => c.includes('postdeploy-verify'))).toBe(false);
   });
+
+  // 0-0-8-revive-postdeploy-tests: cross-guard for the tests/postdeploy block (revive D12).
+  // That package cannot notice its own removal from the buildspec, so this package checks it.
+  it('runs the tests/postdeploy suites after the Verifier tests, as the last pre_build block', () => {
+    // >! Exact match: includes('tests/postdeploy') would also match the Verifier's own path
+    const postdeployCd = preBuildCommands.indexOf(
+      'cd "$CODEBUILD_SRC_DIR/application-infrastructure/tests/postdeploy"'
+    );
+    const verifierInstall = preBuildCommands.findIndex((c) => c === 'npm ci --include=dev');
+    expect(preBuildCommands[verifierInstall + 1]).toBe('NODE_ENV=test npm test');
+    expect(postdeployCd).toBeGreaterThan(verifierInstall + 1);
+    expect(preBuildCommands.slice(postdeployCd, postdeployCd + 4)).toEqual([
+      'cd "$CODEBUILD_SRC_DIR/application-infrastructure/tests/postdeploy"',
+      'npm ci --include=dev',
+      'NODE_ENV=test npm test',
+      'cd "$CODEBUILD_SRC_DIR"'
+    ]);
+    expect(postdeployCd + 4).toBe(preBuildCommands.length);
+  });
 });
 
 describe('main buildspec (design section 10)', () => {

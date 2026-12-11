@@ -1,8 +1,11 @@
 // Feature: production-domain, Property 5: API Gateway URL preserved when domain is absent
 // Validates: Requirements 4.5
 
-const fc = require('fast-check');
-const { replaceTokens } = require('../../../postdeploy-scripts/apply-settings');
+import { describe, it, expect } from '@jest/globals';
+import fc from 'fast-check';
+import { loadHelper } from '../helpers/load-helpers.mjs';
+
+const { replaceTokens } = loadHelper('apply-settings');
 
 /**
  * Arbitrary for a REST API ID: 5–12 character alphanumeric string matching

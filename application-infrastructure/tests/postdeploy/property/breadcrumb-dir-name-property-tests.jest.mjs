@@ -1,8 +1,11 @@
 // Feature: docs-breadcrumb-footer, Property 3: Directory name formatting
 // Validates: Requirements 1.6
 
-const fc = require('fast-check');
-const { formatDirectoryName } = require('../../../postdeploy-scripts/docs-nav-helpers');
+import { describe, it, expect } from '@jest/globals';
+import fc from 'fast-check';
+import { loadHelper } from '../helpers/load-helpers.mjs';
+
+const { formatDirectoryName } = loadHelper('docs-nav-helpers');
 
 /**
  * Arbitrary for kebab-case strings: lowercase letters and hyphens,

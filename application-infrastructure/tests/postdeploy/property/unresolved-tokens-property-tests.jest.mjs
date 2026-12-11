@@ -1,8 +1,11 @@
 // Feature: production-domain, Property 3: Unresolved tokens are preserved
 // Validates: Requirements 5.2
 
-const fc = require('fast-check');
-const { replaceTokens } = require('../../../postdeploy-scripts/apply-settings');
+import { describe, it, test, expect } from '@jest/globals';
+import fc from 'fast-check';
+import { loadHelper } from '../helpers/load-helpers.mjs';
+
+const { replaceTokens } = loadHelper('apply-settings');
 
 /**
  * Set of Object.prototype property names to exclude from generated keys.

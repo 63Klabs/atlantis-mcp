@@ -1,12 +1,15 @@
 // Feature: docs-breadcrumb-footer, Property 2: Sub-page breadcrumb structure and content
 // Validates: Requirements 1.2, 1.3, 1.4, 1.5
 
-const fc = require('fast-check');
+import { describe, it, expect } from '@jest/globals';
+import fc from 'fast-check';
+import { loadHelper } from '../helpers/load-helpers.mjs';
+
 const {
   buildBreadcrumbHtml,
   injectBreadcrumb,
   formatDirectoryName
-} = require('../../../postdeploy-scripts/docs-nav-helpers');
+} = loadHelper('docs-nav-helpers');
 
 /**
  * Arbitrary for kebab-case directory names: lowercase letters and hyphens,

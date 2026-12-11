@@ -1,8 +1,11 @@
 // Feature: docs-breadcrumb-footer, Property 4: Footer uniqueness and position
 // Validates: Requirements 2.1, 2.4
 
-const fc = require('fast-check');
-const { injectFooter } = require('../../../postdeploy-scripts/docs-nav-helpers');
+import { describe, it, expect } from '@jest/globals';
+import fc from 'fast-check';
+import { loadHelper } from '../helpers/load-helpers.mjs';
+
+const { injectFooter } = loadHelper('docs-nav-helpers');
 
 /**
  * Arbitrary for HTML body content strings that do not contain </body> or </BODY>.

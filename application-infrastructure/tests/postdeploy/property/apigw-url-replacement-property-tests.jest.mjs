@@ -1,8 +1,11 @@
 // Feature: production-domain, Property 4: API Gateway URL replacement when domain is present
 // Validates: Requirements 4.2, 4.3, 4.4, 7.2
 
-const fc = require('fast-check');
-const { replaceApiGatewayUrl } = require('../../../postdeploy-scripts/apply-settings');
+import { describe, it, expect } from '@jest/globals';
+import fc from 'fast-check';
+import { loadHelper } from '../helpers/load-helpers.mjs';
+
+const { replaceApiGatewayUrl } = loadHelper('apply-settings');
 
 /**
  * Arbitrary for a REST API ID: 5–12 character alphanumeric string matching
