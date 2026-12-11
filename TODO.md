@@ -4,19 +4,21 @@
 
 Target: December 2026
 
-- [ ] Fold revive-postdeploy-tests into prune-tests-and-ensure...
+- [ ] [lint-indent-and-code-style](.kiro/specs/0-0-8-lint-indent-and-code-style/ISSUE.md) - `npm run lint` fails where Lambda packages have tab-indented files (measured: `auth-function`, `read-function`): the config requires 2 spaces but about 165 files use tabs. Pick one style, run `lint:fix`, fix the rest by hand, add `.editorconfig`, and add lint as a build gate in `buildspec.yml` (decided in PLAN.md D9)
+- [ ] [pin-auth-page-cdn-script](.kiro/specs/0-0-8-pin-auth-page-cdn-script/ISSUE.md) - the login, register, forgot-password, and profile pages load `amazon-cognito-identity-js@6` from jsDelivr with no exact version or integrity hash
 
-- [ ] lint-indent-and-code-style - `npm run lint` fails where Lambda packages have tab-indented files (measured: `auth-function`, `read-function`): the config requires 2 spaces but about 165 files use tabs. Pick one style, run `lint:fix`, fix the rest by hand, add `.editorconfig`, and decide whether lint becomes a build gate (see specs/0-0-8-lint-indent-and-code-style)
+- [ ] [revive-postdeploy-tests](.kiro/specs/0-0-8-revive-postdeploy-tests/ISSUE.md) - fold into prune-tests-and-ensure-automation. `tests/postdeploy` (25 suites) cannot load since the v0.0.6 move removed `src/node_modules`, no buildspec runs it, 3 tests are stale, and 9 suites test a copy of the logic
+- [ ] [prune-tests-and-ensure-automation](.kiro/specs/0-0-8-prune-tests-and-ensure-automation/ISSUE.md) - prune dead, skipped, and one-off test files, run every remaining test package in a named pipeline stage, and fix Dependabot (its only npm entry points at a directory with no `package.json`) and `npm audit` coverage
+
+- [ ] [rate-limit-record-shared-across-tiers](.kiro/specs/0-0-8-rate-limit-record-shared-across-tiers/ISSUE.md) - a tier change reuses the old tier's Sessions record until the window ends (paid/private always; registered in 00:00-00:59 UTC)
+- [ ] [version-scoped-rollback-alarms](.kiro/specs/0-0-8-version-scoped-rollback-alarms/ISSUE.md) - the PROD rollback alarm is function-level
+- [ ] [check-bucket-access-tag](.kiro/specs/0-0-8-check-bucket-access-tag/ISSUE.md) - checkBucketAccess always returns true; the atlantis-mcp:Allow=true bucket tag it documents is never checked
+
+- [ ] [upstream-alias-integration-report](.kiro/specs/0-0-8-upstream-alias-integration-report/ISSUE.md) - report the starter alias pattern and permission-pair convention to Atlantis
 
 - [ ] Remove `ReadLambdaPermission` (unqualified grant) from `template.yml` - unused since 0-0-7-api-gateway-live-alias, kept one release for revert safety (v0.0.8)
-- [ ] version-scoped-rollback-alarms - the PROD rollback alarm is function-level (see specs/0-0-8-version-scoped-rollback-alarms)
+- [ ] Ensure keys expire after 120 days, Display api key expiration date on profile page even if api key is not displayed, Display expiration of current tier (if using a voucher, list expiration of voucher, and then underlying tier), do not display Upgrade to Paid Tier if user already has Paid or Private tier. Fold in admin based password reset from GitHub issues. Must use the v6 API (`CognitoUserPool`, `CognitoUser`) on the SDK version pinned by specs/0-0-8-pin-auth-page-cdn-script, and new pages must pass `src/static/tests/external-scripts-pinned.jest.mjs`.
 
-- [ ] Ensure keys expire after 120 days, Display api key expiration date on profile page even if api key is not displayed, Display expiration of current tier (if using a voucher, list expiration of voucher, and then underlying tier), do not display Upgrade to Paid Tier if user already has Paid or Private tier. Fold in admin based password reset from GitHub issues.
-- [ ] pin-auth-page-cdn-script - the login, register, forgot-password, and profile pages load `amazon-cognito-identity-js@6` from jsDelivr with no exact version or integrity hash (see specs/0-0-8-pin-auth-page-cdn-script)
-
-- [ ] rate-limit-record-shared-across-tiers - a tier change reuses the old tier's Sessions record until the window ends (paid/private always; registered in 00:00-00:59 UTC) (see specs/0-0-8-rate-limit-record-shared-across-tiers)
-
-- [ ] upstream-alias-integration-report - report the starter alias pattern and permission-pair convention to Atlantis (see specs/0-0-8-upstream-alias-integration-report)
 - [ ] Re-check the dev-tool `minimatch` overrides (remove them once eslint, @eslint/config-array, test-exclude, and jest's glob accept minimatch 11) and the 11 dismissed `deepmerge` alerts at each release (see docs/developer/release-process.md#dev-tool-overrides and specs/0-0-7-dependabot-minimatch-deepmerge)
 
 ## Future
@@ -27,6 +29,8 @@ Target: December 2026
 - [ ] Add S2S API key that is able to be rotated
 - [ ] Add more Stack Outputs
 - [ ] Redoc 3 migration
+- [ ] Migrate the auth pages to `amazon-cognito-identity-js` 10.x (new API, no global-script bundle; 6.x is `stable-5`)
+- [ ] Security headers and CSP for the static site through an in-repo viewer-response CloudFront Function passed to the network stack's `CloudFrontStaticFunctionViewerResponse` parameter (network template v0.2.1 or later). Open points: where the function is defined and how its ARN reaches the network stack's parameters through the SAM config repository; whether the beta and prod network stacks already pass a viewer-response function (test checked 2026-12-10: only the `IndexRewrite` viewer-request function and no response headers policy); the per-request function cost; the function covers every static path, including `/docs/` (Redoc); CSP needs `'unsafe-inline'` or hashes for the inline page scripts and a stage-specific `connect-src` for Cognito and the API. Drop or simplify if Atlantis adds response headers policy support (see specs/0-0-8-upstream-alias-integration-report and specs/0-0-8-pin-auth-page-cdn-script, Decision Q9)
 
 ## Far Out
 

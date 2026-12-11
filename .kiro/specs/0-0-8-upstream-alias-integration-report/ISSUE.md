@@ -29,6 +29,10 @@ Two patterns published by the Atlantis project led this repository to an API tha
 2. **Rolled-back deploys cannot be retried.** After CodeDeploy stopped a deploy on an alarm, the stack ended `UPDATE_ROLLBACK_COMPLETE` and the pipeline's Deploy stage failed. Retrying the failed stage returned `ChangeSet [pipeline-changeset] does not exist (ChangeSetNotFound)`. Starting a new pipeline execution worked.
 3. **Candidate version is deleted on rollback.** The stack rollback deleted the candidate Lambda version, so the next successful deploy's version number skips it.
 
+## Finding 4: the network template has no response headers policy for static behaviors
+
+`template-network-route53-cloudfront-s3-apigw` (`v0.2.1/2026-12-08`) has no response headers policy resource or parameter, so a stack built from it sends no `Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, or `Referrer-Policy`. The only way to add them today is the `CloudFrontStaticFunctionViewerResponse` parameter, which needs every application to write, deploy, and pay per request for its own CloudFront Function. Request: an optional parameter that attaches a response headers policy to the static behaviors, accepting a custom policy ID or a managed policy such as `SecurityHeadersPolicy`, with an empty default so existing stacks do not change. Found in `0-0-8-pin-auth-page-cdn-script`.
+
 ## Expected outcome
 
 The Atlantis starter owners review the findings, change the starter and steering if they agree, and this repository can then drop its local deviation note from `openapi-spec-sync.md`.

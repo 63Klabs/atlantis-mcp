@@ -48,12 +48,25 @@ For each one, decide whether to rewrite it with mocks, move it to a gated live c
 ### Tests that check a copy instead of the real code
 
 - Nine suites in `tests/postdeploy` copy the logic they claim to test (listed in [0-0-7-revive-postdeploy-tests](../0-0-7-revive-postdeploy-tests/ISSUE.md#what-the-suites-cover)).
+- `application-infrastructure/src/static/tests/login-unverified-tests.jest.mjs` copies the login page's DOM and logic into the test (lines 28-52) instead of loading `public/login/index.html` with `loadPage`, so it cannot catch changes to the real page. Found in `0-0-8-pin-auth-page-cdn-script`.
 
 ### Dependency monitoring
 
 - `.github/dependabot.yml` has one npm entry, for `directory: "/application-infrastructure/src/"`. That directory has had no `package.json` since the v0.0.6 multi-resource move, so Dependabot proposes no npm updates for any function, layer, the static site, or the test packages. On GitHub, the weekly "npm_and_yarn in /application-infrastructure/src" Dependabot run failed on 2026-10-26 and 2026-11-02 (`gh api repos/63Klabs/atlantis-mcp/actions/runs`).
 - The buildspecs audit only production dependencies (`npm audit --omit=dev --audit-level=high`), by design. Packages with only dev dependencies (`tests/postdeploy-verify`, `tests/kiro-skills`, `tests/postdeploy`) are never audited. These dev tools run inside CodeBuild with pipeline credentials.
 - No Python dependency monitoring exists. No `requirements*.txt` file exists either, so this is a gap only once one is added.
+- Pinned CDN scripts are invisible to Dependabot, `npm audit`, and the update skills: Redoc (`REDOC_VERSION` and `REDOC_INTEGRITY` in `application-infrastructure/postdeploy-scripts/resolve-and-render-spec.js`) and `amazon-cognito-identity-js` (the four auth pages under `application-infrastructure/src/static/public/`). Add a way to learn about new releases and advisories for both. Candidate: a per-release check in the `prepare-release` skill. Bump procedures: `docs/developer/api-reference-page.md` and `docs/developer/static-site-cdn-scripts.md`. Found in `0-0-8-pin-auth-page-cdn-script`.
+
+### Lint outside the Lambda packages
+
+Handed over by [0-0-8-lint-indent-and-code-style](../0-0-8-lint-indent-and-code-style/PLAN.md) (Decisions D3 and D9). That spec lints only the 8 Lambda packages and adds `npm run lint` before `npm test` in both `buildspec.yml` loops.
+
+- Add lint to `src/static`, `postdeploy-scripts`, and `tests/postdeploy-verify`, with a lint step in the PostDeploy stage (`buildspec-postdeploy.yml`). `src/static` has a `lint` script but no ESLint config, so `npm run lint` there exits 2 today. Once linted, `src/static/tests/helpers/load-page.mjs:17` (an unused import) and the new `external-scripts-pinned.jest.mjs` guard test from `0-0-8-pin-auth-page-cdn-script` come under the rules.
+- Keep `npm run lint` before `npm test` in both `buildspec.yml` loops when this spec changes those loops.
+
+### Stale developer docs
+
+- `docs/developer/testing.md:26-32` documents `npm run test:unit`, `test:integration`, and `test:performance` as repository-wide commands, but no `package.json` in the repository defines them (checked 2026-12-10). Line 8 also says to run `npm install` from `application-infrastructure/src/`, which has had no `package.json` since the v0.0.6 move. Update the page to match how each package runs its tests after this spec. Found in `0-0-8-lint-indent-and-code-style`.
 
 ## Expected behavior
 
