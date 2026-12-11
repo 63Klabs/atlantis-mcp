@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - TODO
 
+### Security
+
+- **Static site (`src/static`): sign-in pages load one pinned, integrity-checked Cognito SDK** - The log in, register, forgot password, and profile pages loaded `amazon-cognito-identity-js` from jsDelivr with the version range `@6` and no integrity hash, so each new 6.x release ran on these pages without a deploy or review. They now load `6.3.22`, the same file `@6` served, with a Subresource Integrity hash, and the browser refuses any other file. Affects v0.0.3 through v0.0.7. No user or operator action is needed. [Spec: 0-0-8-pin-auth-page-cdn-script](.kiro/specs/0-0-8-pin-auth-page-cdn-script/)
+  - The pages' submit buttons stay disabled until the SDK has loaded, and the page shows a message when it cannot load, so a form can no longer be sent without it.
+  - New test `src/static/tests/external-scripts-pinned.jest.mjs` fails the PostDeploy build when a static page loads an external script or stylesheet from a host other than `cdn.jsdelivr.net`, or without an exact version, an integrity hash, and `crossorigin="anonymous"`.
+  - New developer page `docs/developer/static-site-cdn-scripts.md` with the procedure for changing the pinned version.
+
 ### Changed
 
 - **Lambda packages: 2-space indentation and a lint gate in the Build stage** - All 8 packages under `application-infrastructure/src/lambda/` now use 2-space indentation and pass `npm run lint` with no errors or warnings. The functions behave as before. The Build stage now runs `npm run lint` (`eslint . --max-warnings 0`) in every function and layer before its tests, and any lint error or warning fails the build. Run `npm run lint` in each package you change before pushing, and run `git config blame.ignoreRevsFile .git-blame-ignore-revs` so `git blame` skips the reindent commit. See [Code style and lint](docs/developer/code-style.md). [Spec: 0-0-8-lint-indent-and-code-style](.kiro/specs/0-0-8-lint-indent-and-code-style/)

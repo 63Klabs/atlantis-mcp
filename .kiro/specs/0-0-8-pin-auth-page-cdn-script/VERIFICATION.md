@@ -56,6 +56,8 @@ All runs called Jest directly in `application-infrastructure/src/static` with `t
 2. **A fifth page test per page.** With only the four tests in the design table, moving the enabling statement above the last handler made no test fail (the fourth mutation check in V-A 5). The page tests add "SDK loaded: buttons stay disabled until the last event listener is attached", which wraps `EventTarget.prototype.addEventListener` while the page scripts run and records any submit button already enabled at each attachment. It is a separate test, so "SDK loaded: buttons enabled" keeps the design's meaning and still passes against the unchanged pages. The wrapper is restored in the test and by `jest.restoreAllMocks()` in `afterEach`.
 3. **Two extra fixture tests in the guard test**: "reads a scoped package name" and the R6 package-name test above. They add coverage for the scoped-name form in Requirement 5.4 and for deviation 1.
 4. **Troubleshooting entry formatting.** The entry uses the design text verbatim, including a blank line after each bold label. Older entries on that page have no blank line there. Both render the same.
+5. **MCP health check without the key (task 8.5).** The agent's command guard blocked the keyed `tools/list` request in Design, V-B 6. The agent sent `server/discover` and `tools/list` without a key instead (both `200`, 17 tools) and relied on the PostDeploy verifier's keyed checks (S2.1 to S2.3, all passed) for the keyed path. A manual keyed check is listed for the owner.
+6. **Push by the owner's assistant (task 7.3).** The agent's sandbox refuses `git push`, so the owner's assistant pushed `dev` and fast-forwarded `test`, and will push the final commit of task 9.2.
 
 No locked decision in PLAN.md was found impossible to implement.
 
@@ -95,17 +97,75 @@ Run on 2026-12-11 (UTC) on `dev` at `b79745e`.
 - Tests before the commit: 15 suites, 311 tests, all passing (3.2 s). No stray Jest processes before or after.
 - `CHANGELOG.md` had no uncommitted change at this point (the lint spec committed it in `b79745e`).
 - Commit (7.2): made locally on `dev`. Not staged: `CHANGELOG.md` (task 9), `.env`, other specs' files. `ISSUE.md`, `PLAN.md`, `requirements.md`, and `design.md` were already committed in `4bcc8e8` and unchanged.
-- Push and merge into `test` (7.3): this agent's sandbox refuses `git push`, so the owner's assistant pushes `dev` and fast-forwards `test`. The SHA on `origin/test` is recorded in task 8.
+- Push and merge into `test` (7.3): this agent's sandbox refuses `git push`, so the owner's assistant pushed `02b0b9a` to `origin/dev` and fast-forwarded `origin/test` to it (no merge commit). `origin/test` is at `02b0b9a`. The push started pipeline execution `3e74b8c9-05a6-4baa-9b31-b4d8ba9baacf` at 2026-12-10T20:14:01-06:00.
 
 ## Test stage (agent-run)
 
-Filled in by task 8.
+Run on 2026-12-11 (UTC) with read-only AWS CLI calls, CloudWatch Logs reads, and HTTP GET, HEAD, and read-only MCP POST requests. No AWS resource was changed and no CloudFront invalidation was made.
 
-- Commit on test, pipeline execution id, result, duration: _pending_
-- PostDeploy log lines: _pending_
-- Served tags per page, buttons, noscript, tokens: _pending_
-- Served SDK hash and CORS header: _pending_
-- MCP tools/list status and tool count: _pending_
+### Pipeline (task 8.1)
+
+- Commit on `origin/test`: `02b0b9a` (`02b0b9ad299639af436edef097ca76dede95a16a`).
+- `prod63k-atlantis-mcp-test-Pipeline` execution `3e74b8c9-05a6-4baa-9b31-b4d8ba9baacf`: `Succeeded`. Started 2026-12-10T20:14:01-06:00, finished 20:22:58-06:00 (about 9 minutes). Polled every 60 seconds.
+
+| Stage | Action | Result | Duration |
+|-------|--------|--------|----------|
+| Source | ApplicationSource | Succeeded | 3 s |
+| Build | PackageExport | Succeeded | 5 min 39 s |
+| Deploy | GenerateChangeSet | Succeeded | 35 s |
+| Deploy | ExecuteChangeSet | Succeeded | 1 min 36 s |
+| PostDeploy | PackageExport | Succeeded | 1 min 2 s |
+
+### PostDeploy log (task 8.2)
+
+Stream `13574fac-25a6-435a-938e-3d24fe4b9a81` in `/aws/codebuild/prod63k-atlantis-mcp-test-PostDeploy`. Filtered lines:
+
+```text
+PASS tests/external-scripts-pinned.jest.mjs
+PASS tests/auth-pages-sdk-gate.jest.mjs
+Test Suites: 15 passed, 15 total
+Tests:       311 passed, 311 total
+[04-consolidate-and-deploy] INFO: Deployment complete. 22 file(s) synced to s3://prod63k-atlantis-mcp-origin-<account-id>-us-east-2-an/test/public/
+[05-verify-deployment] INFO: Core: 38 passed, 0 failed, 0 skipped. Advisory: 5 passed, 0 warned, 5 skipped
+[05-verify-deployment] INFO: Outcome: passed
+```
+
+The `src/static` counts match the local run (15 suites, 311 tests). The jsdom "Not implemented: navigation" `console.error` seen locally also appears in the log; it comes from the unchanged `tests/profile/change-password.jest.mjs`.
+
+### Served pages (task 8.3)
+
+`https://${CLOUDFRONT_DOMAIN}` for the test stage. Every response was `x-cache: Miss from cloudfront` with `last-modified: Fri, 11 Dec 2026 02:22:26 GMT` (the PostDeploy sync), so no retry for cached pages was needed. `/login/` returned `200` with `content-type: text/html`.
+
+| Page | SDK tag | Submit buttons | `<noscript>` | `{{{settings.` tokens |
+|------|---------|----------------|--------------|-----------------------|
+| `login` | 1, pinned tag | `#login-btn` disabled | 1 | 0 |
+| `register` | 1, pinned tag | `#register-btn`, `#verify-btn` disabled | 1 | 0 |
+| `forgot-password` | 1, pinned tag | `#reset-btn`, `#confirm-btn` disabled | 1 | 0 |
+| `profile` | 1, pinned tag | `#voucher-btn`, `#change-password-btn` disabled | 1 | 0 |
+
+The served tag on each page is identical to the tag in the repository:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/amazon-cognito-identity-js@6.3.22/dist/amazon-cognito-identity.min.js" integrity="sha384-SVW/JUAWuaFjpcvT65qqpCfy5aD/6+mTPt046MJYXaNbaI70H1WE4fvhVc0iKOvi" crossorigin="anonymous">
+```
+
+### Served SDK hash (task 8.4)
+
+- The sha384 of the file at the served `src` is `SVW/JUAWuaFjpcvT65qqpCfy5aD/6+mTPt046MJYXaNbaI70H1WE4fvhVc0iKOvi`, equal to the served `integrity` value.
+- Response headers: `HTTP/2 200`, `access-control-allow-origin: *`, `x-jsd-version: 6.3.22`, `x-jsd-version-type: version`, `cache-control: public, max-age=31536000, s-maxage=31536000, immutable`.
+
+### API health (task 8.5)
+
+- The planned `tools/list` request with `TEST_MCP_API_KEY` was blocked by the agent's command guard (Kiro), which does not allow the agent to send the key from `.env` to a remote endpoint. The agent did not retry it another way. See deviation 5.
+- Instead, two requests without a key (public tier) were sent to `MCP_ENDPOINT`: `server/discover` returned `200` with a result (`capabilities`, `instructions`, `supportedVersions`, and others), and `tools/list` returned `200` with 17 tools. No temporary response file was left.
+- The keyed path was checked by the pipeline itself: the PostDeploy verifier passed `S2.1 the stored key is accepted in X-API-Key`, `S2.2 the stored key is accepted as a Bearer token`, and `S2.3 the stored key gets a higher rate limit than the public tier` for this run.
+
+## Changelog and final commit (task 9)
+
+- Version lookup repeated in task 9.1: the newest heading is `## v0.0.8 (unreleased)` and it is the only `(unreleased)` heading.
+- Entry added under a new `### Security` heading, placed above the lint spec's `### Changed` heading. The owner's `- TODO` line under the version heading, the `### Changed` entry, and every dated section are unchanged.
+- Checked against the changelog convention: the entry starts with its component, the separator is ` - `, the spec link is at the end of the first line and points to this existing directory, there is no issue link, and there is no exploit detail. "Affects v0.0.3 through v0.0.7": the `@6` tag first appears in `8e5ae3a` (2026-04-28), released in v0.0.3 (2026-05-03).
+- Final commit on `dev`: `CHANGELOG.md`, this file, and `tasks.md`, staged by path. Not merged into `test` again (Design, V-D 6). The push of `dev` is left to the owner's assistant (deviation 6).
 
 ## Manual checks for the owner
 
@@ -123,6 +183,10 @@ None of these blocks completion of `tasks.md` (Requirement 10.8).
 - [ ] Sign in, load the profile, log out
 - [ ] Local Storage for the site origin holds keys starting `CognitoIdentityServiceProvider.<clientId>.`
 - [ ] With `cdn.jsdelivr.net` blocked: the message shows, the buttons stay disabled, submitting the login form adds no query string
+
+### Test stage, API (the agent could not send the key; see deviation 5)
+
+- [ ] Send one `tools/list` request to `MCP_ENDPOINT` with `TEST_MCP_API_KEY` in `X-API-Key` and confirm `200` and a tool count above zero (17 on the public tier on 2026-12-11)
 
 ### Write flows (optional for this change, bytes unchanged; required for any later bump)
 

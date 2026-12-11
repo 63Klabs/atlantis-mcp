@@ -150,7 +150,7 @@ Before and after each run, check for stray Jest processes started by this work (
   - Write no secret value into the file
   - _Requirements: 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 11.5, 11.6_
 
-- [ ] 7. Commit and deploy to the test stage (Phase 3)
+- [x] 7. Commit and deploy to the test stage (Phase 3)
   - [x] 7.1 Check the prerequisites for the push
     - `.kiro/specs/0-0-8-lint-indent-and-code-style/tasks.md` has every task checked and its commits are on `dev` (`git log --oneline origin/dev -20`)
     - Load `.env` (Design, V-B preamble) and confirm the test pipeline is idle: the newest execution is not `InProgress` or `Stopping` (Design, V-B 1). The pipeline runs in `SUPERSEDED` mode, so pushing during another run would replace it
@@ -162,46 +162,46 @@ Before and after each run, check for stray Jest processes started by this work (
     - Run `git diff --cached --stat` and confirm the list. Not staged: `CHANGELOG.md` (task 9), `TODO.md`, `.env`, other specs' files
     - Commit with a short message, for example `pin amazon-cognito-identity-js 6.3.22 with SRI on auth pages (0-0-8-pin-auth-page-cdn-script)`
     - _Requirements: 11.1, 11.5, 12.6_
-  - [ ] 7.3 Push `dev`, merge into `test`, push `test`
+  - [x] 7.3 Push `dev`, merge into `test`, push `test`
     - `git push origin dev`; `git switch test`; `git merge --ff-only origin/test`; `git merge --no-edit dev`; `git push origin test`; `git switch dev`
     - On a merge conflict: `git merge --abort`, `git switch dev`, record it, and stop. Never force-push; never push to `beta`, `main`, or `github`
     - Record the commit SHA now at `origin/test`
     - _Requirements: 11.1, 11.4_
 
-- [ ] 8. Verify on the test stage (Phase 4, agent-run, read-only)
-  - [ ] 8.1 Wait for the pipeline run of the pushed commit
+- [x] 8. Verify on the test stage (Phase 4, agent-run, read-only)
+  - [x] 8.1 Wait for the pipeline run of the pushed commit
     - Poll `list-pipeline-executions` every 60 seconds, up to 30 minutes, until the execution whose source revision is the recorded SHA shows `Succeeded` or `Failed` (Design, V-B 2). Expect 6 to 10 minutes
     - On `Failed` or a timeout: read `get-pipeline-state` and the failing stage's CodeBuild log group (`/aws/codebuild/prod63k-atlantis-mcp-test-Build` or `-PostDeploy`), record the cause and the relevant log lines in `VERIFICATION.md`, and stop. Fixes go through `dev` and a new push (task 7)
     - _Requirements: 11.2_
-  - [ ] 8.2 Read the PostDeploy log
+  - [x] 8.2 Read the PostDeploy log
     - Follow Design, V-B 3. Expected: `PASS` for `external-scripts-pinned.jest.mjs` and `auth-pages-sdk-gate.jest.mjs`, a `Test Suites:` line with no failures for the static package, and `Deployment complete`. Copy only the filtered lines
     - _Requirements: 5.1, 11.2_
-  - [ ] 8.3 Check the served pages
+  - [x] 8.3 Check the served pages
     - Follow Design, V-B 4 against `https://${CLOUDFRONT_DOMAIN}` for `login`, `register`, `forgot-password`, and `profile`: one SDK line per page equal to the pinned tag, every Submit button carries `disabled`, one `<noscript>`, zero unreplaced `{{{settings.` tokens, and `/login/` returns 200 `text/html`
     - _Requirements: 1.1, 1.2, 3.1, 4.5, 11.2_
-  - [ ] 8.4 Check the served SDK against the served hash
+  - [x] 8.4 Check the served SDK against the served hash
     - Follow Design, V-B 5: the sha384 of the file at the served `src` equals the served `integrity`, and the response has `access-control-allow-origin: *`
     - _Requirements: 1.2, 1.4, 11.2_
-  - [ ] 8.5 Check that the API still answers
+  - [x] 8.5 Check that the API still answers
     - Follow Design, V-B 6: one `tools/list` request to `MCP_ENDPOINT` with `TEST_MCP_API_KEY` passed through a `printf` header file, expected `200` and a tool count above zero; fall back to `server/discover` if `tools/list` returns a protocol error. Delete the temporary response file. Print only the status and the count
     - _Requirements: 11.3, 11.5_
-  - [ ] 8.6 Record the results
+  - [x] 8.6 Record the results
     - Fill in "Test stage (agent-run)" in `VERIFICATION.md`: commit SHA, pipeline execution id, result, duration, the PostDeploy lines, the served-page results, the SDK hash result, and the MCP status and count. No secret values
     - Leave every browser, write-flow, beta, and prod check as an unchecked box for the owner
     - _Requirements: 10.3, 11.5, 11.6_
 
-- [ ] 9. Update the changelog and finish (Phase 5, final task)
-  - [ ] 9.1 Add the changelog entry
+- [x] 9. Update the changelog and finish (Phase 5, final task)
+  - [x] 9.1 Add the changelog entry
     - Repeat the version lookup in `CHANGELOG.md` now. If the newest version heading is `## v0.0.8 (unreleased)` and it is the only `(unreleased)` heading, continue. Otherwise do not write the entry; record why in `VERIFICATION.md` and report it
     - Add the entry from Design, section 8 under `### Security`, which must be the first category in the v0.0.8 section: create the heading above any existing category heading, or append to it if it exists. Use the recomputed version if task 1.2 changed it
     - Do not change a dated section, the intro text or placeholder line under any version heading, or another spec's entry
     - Check against the changelog convention's "Before finishing" list: entry starts with its component, separator is ` - `, the spec link is at the end of the first line and points to an existing directory, no issue link, no exploit detail
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5_
-  - [ ] 9.2 Commit and push `dev`
+  - [x] 9.2 Commit and push `dev`
     - Stage `CHANGELOG.md` and `.kiro/specs/0-0-8-pin-auth-page-cdn-script/VERIFICATION.md` by path; `git diff --cached` must show only this spec's changelog entry (plus the `## v0.0.8 (unreleased)` heading if it was still uncommitted) and the verification record
     - Commit, then `git push origin dev`. Do not merge into `test` again for this documentation-only commit (Design, V-D 6)
     - _Requirements: 11.1, 11.4, 11.5_
-  - [ ] 9.3 Report
+  - [x] 9.3 Report
     - Report to the owner: the files changed, the local and test-stage results, any deviation recorded during implementation, the uncommitted files left untouched (task 1.1), and the manual checks waiting in `VERIFICATION.md` (browser checklist on test, optional write flows, baseline, beta and prod `curl` checks)
     - Remind the owner of the follow-ups recorded outside this spec (PLAN.md section 9.2): the 10.x migration and CSP lines in `TODO.md`, the prune-tests items, and the upstream report finding
     - _Requirements: 10.8, 11.6_
