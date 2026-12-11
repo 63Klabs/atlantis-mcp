@@ -1,7 +1,7 @@
 // Feature: production-domain, Property 1: Settings merge produces correct union with stage override
 // Validates: Requirements 2.2, 2.3, 2.4, 2.6
 
-import { describe, it, test, expect } from '@jest/globals';
+import { describe, it, expect } from '@jest/globals';
 import fc from 'fast-check';
 import { loadHelper } from '../helpers/load-helpers.mjs';
 

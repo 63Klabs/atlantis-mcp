@@ -163,7 +163,7 @@ function findFiles(dir, extensions) {
         if (stat.isFile()) {
           files.push(fullPath);
         }
-      } catch (_err) {
+      } catch {
         // Skip entries that cannot be stat'd (e.g. broken symlinks)
       }
     }

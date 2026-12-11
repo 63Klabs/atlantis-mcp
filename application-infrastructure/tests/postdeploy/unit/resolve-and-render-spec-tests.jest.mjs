@@ -99,7 +99,7 @@ describe('resolve-and-render-spec.js', () => {
     expect(oneOfArrays.length).toBeGreaterThan(0);
 
     // None of them should contain null entries
-    for (const { path: loc, items } of oneOfArrays) {
+    for (const { items } of oneOfArrays) {
       for (let i = 0; i < items.length; i++) {
         expect(items[i]).not.toBeNull();
         expect(items[i]).toBeDefined();

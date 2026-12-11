@@ -859,7 +859,7 @@ export function createFakeMcpServer(options = {}) {
         return respondText(call, 200, { 'content-type': 'text/html' },
           isHead ? null : '<!DOCTYPE html><html><head><title>Fake landing page</title></head><body><h1>Fake landing page</h1></body></html>');
       case 'no-allow': {
-        const { allow, ...withoutAllow } = healthyHeaders;
+        const { allow: _allow, ...withoutAllow } = healthyHeaders;
         return respond(call, 405, withoutAllow, isHead ? null : { message });
       }
       case 'not-json':

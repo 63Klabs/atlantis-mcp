@@ -163,10 +163,14 @@ function extractEmbeddedSpec(html) {
 function scriptHolding(html, marker) {
   for (const part of html.split('</script>')) {
     const openIndex = part.lastIndexOf('<script');
-    if (openIndex === -1) continue;
+    if (openIndex === -1) {
+      continue;
+    }
     const bodyStart = part.indexOf('>', openIndex) + 1;
     const body = part.slice(bodyStart);
-    if (body.includes(marker)) return body;
+    if (body.includes(marker)) {
+      return body;
+    }
   }
   return null;
 }

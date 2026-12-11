@@ -76,12 +76,16 @@ const spec = JSON.parse(fs.readFileSync(inputFile, 'utf8'));
  * @returns {*|null} Resolved value or null if not found
  */
 function resolvePointer(root, pointer) {
-  if (!pointer.startsWith('#/')) return null;
+  if (!pointer.startsWith('#/')) {
+    return null;
+  }
   const parts = pointer.substring(2).split('/');
   let current = root;
   for (const part of parts) {
     const decoded = part.replace(/~1/g, '/').replace(/~0/g, '~');
-    if (current == null || typeof current !== 'object') return null;
+    if (current == null || typeof current !== 'object') {
+      return null;
+    }
     current = current[decoded];
   }
   return current;
@@ -123,7 +127,9 @@ function deref(node, root, seen) {
     // Recurse into object properties, stripping x-circular-ref markers
     const out = {};
     for (const [k, v] of Object.entries(node)) {
-      if (k === 'x-circular-ref') continue;
+      if (k === 'x-circular-ref') {
+        continue;
+      }
       out[k] = deref(v, root, seen);
     }
     return out;

@@ -5,12 +5,14 @@
   "description": "Tests for the post-deploy verifier and the API reference page generator",
   "type": "module",
   "scripts": {
-    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js"
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
+    "lint": "cd ../.. && eslint --config tests/postdeploy-verify/eslint.config.js --max-warnings 0 tests/postdeploy-verify postdeploy-scripts"
   },
   "devDependencies": {
     "@jest/globals": "30.5.2",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
+    "eslint": "10.14.0",
     "fast-check": "4.10.2",
     "jest": "30.5.2",
     "js-yaml": "4.3.2"

@@ -1,7 +1,7 @@
 // Feature: production-domain, Property 3: Unresolved tokens are preserved
 // Validates: Requirements 5.2
 
-import { describe, it, test, expect } from '@jest/globals';
+import { describe, it, expect } from '@jest/globals';
 import fc from 'fast-check';
 import { loadHelper } from '../helpers/load-helpers.mjs';
 
@@ -52,7 +52,9 @@ describe('Property 3: Unresolved tokens are preserved', () => {
           const unresolvedKeys = tokenKeyPool.filter(k => !settingsKeySet.has(k));
 
           // Skip if no unresolved keys remain after filtering
-          if (unresolvedKeys.length === 0) return;
+          if (unresolvedKeys.length === 0) {
+            return;
+          }
 
           // Build content containing only unresolved tokens
           const contentParts = [filler];

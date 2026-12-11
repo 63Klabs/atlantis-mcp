@@ -118,6 +118,17 @@ Checked 2026-12-11T19:21Z against the live state after `git fetch origin` (Task 
 
 Sync at task 8.1 (`PHASE=3`): local `dev` (`b9d1de2`) had no local commits and was behind `origin/dev` by 6 commits, so the Sync was `git merge --ff-only origin/dev`; `dev` is now at `b58027b`. The incoming commits changed no `TODO.md`. `TODO.md` keeps the owner's uncommitted edit.
 
+Re-check at task 13.1 (2026-12-11, after `git fetch origin`): the revive record is still on `origin/dev`; revive's last commit on `origin/test` is still `c4d7a21`; the newest execution that contains it is `d5c57a0a-b81d-4b28-995e-a4d504d9fb3d`, `Succeeded`. Revive is finished.
+
+Sync at task 13.2: `origin/dev` is still at `b58027b`, which local `dev` contains (`git merge-base --is-ancestor origin/dev dev`), so there was nothing to merge and no Sync merge commit was made. `git log origin/test..origin/dev` lists only `b58027b` (revive's dev-only record commit). Task 13.3: the Sync did not change `dev`, so no extra local gate was run at that point; C6 and C7 run their own checks, and task 17.1 runs the full gate.
+
+Revive's delivery against Requirement 11.1 (task 13.4), as on `dev`/`origin/test`: no difference.
+
+- `tests/postdeploy/package.json`: ESM (`"type": "module"`), name `postdeploy-tests`, exact dev-only pins `@jest/globals` 30.5.2, `fast-check` 4.10.2, `jest` 30.5.2, `js-yaml` 4.3.2, the `minimatch` override, `test` is `node --experimental-vm-modules ./node_modules/jest/bin/jest.js`; a `package-lock.json` exists. `jest.config.js` is ESM with `testMatch` `['**/*.jest.mjs']`. No `eslint` and no `lint` script yet.
+- `buildspec-postdeploy.yml` last `pre_build` block: `echo "--- Testing Post-Deploy Scripts ---"`, the `cd` to `application-infrastructure/tests/postdeploy`, `npm ci --include=dev`, `NODE_ENV=test npm test`, `cd "$CODEBUILD_SRC_DIR"`, after the verifier's block, with no lint, audit, or Marker comment.
+- The two pinning tests: `tests/postdeploy/unit/buildspec-structure-tests.jest.mjs` (the block tests at `:74-95`: consecutive commands, after the verifier tests, last in `pre_build`, labeled, not in `build`) and the cross-guard in `tests/postdeploy-verify/buildspec-and-wrapper-tests.jest.mjs` (`:121`, exact `cd` match at `:124-130`).
+- `tests/postdeploy/node_modules` does not exist in this clone; the local gate installs it with `npm ci --include=dev --ignore-scripts`.
+
 Local gate after the Sync (R2 Lambda part with the all-scope critical audit, and the Python tests). Every lint exited 0, every test run exited 0, every production audit and every all-scope critical audit exited 0, and no Jest process was left. The counts equal the Phase 1 Local baseline:
 
 | Package | Suites | Tests |
@@ -435,7 +446,15 @@ No difference between the real page and the old copy in any of the 12 behaviors.
 
 Check that the suite follows the page: the redirect delay `2000` in `public/login/index.html` changed to `3000` made 3 tests fail (redirect after 2 seconds, and the two `verify` URL tests); the resend failure message shortened made 1 test fail; the page was restored with a file copy and `git status --short` shows no change to `public/`.
 
-#### Lint listing for postdeploy-scripts, mutation checks
+#### Lint of the verifier, `postdeploy-scripts`, and `tests/postdeploy` (C6, task 14)
+
+- `tests/postdeploy-verify`: `eslint.config.js` (ESM) as Design 3.6, `eslint` 10.14.0 exact, and `lint` = `cd ../.. && eslint --config tests/postdeploy-verify/eslint.config.js --max-warnings 0 tests/postdeploy-verify postdeploy-scripts`. First run: 110 errors (72 in `checks-tests.jest.mjs`, 20 in `verify-deployment.js`, the rest in 8 other files). `--fix` corrected 96 (`brace-style`, `curly`, indentation); 14 were fixed by hand: unused `catch (error)` bindings became `catch {` (11 in `verify-deployment.js`, one in `apply-settings.js`, and `catch (ignored)`), and `const { allow, ...withoutAllow }` in `helpers/fake-mcp-server.mjs` became `const { allow: _allow, ...withoutAllow }`. `git diff -w` of `postdeploy-scripts` shows only braces added to one-line `if` bodies, a multi-line arrow body, and the optional catch binding; no string, output line, or published file changed.
+- Listing command of Design 3.6 (from `application-infrastructure`): `apply-settings.js`, `docs-nav-helpers.js`, `resolve-and-render-spec.js`, `settings-loader.js`, and `verify-deployment.js` each show `errors 0 warnings 0` and no `IGNORED`.
+- `tests/postdeploy`: `eslint.config.js` (ESM; the Lambda Group A text with the test block's `files` extended as in Design 3.6), `eslint` 10.14.0 exact, `lint` = `eslint . --max-warnings 0`. First run: 8 errors in 7 files; `--fix` corrected 4 (two `curly`, one blank line, one indentation: the `describe('01-export-api-spec.sh environment variable checks'` line in `error-handling-tests.jest.mjs` moved two spaces in, as the enclosing block requires); by hand: three unused `test` imports removed and one unused `loc` binding in `resolve-and-render-spec-tests.jest.mjs` removed. The comment next to a `return` stays on its line. Revive's suites, helpers, and Jest config were not otherwise changed.
+- Lockfiles: `npm install --include=dev` once in each package (additions only: +707 and +714 lines, no existing version changed), then `rm -rf node_modules && npm ci --include=dev --ignore-scripts` exit 0 in both.
+- Results: both `npm run lint` exit 0. Verifier `Test Suites: 16 passed`, `Tests: 953 passed` (unchanged, as in revive's record); `tests/postdeploy` `Test Suites: 24 passed`, `Tests: 138 passed` (unchanged), which run scripts `01` to `04` against stubs and so show the script fixes change no output. The assertion-keyword diff of Design 3.6 prints only the `describe(` line whose indentation changed, as a whitespace change that keeps the call; for the verifier package it prints nothing.
+
+#### Mutation checks
 
 Not reached.
 

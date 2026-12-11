@@ -288,34 +288,34 @@ A test-stage pipeline run took 6 to 10 minutes in recent executions.
     - If revive was not finished at task 7, stop here as task 7.3 says
     - _Requirements: 1.2, 1.7, 18.11_
 
-- [ ] 13. Bring in revive's result (Phase 3, needs revive finished)
-  - [ ] 13.1 Re-check revive
+- [x] 13. Bring in revive's result (Phase 3, needs revive finished)
+  - [x] 13.1 Re-check revive
     - Run 7.1 again. Not finished: stop as in 7.3
     - _Requirements: 1.7_
-  - [ ] 13.2 Sync
+  - [x] 13.2 Sync
     - Sync (R4). It makes the `--no-ff` merge commit `0-0-8-prune-tests-and-ensure-automation: merge origin/dev into dev` when local commits exist. On a conflict: `git merge --abort`, switch to `dev`, record, and stop
     - _Requirements: 18.2, 19.4_
-  - [ ] 13.3 Local gate after the Sync
+  - [x] 13.3 Local gate after the Sync
     - If the Sync changed `dev`, run the full local gate (R2) on all 12 packages and the Python tests. Packages without a `lint` script yet (`tests/postdeploy-verify`, `tests/postdeploy`) are recorded as "no lint script". A failure in this spec's code is fixed on `dev`; a failure in revive's or another spec's code stops the run
     - _Requirements: 19.1, 19.12_
-  - [ ] 13.4 Record what revive delivered
+  - [x] 13.4 Record what revive delivered
     - Compare `origin/test` with Requirement 11.1: `tests/postdeploy/package.json` (type, pins, `test` script), `jest.config.js`, the last PostDeploy `pre_build` block, the name of revive's buildspec suite, and the cross-guard in `buildspec-and-wrapper-tests.jest.mjs`. Record every difference in `VERIFICATION.md` and work against what is there
     - _Requirements: 11.1, 21.3_
 
-- [ ] 14. C6: lint the verifier, `postdeploy-scripts`, and `tests/postdeploy` (Phase 3, needs revive)
-  - [ ] 14.1 Verifier and `postdeploy-scripts`
+- [x] 14. C6: lint the verifier, `postdeploy-scripts`, and `tests/postdeploy` (Phase 3, needs revive)
+  - [x] 14.1 Verifier and `postdeploy-scripts`
     - Add `tests/postdeploy-verify/eslint.config.js` (Design 3.6), pin `eslint` to the shared exact version, and set `lint` to `cd ../.. && eslint --config tests/postdeploy-verify/eslint.config.js --max-warnings 0 tests/postdeploy-verify postdeploy-scripts`
     - Fix findings in the verifier package and `postdeploy-scripts/*.js` without changing any assertion or any script output or published file
     - Run the listing command in Design 3.6: all five `postdeploy-scripts/*.js` files with 0 errors, 0 warnings, and no `IGNORED`
     - _Requirements: 10.2, 10.3, 10.4, 10.5_
-  - [ ] 14.2 `tests/postdeploy`
+  - [x] 14.2 `tests/postdeploy`
     - Add `eslint.config.js` (`export default`, Design 3.6), pin `eslint`, set `lint` to `eslint . --max-warnings 0`. Fix findings in revive's files without changing any assertion; change nothing else of revive's suites, helper, or Jest config
     - _Requirements: 10.4, 10.5, 10.6, 23.3_
-  - [ ] 14.3 Lockfiles and checks
+  - [x] 14.3 Lockfiles and checks
     - In each changed package: `npm install --include=dev` once, then `npm ci --include=dev --ignore-scripts`
     - `npm run lint` exits 0 in all 12 packages; the verifier's and revive's suites pass with unchanged counts; the assertion-keyword diff from Design 3.6 prints only lines that keep their call
     - _Requirements: 10.5, 10.6, 10.7_
-  - [ ] 14.4 Scan and commit
+  - [x] 14.4 Scan and commit
     - Stage by path; commit: `0-0-8-prune-tests-and-ensure-automation: phase 3 C6, lint the verifier, postdeploy-scripts, and tests/postdeploy`
     - _Requirements: 1.2, 18.11_
 

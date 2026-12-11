@@ -84,10 +84,18 @@ const inputArb = fc.record({
 
 /** The outcome the first matching rule of design section 8 gives. */
 function expectedOutcome({ skipped, problems, results, internalError }) {
-  if (skipped) return 'skipped';
-  if (problems.length > 0 || internalError !== null) return 'error';
-  if (results.some((r) => r.severity === 'core' && r.outcome === 'fail')) return 'failed';
-  if (results.some((r) => r.severity === 'core' && r.outcome === 'skip')) return 'inconclusive';
+  if (skipped) {
+    return 'skipped';
+  }
+  if (problems.length > 0 || internalError !== null) {
+    return 'error';
+  }
+  if (results.some((r) => r.severity === 'core' && r.outcome === 'fail')) {
+    return 'failed';
+  }
+  if (results.some((r) => r.severity === 'core' && r.outcome === 'skip')) {
+    return 'inconclusive';
+  }
   return 'passed';
 }
 

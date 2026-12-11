@@ -88,7 +88,7 @@ describe('Post-deploy scripts error handling', () => {
     });
   });
 
-describe('01-export-api-spec.sh environment variable checks', () => {
+  describe('01-export-api-spec.sh environment variable checks', () => {
     it('should check for PREFIX', () => {
       expect(scriptContents['01-export-api-spec.sh']).toContain('PREFIX');
       expect(scriptContents['01-export-api-spec.sh']).toMatch(

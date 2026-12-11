@@ -1209,7 +1209,9 @@ describe('Fake MCP server: option mutate', () => {
   });
 
   it('may change the response headers', async () => {
-    const server = healthy({ mutate: (context, body, headers) => { headers['x-mcp-version'] = '9.9'; } });
+    const server = healthy({ mutate: (context, body, headers) => {
+      headers['x-mcp-version'] = '9.9';
+    } });
     expect((await post(server, rpc('tools/list'))).response.headers.get('x-mcp-version')).toBe('9.9');
   });
 
@@ -1224,7 +1226,9 @@ describe('Fake MCP server: option mutate', () => {
 
   it('receives the method and tool name of the request', async () => {
     const seen = [];
-    const server = healthy({ mutate: (context) => { seen.push([context.rpcMethod, context.toolName]); } });
+    const server = healthy({ mutate: (context) => {
+      seen.push([context.rpcMethod, context.toolName]);
+    } });
     await post(server, rpc('tools/call', { name: 'list_tools' }));
     expect(seen).toEqual([['tools/call', 'list_tools']]);
   });

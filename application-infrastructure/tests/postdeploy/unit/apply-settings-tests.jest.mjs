@@ -1,7 +1,6 @@
 // Unit tests for apply-settings.js
 // Validates: Requirements 2.5, 3.3, 4.1, 4.2, 4.5, 5.1, 5.2, 6.2, 6.4
 
-
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import fs from 'node:fs';
 import os from 'node:os';

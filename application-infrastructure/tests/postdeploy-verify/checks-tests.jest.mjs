@@ -450,43 +450,57 @@ const FAILURES = [
   {
     id: 'P1.2',
     name: 'server/discover resultType is not complete',
-    server: { mutations: [[REQ.P1, (body) => { body.result.resultType = 'partial'; }]] },
+    server: { mutations: [[REQ.P1, (body) => {
+      body.result.resultType = 'partial';
+    }]] },
     reason: /^result\.resultType is "partial", expected "complete"$/
   },
   {
     id: 'P1.2',
     name: 'server/discover carries a top-level protocolVersion',
-    server: { mutations: [[REQ.P1, (body) => { body.result.protocolVersion = '2025-11-25'; }]] },
+    server: { mutations: [[REQ.P1, (body) => {
+      body.result.protocolVersion = '2025-11-25';
+    }]] },
     reason: /^result has unexpected key "protocolVersion"$/
   },
   {
     id: 'P1.2',
     name: 'server/discover has a cacheScope the specification does not allow',
-    server: { mutations: [[REQ.P1, (body) => { body.result.cacheScope = 'server'; }]] },
+    server: { mutations: [[REQ.P1, (body) => {
+      body.result.cacheScope = 'server';
+    }]] },
     reason: /^result\.cacheScope is "server", expected "public" or "private"$/
   },
   {
     id: 'P1.2',
     name: 'server/discover has no ttlMs',
-    server: { mutations: [[REQ.P1, (body) => { delete body.result.ttlMs; }]] },
+    server: { mutations: [[REQ.P1, (body) => {
+      delete body.result.ttlMs;
+    }]] },
     reason: /^result\.ttlMs is undefined, expected a non-negative integer$/
   },
   {
     id: 'P1.3',
     name: 'server/discover reports another server name',
-    server: { mutations: [[REQ.P1, (body) => { body.result._meta[SERVER_INFO_META_KEY].name = 'other-server'; }]] },
+    server: { mutations: [[REQ.P1, (body) => {
+      body.result._meta[SERVER_INFO_META_KEY].name = 'other-server';
+    }]] },
     reason: /\.name is "other-server", expected "atlantis-mcp-server"$/
   },
   {
     id: 'P1.4',
     name: 'server/discover instructions is empty',
-    server: { mutations: [[REQ.P1, (body) => { body.result.instructions = ''; }]] },
+    server: { mutations: [[REQ.P1, (body) => {
+      body.result.instructions = '';
+    }]] },
     reason: /^result\.instructions is "", expected a non-empty string$/
   },
   {
     id: 'P1.5',
     name: 'server/discover does not advertise 2026-07-28',
-    server: { mutations: [[REQ.P1, (body) => { body.result.supportedVersions = ['2024-11-05', '2025-11-25']; }]] },
+    server: { mutations: [[REQ.P1, (body) => {
+      body.result.supportedVersions = ['2024-11-05', '2025-11-25'];
+    }]] },
     reason: /^result\.supportedVersions is missing "2026-07-28"$/
   },
   {
@@ -543,55 +557,73 @@ const FAILURES = [
   {
     id: 'P2.1',
     name: 'initialize does not echo 2025-11-25',
-    server: { mutations: [[REQ.P2a, (body) => { body.result.protocolVersion = '1999-01-01'; }]] },
+    server: { mutations: [[REQ.P2a, (body) => {
+      body.result.protocolVersion = '1999-01-01';
+    }]] },
     reason: /^result\.protocolVersion is "1999-01-01", expected "2025-11-25"$/
   },
   {
     id: 'P2.2',
     name: 'initialize does not echo 2024-11-05',
-    server: { mutations: [[REQ.P2b, (body) => { body.result.protocolVersion = '1999-01-01'; }]] },
+    server: { mutations: [[REQ.P2b, (body) => {
+      body.result.protocolVersion = '1999-01-01';
+    }]] },
     reason: /^result\.protocolVersion is "1999-01-01", expected "2024-11-05"$/
   },
   {
     id: 'P2.3',
     name: 'initialize does not offer 2024-11-05 for 2025-06-18',
-    server: { mutations: [[REQ.P2c, (body) => { body.result.protocolVersion = '2025-11-25'; }]] },
+    server: { mutations: [[REQ.P2c, (body) => {
+      body.result.protocolVersion = '2025-11-25';
+    }]] },
     reason: /^result\.protocolVersion is "2025-11-25", expected "2024-11-05"$/
   },
   {
     id: 'P2.4',
     name: 'initialize does not offer 2025-11-25 for 2099-01-01',
-    server: { mutations: [[REQ.P2d, (body) => { body.result.protocolVersion = '2099-01-01'; }]] },
+    server: { mutations: [[REQ.P2d, (body) => {
+      body.result.protocolVersion = '2099-01-01';
+    }]] },
     reason: /^result\.protocolVersion is "2099-01-01", expected "2025-11-25"$/
   },
   {
     id: 'P2.5',
     name: 'initialize without params does not offer 2025-11-25',
-    server: { mutations: [[REQ.P2e, (body) => { body.result.protocolVersion = '2024-11-05'; }]] },
+    server: { mutations: [[REQ.P2e, (body) => {
+      body.result.protocolVersion = '2024-11-05';
+    }]] },
     reason: /^result\.protocolVersion is "2024-11-05", expected "2025-11-25"$/
   },
   {
     id: 'P2.6',
     name: 'the legacy initialize result has a fifth key',
-    server: { mutations: [[REQ.P2a, (body) => { body.result.resultType = 'complete'; }]] },
+    server: { mutations: [[REQ.P2a, (body) => {
+      body.result.resultType = 'complete';
+    }]] },
     reason: /^result has unexpected key "resultType"$/
   },
   {
     id: 'P2.6',
     name: 'the legacy initialize result lacks a key',
-    server: { mutations: [[REQ.P2a, (body) => { delete body.result.instructions; }]] },
+    server: { mutations: [[REQ.P2a, (body) => {
+      delete body.result.instructions;
+    }]] },
     reason: /^result is missing key "instructions"$/
   },
   {
     id: 'P2.7',
     name: 'one initialize answer carries other instructions',
-    server: { mutations: [[REQ.P2c, (body) => { body.result.instructions = 'different'; }]] },
+    server: { mutations: [[REQ.P2c, (body) => {
+      body.result.instructions = 'different';
+    }]] },
     reason: /^P2c \(2025-06-18\): result\.instructions \(9 characters\) differs from server\/discover's instructions \(\d+ characters\)$/
   },
   {
     id: 'V1.2',
     name: 'initialize reports an older version',
-    server: { mutations: [[REQ.P2a, (body) => { body.result.serverInfo.version = '0.0.6'; }]] },
+    server: { mutations: [[REQ.P2a, (body) => {
+      body.result.serverInfo.version = '0.0.6';
+    }]] },
     reason: /^expected version "0\.0\.7", initialize reported "0\.0\.6"$/
   },
 
@@ -612,7 +644,9 @@ const FAILURES = [
     id: 'P3.3',
     name: '-32022 lists supported in another order',
     server: {
-      mutations: [[REQ.P3a, (body) => { body.error.data.supported = [...body.error.data.supported].reverse(); }]]
+      mutations: [[REQ.P3a, (body) => {
+        body.error.data.supported = [...body.error.data.supported].reverse();
+      }]]
     },
     reason: /^header response: error\.data\.supported is \[.*\], expected \[.*\] \(server\/discover's list\)$/
   },
@@ -664,13 +698,17 @@ const FAILURES = [
   {
     id: 'P4.2',
     name: 'a mismatched Mcp-Name reports another headerValue',
-    server: { mutations: [[REQ.P4b, (body) => { body.error.data.headerValue = 'wrong'; }]] },
+    server: { mutations: [[REQ.P4b, (body) => {
+      body.error.data.headerValue = 'wrong';
+    }]] },
     reason: /^error\.data\.headerValue is "wrong", expected "list_categories"$/
   },
   {
     id: 'P4.3',
     name: 'matching Mcp-* headers get a result that is not complete',
-    server: { mutations: [[REQ.P4c, (body) => { body.result.resultType = 'partial'; }]] },
+    server: { mutations: [[REQ.P4c, (body) => {
+      body.result.resultType = 'partial';
+    }]] },
     reason: /^result\.resultType is "partial", expected "complete"$/
   },
   {
@@ -696,43 +734,57 @@ const FAILURES = [
   {
     id: 'P5.1',
     name: 'the modern tools/list has a negative ttlMs',
-    server: { mutations: [[REQ.P5a, (body) => { body.result.ttlMs = -1; }]] },
+    server: { mutations: [[REQ.P5a, (body) => {
+      body.result.ttlMs = -1;
+    }]] },
     reason: /^result\.ttlMs is -1, expected a non-negative integer$/
   },
   {
     id: 'P5.1',
     name: 'the modern tools/list has cacheScope "server"',
-    server: { mutations: [[REQ.P5a, (body) => { body.result.cacheScope = 'server'; }]] },
+    server: { mutations: [[REQ.P5a, (body) => {
+      body.result.cacheScope = 'server';
+    }]] },
     reason: /^result\.cacheScope is "server", expected "public" or "private"$/
   },
   {
     id: 'P5.2',
     name: 'the modern tools/list (params._meta) has an empty cacheScope',
-    server: { mutations: [[REQ.P5b, (body) => { body.result.cacheScope = ''; }]] },
+    server: { mutations: [[REQ.P5b, (body) => {
+      body.result.cacheScope = '';
+    }]] },
     reason: /^result\.cacheScope is "", expected "public" or "private"$/
   },
   {
     id: 'P5.2',
     name: 'the modern tools/list (params._meta) has cacheScope "server"',
-    server: { mutations: [[REQ.P5b, (body) => { body.result.cacheScope = 'server'; }]] },
+    server: { mutations: [[REQ.P5b, (body) => {
+      body.result.cacheScope = 'server';
+    }]] },
     reason: /^result\.cacheScope is "server", expected "public" or "private"$/
   },
   {
     id: 'P5.3',
     name: 'the 2025-11-25 tools/list carries ttlMs',
-    server: { mutations: [[REQ.P5c, (body) => { body.result.ttlMs = 1; }]] },
+    server: { mutations: [[REQ.P5c, (body) => {
+      body.result.ttlMs = 1;
+    }]] },
     reason: /^result has unexpected key "ttlMs"$/
   },
   {
     id: 'P5.4',
     name: 'the 2024-11-05 tools/list carries _meta',
-    server: { mutations: [[REQ.P5d, (body) => { body.result._meta = {}; }]] },
+    server: { mutations: [[REQ.P5d, (body) => {
+      body.result._meta = {};
+    }]] },
     reason: /^result has unexpected key "_meta"$/
   },
   {
     id: 'P5.5',
     name: 'the tools/list without a revision lists no tools',
-    server: { mutations: [[REQ.P5e, (body) => { body.result.tools = []; }]] },
+    server: { mutations: [[REQ.P5e, (body) => {
+      body.result.tools = [];
+    }]] },
     reason: /^result\.tools is \[\], expected a non-empty array$/
   },
   {
@@ -744,25 +796,33 @@ const FAILURES = [
   {
     id: 'P5.6',
     name: 'a tool has no annotations on 2025-11-25',
-    server: { mutations: [[REQ.P5c, (body) => { delete body.result.tools[0].annotations; }]] },
+    server: { mutations: [[REQ.P5c, (body) => {
+      delete body.result.tools[0].annotations;
+    }]] },
     reason: /^2025-11-25: tool "list_templates" has no annotations$/
   },
   {
     id: 'P5.6',
     name: 'a tool is not read-only',
-    server: { mutations: [[REQ.P5b, (body) => { body.result.tools[0].annotations.readOnlyHint = false; }]] },
+    server: { mutations: [[REQ.P5b, (body) => {
+      body.result.tools[0].annotations.readOnlyHint = false;
+    }]] },
     reason: /^2026-07-28 \(params\._meta\): tool "list_templates" annotations\.readOnlyHint is false, expected true$/
   },
   {
     id: 'P5.7',
     name: 'a tool has a title on 2024-11-05',
-    server: { mutations: [[REQ.P5d, (body) => { body.result.tools[0].title = 'Title'; }]] },
+    server: { mutations: [[REQ.P5d, (body) => {
+      body.result.tools[0].title = 'Title';
+    }]] },
     reason: /^2024-11-05: tool "list_templates" has unexpected title$/
   },
   {
     id: 'P5.8',
     name: 'one revision lists the tools in another order',
-    server: { mutations: [[REQ.P5e, (body) => { body.result.tools.reverse(); }]] },
+    server: { mutations: [[REQ.P5e, (body) => {
+      body.result.tools.reverse();
+    }]] },
     reason: /^tools\/list for no revision has tool "get_agent_asset_chunk" at position 0, but 2026-07-28 \(header\) has "list_templates"$/
   },
   {
@@ -784,7 +844,9 @@ const FAILURES = [
       extraRevisions: ['2027-01-01'],
       mutations: [[
         (call) => call.target === 'raw' && call.headersLower['mcp-protocol-version'] === '2027-01-01',
-        (body) => { body.result.tools = []; }
+        (body) => {
+          body.result.tools = [];
+        }
       ]]
     },
     reason: /^revision "2027-01-01": result\.tools is \[\], expected a non-empty array$/
@@ -794,19 +856,25 @@ const FAILURES = [
   {
     id: 'P6.1',
     name: 'the modern tools/call has no resultType',
-    server: { mutations: [[REQ.P6a, (body) => { delete body.result.resultType; }]] },
+    server: { mutations: [[REQ.P6a, (body) => {
+      delete body.result.resultType;
+    }]] },
     reason: /^result\.resultType is undefined, expected "complete"$/
   },
   {
     id: 'P6.1',
     name: 'the modern tools/call has no serverInfo in _meta',
-    server: { mutations: [[REQ.P6a, (body) => { body.result._meta = {}; }]] },
+    server: { mutations: [[REQ.P6a, (body) => {
+      body.result._meta = {};
+    }]] },
     reason: /^result\._meta is missing "io\.modelcontextprotocol\/serverInfo"$/
   },
   {
     id: 'P6.2',
     name: 'the legacy tools/call carries resultType',
-    server: { mutations: [[REQ.P6b, (body) => { body.result.resultType = 'complete'; }]] },
+    server: { mutations: [[REQ.P6b, (body) => {
+      body.result.resultType = 'complete';
+    }]] },
     reason: /^result has unexpected key "resultType"$/
   },
   {
@@ -818,7 +886,9 @@ const FAILURES = [
   {
     id: 'T1.1',
     name: 'list_templates returns text that is not JSON',
-    server: { mutations: [[REQ.T1, (body) => { body.result.content[0].text = 'not json'; }]] },
+    server: { mutations: [[REQ.T1, (body) => {
+      body.result.content[0].text = 'not json';
+    }]] },
     reason: /^result\.content\[0\]\.text is not JSON \(8 characters\)$/
   },
 
@@ -852,7 +922,9 @@ const FAILURES = [
   {
     id: 'X2.2',
     name: 'the edge reports an older version',
-    server: { mutations: [[REQ.X2b, (body) => { body.result._meta[SERVER_INFO_META_KEY].version = '0.0.6'; }]] },
+    server: { mutations: [[REQ.X2b, (body) => {
+      body.result._meta[SERVER_INFO_META_KEY].version = '0.0.6';
+    }]] },
     reason: /^expected version "0\.0\.7", the edge's server\/discover reported "0\.0\.6"$/
   },
   {

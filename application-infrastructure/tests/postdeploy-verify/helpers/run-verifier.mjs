@@ -162,8 +162,8 @@ export async function runVerifier({ command, env = {}, server, cwd, now = FIXED_
     const fetchImpl = server
       ? server.fetch
       : () => {
-          throw new Error('runVerifier was called without a server: no network available');
-        };
+        throw new Error('runVerifier was called without a server: no network available');
+      };
     const stdout = captureStream();
     const stderr = captureStream();
     const { main } = loadVerifier();

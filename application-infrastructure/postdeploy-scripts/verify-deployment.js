@@ -488,7 +488,7 @@ function checkTargetUrl(name, value) {
   let parsed;
   try {
     parsed = new URL(value);
-  } catch (error) {
+  } catch {
     // >! The value is not echoed: a URL can carry credentials, and it is untrusted text
     return `${name} is not a valid URL`;
   }
@@ -621,7 +621,7 @@ function validateConfig(inputs, { cwd = process.cwd() } = {}) {
     try {
       const parsedOrigin = new URL(origin);
       isOriginUsable = parsedOrigin.protocol === 'https:' || parsedOrigin.protocol === 'http:';
-    } catch (error) {
+    } catch {
       isOriginUsable = false;
     }
     if (!isOriginUsable) {
@@ -855,7 +855,7 @@ function parseJsonText(text) {
   }
   try {
     return { isJson: true, value: JSON.parse(text) };
-  } catch (error) {
+  } catch {
     return { isJson: false, value: undefined };
   }
 }
@@ -913,7 +913,9 @@ function createHttpClient({ fetchImpl, timeoutMs, sleep, now } = {}) {
   const attemptTimeoutMs = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : DEFAULT_TIMEOUT_MS;
   const pause = typeof sleep === 'function'
     ? sleep
-    : (milliseconds) => new Promise((resolve) => { setTimeout(resolve, milliseconds); });
+    : (milliseconds) => new Promise((resolve) => {
+      setTimeout(resolve, milliseconds);
+    });
   const clock = typeof now === 'function' ? now : Date.now;
 
   const stats = { posts: 0, preflights: 0, retries: 0 };
@@ -1139,7 +1141,7 @@ function redirectTarget(headers, secrets = []) {
     const host = new URL(location).host;
     // >! The host is response data: redact it like every other piece of a response
     return host === '' ? 'an unknown location' : redact(host, secrets);
-  } catch (error) {
+  } catch {
     return 'an unknown location';
   }
 }
@@ -3682,7 +3684,7 @@ function preflightOrigin(config) {
   }
   try {
     return new URL(text).origin;
-  } catch (error) {
+  } catch {
     return DEFAULT_ORIGIN;
   }
 }
@@ -4338,14 +4340,14 @@ function formatValue(value, secrets = []) {
   let encoded;
   try {
     encoded = JSON.stringify(value);
-  } catch (error) {
+  } catch {
     encoded = undefined;
   }
   if (typeof encoded !== 'string') {
     // undefined, a function, or something JSON cannot encode
     try {
       encoded = String(value);
-    } catch (error) {
+    } catch {
       encoded = 'unprintable value';
     }
   }
@@ -4546,14 +4548,22 @@ function countResults(results) {
   };
   for (const result of results) {
     if (result.severity === 'core') {
-      if (result.outcome === 'pass') counts.core.passed += 1;
-      else if (result.outcome === 'fail') counts.core.failed += 1;
-      else if (result.outcome === 'skip') counts.core.skipped += 1;
+      if (result.outcome === 'pass') {
+        counts.core.passed += 1;
+      } else if (result.outcome === 'fail') {
+        counts.core.failed += 1;
+      } else if (result.outcome === 'skip') {
+        counts.core.skipped += 1;
+      }
     } else if (result.severity === 'advisory') {
       // An advisory fail is a warning; it never changes the outcome
-      if (result.outcome === 'pass') counts.advisory.passed += 1;
-      else if (result.outcome === 'fail') counts.advisory.warned += 1;
-      else if (result.outcome === 'skip') counts.advisory.skipped += 1;
+      if (result.outcome === 'pass') {
+        counts.advisory.passed += 1;
+      } else if (result.outcome === 'fail') {
+        counts.advisory.warned += 1;
+      } else if (result.outcome === 'skip') {
+        counts.advisory.skipped += 1;
+      }
     }
   }
   return counts;
@@ -4781,7 +4791,7 @@ function writeReport(reportPath, report, { secrets = [], output = null, cwd = pr
       if (output && typeof output.warn === 'function') {
         output.warn(`Could not write the report to ${typeof reportPath === 'string' ? reportPath : '<invalid path>'} (${code})`);
       }
-    } catch (ignored) {
+    } catch {
       // Logging must never stop the run
     }
     return false;
@@ -4843,7 +4853,7 @@ async function releaseVersionCommand({ args, stdout, stderr, cwd }) {
   let isFile = false;
   try {
     isFile = fs.statSync(resolvedPath).isFile();
-  } catch (error) {
+  } catch {
     isFile = false;
   }
   if (!isFile) {
@@ -4856,7 +4866,7 @@ async function releaseVersionCommand({ args, stdout, stderr, cwd }) {
     // >! A load failure is reported with a fixed message, not the thrown text, which
     // >! can quote the file's contents.
     version = require(resolvedPath).releaseVersion;
-  } catch (error) {
+  } catch {
     return failWith(stderr, `release version file could not be loaded: ${resolvedPath}`);
   }
 
@@ -4925,7 +4935,7 @@ async function edgeUrlCommand({ args, stdout, stderr, cwd }) {
   let settingsData;
   try {
     settingsData = JSON.parse(fs.readFileSync(resolvedPath, 'utf8'));
-  } catch (error) {
+  } catch {
     // >! Fixed message only: a JSON parse error quotes part of the file's content
     return failWith(stderr, `settings file could not be read or parsed: ${resolvedPath}`);
   }
@@ -5377,7 +5387,7 @@ const COMMANDS = {
 function safeWrite(stream, text) {
   try {
     stream.write(text);
-  } catch (error) {
+  } catch {
     // Nothing useful can be done when the output stream itself is broken.
   }
 }

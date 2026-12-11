@@ -236,7 +236,7 @@ describe('Reading the flag and the secret (Requirements 7.3 and 7.4)', () => {
     expect(result.secretLength).toBe(STUB_SECRET.length);
     expect(result.configError).toBe('');
     expect(result.calls[1]).toBe(
-      "secretsmanager get-secret-value --secret-id acme-atlantis-mcp-test-OriginSecret --query SecretString --output text"
+      'secretsmanager get-secret-value --secret-id acme-atlantis-mcp-test-OriginSecret --query SecretString --output text'
     );
     expect(result.stdout).not.toContain(STUB_SECRET);
     expect(result.stderr).not.toContain(STUB_SECRET);

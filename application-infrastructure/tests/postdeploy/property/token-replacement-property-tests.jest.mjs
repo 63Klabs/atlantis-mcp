@@ -1,7 +1,7 @@
 // Feature: production-domain, Property 2: Generic token replacement
 // Validates: Requirements 3.3, 4.1, 5.1
 
-import { describe, it, test, expect } from '@jest/globals';
+import { describe, it, expect } from '@jest/globals';
 import fc from 'fast-check';
 import { loadHelper } from '../helpers/load-helpers.mjs';
 
@@ -42,7 +42,9 @@ describe('Property 2: Generic token replacement', () => {
         fc.string({ minLength: 0, maxLength: 100 }),
         (settings, filler) => {
           const keys = Object.keys(settings);
-          if (keys.length === 0) return; // skip trivial empty-settings case
+          if (keys.length === 0) {
+            return; // skip trivial empty-settings case
+          }
 
           // Build content that embeds tokens for every key in the settings
           const contentParts = [filler];
