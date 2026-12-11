@@ -186,7 +186,7 @@ None of these blocks completion of `tasks.md` (Requirement 10.8).
 
 ### Test stage, API (the agent could not send the key; see deviation 5)
 
-- [ ] Send one `tools/list` request to `MCP_ENDPOINT` with `TEST_MCP_API_KEY` in `X-API-Key` and confirm `200` and a tool count above zero (17 on the public tier on 2026-12-11)
+- [x] Send one `tools/list` request to `MCP_ENDPOINT` with `TEST_MCP_API_KEY` in `X-API-Key` and confirm `200` and a tool count above zero (17 on the public tier on 2026-12-11). Done by the owner's assistant on 2026-12-11 against `02b0b9a`: HTTP `200`, 17 tools, no error, `X-RateLimit-Limit: 6000` (the key's tier, above the public tier)
 
 ### Write flows (optional for this change, bytes unchanged; required for any later bump)
 
