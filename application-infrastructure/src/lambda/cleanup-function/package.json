@@ -20,7 +20,7 @@
   "license": "MIT",
   "devDependencies": {
     "@aws-sdk/client-cognito-identity-provider": "^3.1000.0",
-    "@aws-sdk/client-ssm": "^3.1000.0",
+    "@aws-sdk/client-ssm": "^3.1187.0",
     "aws-sdk-client-mock": "^4.1.0",
     "eslint": "^10.0.2",
     "fast-check": "^3.0.0",
