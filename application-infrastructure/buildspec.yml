@@ -77,6 +77,8 @@ phases:
 
           # Install dev so we can run tests, but we will remove dev dependencies later
           npm install --include=dev
+          # Lint gate (0-0-8-lint-indent-and-code-style): keep before the tests so style errors fail fast
+          npm run lint || exit 1
           # Run Test under test environment
           NODE_ENV=test npm test
 
@@ -109,6 +111,8 @@ phases:
 
               # Install dev so we can run tests, but we will remove dev dependencies later
               npm ci --include=dev
+              # Lint gate (0-0-8-lint-indent-and-code-style): keep before the tests so style errors fail fast
+              npm run lint || exit 1
               # Run Test under test environment
               NODE_ENV=test npm test
 

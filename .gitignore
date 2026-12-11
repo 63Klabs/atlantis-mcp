@@ -26,5 +26,7 @@ __pycache__/
 !.nvmrc
 !.kiro
 !.config.kiro
+!.editorconfig
+!.git-blame-ignore-revs
 
 .kiro/settings

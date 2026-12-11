@@ -937,7 +937,7 @@ Because `05-verify-deployment.sh` runs last, the documentation site is already p
 The main build (`buildspec.yml`) runs during the CodePipeline deploy phase:
 
 1. **Install** — Node.js + Python runtimes, npm dependencies, pip dependencies for build scripts
-2. **Pre-build** — Run tests for all Lambda functions, create SSM parameters (hash salt, domain lists) if they don't exist
+2. **Pre-build** — Lint and test all Lambda functions and layers, create SSM parameters (hash salt, domain lists) if they don't exist
 3. **Build** — Package Lambda functions, run `sam build`
 4. **Post-build** — SAM package and prepare artifacts
 

@@ -5,7 +5,7 @@
   "main": "nodejs/effective-tier.js",
   "scripts": {
     "test": "jest --passWithNoTests",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix"
   },
   "keywords": [
