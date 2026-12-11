@@ -31,10 +31,10 @@ const DEFAULT_TIER_COMMON_LAYER_PATH = '/opt/nodejs';
  * TierCommon.computeEffectiveTier('paid', '2026-01-01T00:00:00Z').tier; // 'registered'
  */
 function loadTierCommon() {
-	// >! Base path from a fixed env var with a safe default; the module name is a
-	// >! constant, never request input, so this is not a dynamic-require injection risk.
-	const base = process.env.TIER_COMMON_LAYER_PATH || DEFAULT_TIER_COMMON_LAYER_PATH;
-	return require(`${base}/effective-tier`);
+  // >! Base path from a fixed env var with a safe default; the module name is a
+  // >! constant, never request input, so this is not a dynamic-require injection risk.
+  const base = process.env.TIER_COMMON_LAYER_PATH || DEFAULT_TIER_COMMON_LAYER_PATH;
+  return require(`${base}/effective-tier`);
 }
 
 module.exports = loadTierCommon();

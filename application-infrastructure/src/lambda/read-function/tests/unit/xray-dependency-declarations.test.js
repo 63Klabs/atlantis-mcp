@@ -34,12 +34,12 @@ const fs = require('fs');
  * @type {Array<{name: string, dir: string}>}
  */
 const PACKAGES = [
-	{ name: 'read-function', dir: path.join(__dirname, '..', '..') },
-	{ name: 'auth-function', dir: path.join(__dirname, '..', '..', '..', 'auth-function') },
-	{ name: 'doc-indexer', dir: path.join(__dirname, '..', '..', '..', 'doc-indexer') },
-	{ name: 'layers/doc-ai-common', dir: path.join(__dirname, '..', '..', '..', 'layers', 'doc-ai-common') },
-	{ name: 'cleanup-function', dir: path.join(__dirname, '..', '..', '..', 'cleanup-function') },
-	{ name: 's3-vectors-provisioner', dir: path.join(__dirname, '..', '..', '..', 's3-vectors-provisioner') }
+  { name: 'read-function', dir: path.join(__dirname, '..', '..') },
+  { name: 'auth-function', dir: path.join(__dirname, '..', '..', '..', 'auth-function') },
+  { name: 'doc-indexer', dir: path.join(__dirname, '..', '..', '..', 'doc-indexer') },
+  { name: 'layers/doc-ai-common', dir: path.join(__dirname, '..', '..', '..', 'layers', 'doc-ai-common') },
+  { name: 'cleanup-function', dir: path.join(__dirname, '..', '..', '..', 'cleanup-function') },
+  { name: 's3-vectors-provisioner', dir: path.join(__dirname, '..', '..', '..', 's3-vectors-provisioner') }
 ];
 
 /**
@@ -64,8 +64,8 @@ const PACKAGES_WITHOUT_XRAY_SDK = ['cleanup-function', 's3-vectors-provisioner']
  * @type {Object<string, string[]>}
  */
 const DOCUMENTED_AWS_SDK_PROD_DEPENDENCY_EXCEPTIONS = {
-	'layers/doc-ai-common': ['@aws-sdk/client-s3vectors'],
-	's3-vectors-provisioner': ['@aws-sdk/client-s3vectors']
+  'layers/doc-ai-common': ['@aws-sdk/client-s3vectors'],
+  's3-vectors-provisioner': ['@aws-sdk/client-s3vectors']
 };
 
 /**
@@ -75,57 +75,57 @@ const DOCUMENTED_AWS_SDK_PROD_DEPENDENCY_EXCEPTIONS = {
  * @returns {Object} The parsed `package.json` contents.
  */
 function readPackageJson(dir) {
-	const raw = fs.readFileSync(path.join(dir, 'package.json'), 'utf8');
-	return JSON.parse(raw);
+  const raw = fs.readFileSync(path.join(dir, 'package.json'), 'utf8');
+  return JSON.parse(raw);
 }
 
 describe('X-Ray SDK dependency declarations (spec 0-0-6-xray-downstream-tracing)', () => {
-	describe.each(PACKAGES)('$name package.json', ({ name, dir }) => {
-		let pkg;
+  describe.each(PACKAGES)('$name package.json', ({ name, dir }) => {
+    let pkg;
 
-		beforeAll(() => {
-			pkg = readPackageJson(dir);
-		});
+    beforeAll(() => {
+      pkg = readPackageJson(dir);
+    });
 
-		it('declares aws-xray-sdk-core in dependencies exactly when required', () => {
-			const inDependencies = Boolean(pkg.dependencies && 'aws-xray-sdk-core' in pkg.dependencies);
+    it('declares aws-xray-sdk-core in dependencies exactly when required', () => {
+      const inDependencies = Boolean(pkg.dependencies && 'aws-xray-sdk-core' in pkg.dependencies);
 
-			if (PACKAGES_REQUIRING_XRAY_SDK.includes(name)) {
-				expect(inDependencies).toBe(true);
-				// >! Exact pinned version, no range prefix (secure-coding-practices: exact
-				// >! dependency pinning) so a compromised/breaking upstream release cannot
-				// >! enter silently.
-				expect(pkg.dependencies['aws-xray-sdk-core']).toMatch(/^\d+\.\d+\.\d+$/);
-			}
+      if (PACKAGES_REQUIRING_XRAY_SDK.includes(name)) {
+        expect(inDependencies).toBe(true);
+        // >! Exact pinned version, no range prefix (secure-coding-practices: exact
+        // >! dependency pinning) so a compromised/breaking upstream release cannot
+        // >! enter silently.
+        expect(pkg.dependencies['aws-xray-sdk-core']).toMatch(/^\d+\.\d+\.\d+$/);
+      }
 
-			if (PACKAGES_WITHOUT_XRAY_SDK.includes(name)) {
-				expect(inDependencies).toBe(false);
-			}
-		});
+      if (PACKAGES_WITHOUT_XRAY_SDK.includes(name)) {
+        expect(inDependencies).toBe(false);
+      }
+    });
 
-		it('never declares aws-xray-sdk-core in devDependencies', () => {
-			// >! The buildspec installs each package with `--omit=dev`; a devDependencies
-			// >! placement fails SILENTLY at runtime after a green build (Requirement 6.2).
-			const inDevDependencies = Boolean(pkg.devDependencies && 'aws-xray-sdk-core' in pkg.devDependencies);
-			expect(inDevDependencies).toBe(false);
-		});
+    it('never declares aws-xray-sdk-core in devDependencies', () => {
+      // >! The buildspec installs each package with `--omit=dev`; a devDependencies
+      // >! placement fails SILENTLY at runtime after a green build (Requirement 6.2).
+      const inDevDependencies = Boolean(pkg.devDependencies && 'aws-xray-sdk-core' in pkg.devDependencies);
+      expect(inDevDependencies).toBe(false);
+    });
 
-		it('does not promote any @aws-sdk/* package into dependencies beyond the documented exception', () => {
-			const allowed = DOCUMENTED_AWS_SDK_PROD_DEPENDENCY_EXCEPTIONS[name] || [];
-			const dependencies = pkg.dependencies || {};
-			const awsSdkProdDeps = Object.keys(dependencies).filter((depName) => depName.startsWith('@aws-sdk/'));
+    it('does not promote any @aws-sdk/* package into dependencies beyond the documented exception', () => {
+      const allowed = DOCUMENTED_AWS_SDK_PROD_DEPENDENCY_EXCEPTIONS[name] || [];
+      const dependencies = pkg.dependencies || {};
+      const awsSdkProdDeps = Object.keys(dependencies).filter((depName) => depName.startsWith('@aws-sdk/'));
 
-			// >! The AWS SDK v3 is provided by the Lambda runtime (Requirement 6.3) and must
-			// >! stay out of `dependencies` except the pre-existing, documented exception.
-			expect(awsSdkProdDeps.sort()).toEqual([...allowed].sort());
-		});
-	});
+      // >! The AWS SDK v3 is provided by the Lambda runtime (Requirement 6.3) and must
+      // >! stay out of `dependencies` except the pre-existing, documented exception.
+      expect(awsSdkProdDeps.sort()).toEqual([...allowed].sort());
+    });
+  });
 
-	it('resolves aws-xray-sdk-core from the read-function package root (acceptance criterion 4.1)', () => {
-		// >! This is the automated check for Requirement 4.1: the X_Ray_Capture_Dependency
-		// >! must be resolvable at runtime so @63klabs/cache-data's existing X-Ray wrapping
-		// >! for its DynamoDB/S3 clients can activate (its own env-var gate,
-		// >! CACHE_DATA_AWS_X_RAY_ON, is already set on ReadLambdaFunction).
-		expect(() => require.resolve('aws-xray-sdk-core')).not.toThrow();
-	});
+  it('resolves aws-xray-sdk-core from the read-function package root (acceptance criterion 4.1)', () => {
+    // >! This is the automated check for Requirement 4.1: the X_Ray_Capture_Dependency
+    // >! must be resolvable at runtime so @63klabs/cache-data's existing X-Ray wrapping
+    // >! for its DynamoDB/S3 clients can activate (its own env-var gate,
+    // >! CACHE_DATA_AWS_X_RAY_ON, is already set on ReadLambdaFunction).
+    expect(() => require.resolve('aws-xray-sdk-core')).not.toThrow();
+  });
 });

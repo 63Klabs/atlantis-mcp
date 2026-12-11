@@ -43,9 +43,9 @@ function createMockClientRequest(event) {
 }
 
 describe('Integration: Modern-Era Required Fields (Task 14.5)', () => {
-  
+
   describe('tools/list', () => {
-    
+
     // Note: Tests for '2026-07-28' will pass after Task 16.1 adds it to SUPPORTED_PROTOCOL_VERSIONS
     it('should include modern-required fields when client declares 2026-07-28', async () => {
       // Modern client declares 2026-07-28 via Mcp-Protocol-Version header
@@ -62,37 +62,37 @@ describe('Integration: Modern-Era Required Fields (Task 14.5)', () => {
           params: {}
         })
       };
-      
+
       const clientRequest = createMockClientRequest(event);
       const response = await handleJsonRpc(clientRequest, null);
-      
+
       expect(response.statusCode).toBe(200);
-      
+
       const body = JSON.parse(response.body);
       expect(body.jsonrpc).toBe('2.0');
       expect(body.id).toBe('test-modern-tools-list');
       expect(body.result).toBeDefined();
-      
+
       // >! Modern tools/list MUST include ttlMs, cacheScope, resultType, _meta
       expect(body.result.ttlMs).toBeDefined();
       expect(typeof body.result.ttlMs).toBe('number');
       expect(body.result.ttlMs).toBeGreaterThan(0);
-      
+
       // >! cacheScope must be a value the specification allows, and must be the single defined constant
       expect(CACHE_SCOPES).toContain(body.result.cacheScope);
       expect(body.result.cacheScope).toBe(TOOLS_LIST_CACHE_SCOPE);
       expect(body.result.resultType).toBe('complete');
-      
+
       expect(body.result._meta).toBeDefined();
       expect(body.result._meta['io.modelcontextprotocol/serverInfo']).toBeDefined();
       expect(body.result._meta['io.modelcontextprotocol/serverInfo'].name).toBe('atlantis-mcp-server');
       expect(body.result._meta['io.modelcontextprotocol/serverInfo'].version).toBeDefined();
-      
+
       // Tools array must still be present
       expect(Array.isArray(body.result.tools)).toBe(true);
       expect(body.result.tools.length).toBeGreaterThan(0);
     });
-    
+
     it('should include modern-required fields when client declares 2025-11-25', async () => {
       // 2025-11-25 is the LAST LEGACY revision - should NOT have modern fields
       // This test verifies it does NOT get modern fields
@@ -109,25 +109,25 @@ describe('Integration: Modern-Era Required Fields (Task 14.5)', () => {
           params: {}
         })
       };
-      
+
       const clientRequest = createMockClientRequest(event);
       const response = await handleJsonRpc(clientRequest, null);
-      
+
       expect(response.statusCode).toBe(200);
-      
+
       const body = JSON.parse(response.body);
-      
+
       // >! 2025-11-25 is LEGACY era - should NOT have modern fields
       expect(body.result.ttlMs).toBeUndefined();
       expect(body.result.cacheScope).toBeUndefined();
       expect(body.result.resultType).toBeUndefined();
       expect(body.result._meta).toBeUndefined();
-      
+
       // Tools array must still be present
       expect(Array.isArray(body.result.tools)).toBe(true);
       expect(body.result.tools.length).toBeGreaterThan(0);
     });
-    
+
     it('should NOT include modern-required fields when client declares 2024-11-05', async () => {
       // Legacy client declares 2024-11-05
       const event = {
@@ -143,28 +143,28 @@ describe('Integration: Modern-Era Required Fields (Task 14.5)', () => {
           params: {}
         })
       };
-      
+
       const clientRequest = createMockClientRequest(event);
       const response = await handleJsonRpc(clientRequest, null);
-      
+
       expect(response.statusCode).toBe(200);
-      
+
       const body = JSON.parse(response.body);
       expect(body.jsonrpc).toBe('2.0');
       expect(body.id).toBe('test-legacy-tools-list');
       expect(body.result).toBeDefined();
-      
+
       // >! Legacy tools/list MUST NOT include modern-required fields
       expect(body.result.ttlMs).toBeUndefined();
       expect(body.result.cacheScope).toBeUndefined();
       expect(body.result.resultType).toBeUndefined();
       expect(body.result._meta).toBeUndefined();
-      
+
       // Tools array must still be present
       expect(Array.isArray(body.result.tools)).toBe(true);
       expect(body.result.tools.length).toBeGreaterThan(0);
     });
-    
+
     it('should NOT include modern-required fields when client omits Mcp-Protocol-Version', async () => {
       // No header = legacy era by default
       const event = {
@@ -180,26 +180,26 @@ describe('Integration: Modern-Era Required Fields (Task 14.5)', () => {
           params: {}
         })
       };
-      
+
       const clientRequest = createMockClientRequest(event);
       const response = await handleJsonRpc(clientRequest, null);
-      
+
       expect(response.statusCode).toBe(200);
-      
+
       const body = JSON.parse(response.body);
-      
+
       // >! No header means legacy era - no modern fields
       expect(body.result.ttlMs).toBeUndefined();
       expect(body.result.cacheScope).toBeUndefined();
       expect(body.result.resultType).toBeUndefined();
       expect(body.result._meta).toBeUndefined();
-      
+
       expect(Array.isArray(body.result.tools)).toBe(true);
     });
   });
-  
+
   describe('tools/call', () => {
-    
+
     // Note: Tests for '2026-07-28' will pass after Task 16.1 adds it to SUPPORTED_PROTOCOL_VERSIONS
     it('should include modern-required fields when client declares 2026-07-28', async () => {
       // Modern client with tools/call
@@ -219,31 +219,31 @@ describe('Integration: Modern-Era Required Fields (Task 14.5)', () => {
           }
         })
       };
-      
+
       const clientRequest = createMockClientRequest(event);
       const response = await handleJsonRpc(clientRequest, null);
-      
+
       expect(response.statusCode).toBe(200);
-      
+
       const body = JSON.parse(response.body);
       expect(body.jsonrpc).toBe('2.0');
       expect(body.id).toBe('test-modern-tools-call');
       expect(body.result).toBeDefined();
-      
+
       // >! Modern tools/call MUST include resultType and _meta
       expect(body.result.resultType).toBe('complete');
-      
+
       expect(body.result._meta).toBeDefined();
       expect(body.result._meta['io.modelcontextprotocol/serverInfo']).toBeDefined();
       expect(body.result._meta['io.modelcontextprotocol/serverInfo'].name).toBe('atlantis-mcp-server');
       expect(body.result._meta['io.modelcontextprotocol/serverInfo'].version).toBeDefined();
-      
+
       // Content array must still be present
       expect(Array.isArray(body.result.content)).toBe(true);
       expect(body.result.content.length).toBeGreaterThan(0);
       expect(body.result.content[0].type).toBe('text');
     });
-    
+
     it('should NOT include modern-required fields when client declares 2025-11-25 (legacy)', async () => {
       // 2025-11-25 is the LAST LEGACY revision
       const event = {
@@ -262,21 +262,21 @@ describe('Integration: Modern-Era Required Fields (Task 14.5)', () => {
           }
         })
       };
-      
+
       const clientRequest = createMockClientRequest(event);
       const response = await handleJsonRpc(clientRequest, null);
-      
+
       expect(response.statusCode).toBe(200);
-      
+
       const body = JSON.parse(response.body);
-      
+
       // >! 2025-11-25 is LEGACY - should NOT have modern fields
       expect(body.result.resultType).toBeUndefined();
       expect(body.result._meta).toBeUndefined();
-      
+
       expect(Array.isArray(body.result.content)).toBe(true);
     });
-    
+
     it('should NOT include modern-required fields when client declares 2024-11-05', async () => {
       // Legacy client with tools/call
       const event = {
@@ -295,26 +295,26 @@ describe('Integration: Modern-Era Required Fields (Task 14.5)', () => {
           }
         })
       };
-      
+
       const clientRequest = createMockClientRequest(event);
       const response = await handleJsonRpc(clientRequest, null);
-      
+
       expect(response.statusCode).toBe(200);
-      
+
       const body = JSON.parse(response.body);
       expect(body.jsonrpc).toBe('2.0');
       expect(body.id).toBe('test-legacy-tools-call');
       expect(body.result).toBeDefined();
-      
+
       // >! Legacy tools/call MUST NOT include modern-required fields
       expect(body.result.resultType).toBeUndefined();
       expect(body.result._meta).toBeUndefined();
-      
+
       // Content array must still be present
       expect(Array.isArray(body.result.content)).toBe(true);
       expect(body.result.content.length).toBeGreaterThan(0);
     });
-    
+
     it('should NOT include modern-required fields when client omits Mcp-Protocol-Version', async () => {
       // No header = legacy era
       const event = {
@@ -333,21 +333,21 @@ describe('Integration: Modern-Era Required Fields (Task 14.5)', () => {
           }
         })
       };
-      
+
       const clientRequest = createMockClientRequest(event);
       const response = await handleJsonRpc(clientRequest, null);
-      
+
       expect(response.statusCode).toBe(200);
-      
+
       const body = JSON.parse(response.body);
-      
+
       // >! No header means legacy era - no modern fields
       expect(body.result.resultType).toBeUndefined();
       expect(body.result._meta).toBeUndefined();
-      
+
       expect(Array.isArray(body.result.content)).toBe(true);
     });
-    
+
     // The three size-aware tools replace an oversized payload with a summary. The summary
     // is built on a separate code path from the normal result, so each must be wrapped too.
     // A stub handler returns a payload above the size threshold so the summary path really runs.
@@ -412,9 +412,9 @@ describe('Integration: Modern-Era Required Fields (Task 14.5)', () => {
       });
     });
   });
-  
+
   describe('Cross-method consistency', () => {
-    
+
     // Note: Tests using '2026-07-28' will pass after Task 16.1 adds it to SUPPORTED_PROTOCOL_VERSIONS
     it('should use identical serverInfo across different methods', async () => {
       // Call tools/list and tools/call, verify serverInfo is identical
@@ -431,7 +431,7 @@ describe('Integration: Modern-Era Required Fields (Task 14.5)', () => {
           params: {}
         })
       };
-      
+
       const toolsCallEvent = {
         httpMethod: 'POST',
         headers: {
@@ -448,16 +448,16 @@ describe('Integration: Modern-Era Required Fields (Task 14.5)', () => {
           }
         })
       };
-      
+
       const clientRequest1 = createMockClientRequest(toolsListEvent);
       const clientRequest2 = createMockClientRequest(toolsCallEvent);
-      
+
       const response1 = await handleJsonRpc(clientRequest1, null);
       const response2 = await handleJsonRpc(clientRequest2, null);
-      
+
       const body1 = JSON.parse(response1.body);
       const body2 = JSON.parse(response2.body);
-      
+
       // >! serverInfo MUST be identical across methods (same source)
       expect(body1.result._meta['io.modelcontextprotocol/serverInfo']).toEqual(
         body2.result._meta['io.modelcontextprotocol/serverInfo']

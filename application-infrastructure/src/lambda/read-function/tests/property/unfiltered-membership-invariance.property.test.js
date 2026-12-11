@@ -36,23 +36,23 @@
 const fc = require('fast-check');
 
 jest.mock('../../config', () => ({
-	Config: {
-		settings: jest.fn(() => ({
-			docIndexTable: 'test-doc-index-table',
-			github: { userOrgs: ['63klabs'] }
-		}))
-	}
+  Config: {
+    settings: jest.fn(() => ({
+      docIndexTable: 'test-doc-index-table',
+      github: { userOrgs: ['63klabs'] }
+    }))
+  }
 }));
 
 jest.mock('@63klabs/cache-data', () => ({
-	tools: {
-		DebugAndLog: {
-			debug: jest.fn(),
-			info: jest.fn(),
-			warn: jest.fn(),
-			error: jest.fn()
-		}
-	}
+  tools: {
+    DebugAndLog: {
+      debug: jest.fn(),
+      info: jest.fn(),
+      warn: jest.fn(),
+      error: jest.fn()
+    }
+  }
 }));
 
 const DocIndex = require('../../models/doc-index');
@@ -86,26 +86,26 @@ const QUERY_WORDS = ['widget', 'gadget', 'sensor', 'router', 'module', 'client']
  * @returns {{keywordItems: Object, metadataItems: Object}} Fixture for the mock client.
  */
 function buildFixture(queryWord, candidates) {
-	const keywordItems = {
-		[queryWord]: candidates.map((c, i) => ({
-			hash: `h${i}`,
-			relevanceScore: c.relevanceScore,
-			typeWeight: 1.0
-			// >! No type/subType/repository/repositoryType/namespace carried — irrelevant
-			// >! here since no filter is ever supplied in this property.
-		}))
-	};
+  const keywordItems = {
+    [queryWord]: candidates.map((c, i) => ({
+      hash: `h${i}`,
+      relevanceScore: c.relevanceScore,
+      typeWeight: 1.0
+      // >! No type/subType/repository/repositoryType/namespace carried — irrelevant
+      // >! here since no filter is ever supplied in this property.
+    }))
+  };
 
-	const metadataItems = {};
-	candidates.forEach((c, i) => {
-		metadataItems[`h${i}`] = {
-			title: titleFor(queryWord, c, i),
-			excerpt: 'excerpt text, nothing special',
-			path: `repo/file${i}.md`
-		};
-	});
+  const metadataItems = {};
+  candidates.forEach((c, i) => {
+    metadataItems[`h${i}`] = {
+      title: titleFor(queryWord, c, i),
+      excerpt: 'excerpt text, nothing special',
+      path: `repo/file${i}.md`
+    };
+  });
 
-	return { keywordItems, metadataItems };
+  return { keywordItems, metadataItems };
 }
 
 /**
@@ -120,9 +120,9 @@ function buildFixture(queryWord, candidates) {
  * @returns {string} A unique, deterministic title for this candidate.
  */
 function titleFor(queryWord, candidate, i) {
-	return candidate.phraseMatch
-		? `A note about ${queryWord} number ${i}`
-		: `Unrelated note number ${i}`;
+  return candidate.phraseMatch
+    ? `A note about ${queryWord} number ${i}`
+    : `Unrelated note number ${i}`;
 }
 
 /**
@@ -136,38 +136,38 @@ function titleFor(queryWord, candidate, i) {
  * @returns {{send: jest.Mock}} Mock client
  */
 function createMockClient({ keywordItems = {}, metadataItems = {} } = {}) {
-	return {
-		send: jest.fn(async (command) => {
-			const name = command.constructor.name;
+  return {
+    send: jest.fn(async (command) => {
+      const name = command.constructor.name;
 
-			if (name === 'GetCommand') {
-				const { Key } = command.input;
-				if (Key.pk === 'version:pointer' && Key.sk === 'active') {
-					return { Item: { pk: 'version:pointer', sk: 'active', version: VERSION } };
-				}
-				return {};
-			}
+      if (name === 'GetCommand') {
+        const { Key } = command.input;
+        if (Key.pk === 'version:pointer' && Key.sk === 'active') {
+          return { Item: { pk: 'version:pointer', sk: 'active', version: VERSION } };
+        }
+        return {};
+      }
 
-			if (name === 'QueryCommand') {
-				const keyword = command.input.ExpressionAttributeValues[':pk'].replace('search:', '');
-				return { Items: keywordItems[keyword] || [] };
-			}
+      if (name === 'QueryCommand') {
+        const keyword = command.input.ExpressionAttributeValues[':pk'].replace('search:', '');
+        return { Items: keywordItems[keyword] || [] };
+      }
 
-			if (name === 'BatchGetCommand') {
-				const keys = command.input.RequestItems[TABLE].Keys;
-				const items = keys
-					.map((key) => {
-						const hash = key.pk.slice('content:'.length);
-						const attrs = metadataItems[hash];
-						return attrs ? { ...attrs, pk: key.pk, sk: key.sk } : null;
-					})
-					.filter((item) => item !== null);
-				return { Responses: { [TABLE]: items } };
-			}
+      if (name === 'BatchGetCommand') {
+        const keys = command.input.RequestItems[TABLE].Keys;
+        const items = keys
+          .map((key) => {
+            const hash = key.pk.slice('content:'.length);
+            const attrs = metadataItems[hash];
+            return attrs ? { ...attrs, pk: key.pk, sk: key.sk } : null;
+          })
+          .filter((item) => item !== null);
+        return { Responses: { [TABLE]: items } };
+      }
 
-			return {};
-		})
-	};
+      return {};
+    })
+  };
 }
 
 /**
@@ -198,66 +198,66 @@ function createMockClient({ keywordItems = {}, metadataItems = {} } = {}) {
  *   behavior whenever the fixture is larger than the window).
  */
 function simulateOldPipeline(queryWord, candidates, limit) {
-	const { normalizeForPhraseMatch, EXACT_PHRASE_BOOST, UNFILTERED_CANDIDATE_WINDOW_MULTIPLIER } =
+  const { normalizeForPhraseMatch, EXACT_PHRASE_BOOST, UNFILTERED_CANDIDATE_WINDOW_MULTIPLIER } =
 		DocIndex.TestHarness.getInternals();
 
-	// >! Build the SAME scoresByHash shape queryIndex() builds (one keyword, so
-	// >! totalScore === relevanceScore), in the SAME insertion order.
-	const scoresByHash = {};
-	candidates.forEach((c, i) => {
-		scoresByHash[`h${i}`] = { hash: `h${i}`, totalScore: c.relevanceScore };
-	});
-	const ranked = Object.values(scoresByHash).sort((a, b) => b.totalScore - a.totalScore);
+  // >! Build the SAME scoresByHash shape queryIndex() builds (one keyword, so
+  // >! totalScore === relevanceScore), in the SAME insertion order.
+  const scoresByHash = {};
+  candidates.forEach((c, i) => {
+    scoresByHash[`h${i}`] = { hash: `h${i}`, totalScore: c.relevanceScore };
+  });
+  const ranked = Object.values(scoresByHash).sort((a, b) => b.totalScore - a.totalScore);
 
-	// >! OLD order: slice to the window IMMEDIATELY after ranking (push-down is identity
-	// >! here, so there is nothing to run before this slice).
-	const fetchLimit = Math.min(ranked.length, limit * UNFILTERED_CANDIDATE_WINDOW_MULTIPLIER);
-	const windowed = ranked.slice(0, fetchLimit);
+  // >! OLD order: slice to the window IMMEDIATELY after ranking (push-down is identity
+  // >! here, so there is nothing to run before this slice).
+  const fetchLimit = Math.min(ranked.length, limit * UNFILTERED_CANDIDATE_WINDOW_MULTIPLIER);
+  const windowed = ranked.slice(0, fetchLimit);
 
-	// >! batchGet: every hash in the fixture has metadata, so this is a direct lookup.
-	const metadataResults = windowed.map((entry) => {
-		const i = Number(entry.hash.slice(1));
-		return {
-			title: titleFor(queryWord, candidates[i], i),
-			relevanceScore: entry.totalScore
-		};
-	});
+  // >! batchGet: every hash in the fixture has metadata, so this is a direct lookup.
+  const metadataResults = windowed.map((entry) => {
+    const i = Number(entry.hash.slice(1));
+    return {
+      title: titleFor(queryWord, candidates[i], i),
+      relevanceScore: entry.totalScore
+    };
+  });
 
-	// >! Authoritative post-fetch filter: no-op, since no filter is supplied.
-	const filtered = metadataResults;
+  // >! Authoritative post-fetch filter: no-op, since no filter is supplied.
+  const filtered = metadataResults;
 
-	// >! Query-time exact-phrase boost, using the SAME weight and normalizer the
-	// >! production code uses, so this reference tracks that logic rather than
-	// >! duplicating a second, independently-drifting copy of it.
-	const phrase = normalizeForPhraseMatch(queryWord);
-	if (phrase !== '') {
-		for (const item of filtered) {
-			if (normalizeForPhraseMatch(item.title).includes(phrase)) {
-				item.relevanceScore += EXACT_PHRASE_BOOST;
-			}
-		}
-	}
+  // >! Query-time exact-phrase boost, using the SAME weight and normalizer the
+  // >! production code uses, so this reference tracks that logic rather than
+  // >! duplicating a second, independently-drifting copy of it.
+  const phrase = normalizeForPhraseMatch(queryWord);
+  if (phrase !== '') {
+    for (const item of filtered) {
+      if (normalizeForPhraseMatch(item.title).includes(phrase)) {
+        item.relevanceScore += EXACT_PHRASE_BOOST;
+      }
+    }
+  }
 
-	filtered.sort((a, b) => b.relevanceScore - a.relevanceScore);
-	return {
-		titles: filtered.slice(0, limit).map((item) => item.title),
-		totalResults: filtered.length
-	};
+  filtered.sort((a, b) => b.relevanceScore - a.relevanceScore);
+  return {
+    titles: filtered.slice(0, limit).map((item) => item.title),
+    totalResults: filtered.length
+  };
 }
 
 /** Arbitrary for a single generated candidate. */
 const candidateArb = fc.record({
-	relevanceScore: fc.integer({ min: 0, max: 500 }),
-	phraseMatch: fc.boolean()
+  relevanceScore: fc.integer({ min: 0, max: 500 }),
+  phraseMatch: fc.boolean()
 });
 
 describe('Feature: 0-0-7-tool-discovery-enhancement, Property 5: Unfiltered membership invariance', () => {
-	afterEach(() => {
-		DocIndex.TestHarness.resetClient();
-		jest.clearAllMocks();
-	});
+  afterEach(() => {
+    DocIndex.TestHarness.resetClient();
+    jest.clearAllMocks();
+  });
 
-	/**
+  /**
 	 * Direct unit assertion backing the property below: `applyIndexedFilterPushDown()`
 	 * returns the SAME array reference, unmodified, when no filter argument is supplied —
 	 * the premise the reorder's membership-preservation proof (design 8.3) depends on.
@@ -265,14 +265,14 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 5: Unfiltered memb
 	 * here so this file's property is self-contained and its premise is verified
 	 * alongside it.)
 	 */
-	test('applyIndexedFilterPushDown() is the identity function when no filter is requested', () => {
-		const { applyIndexedFilterPushDown } = DocIndex.TestHarness.getInternals();
-		const candidates = [{ hash: 'a', type: 'documentation' }, { hash: 'b', type: 'code-example' }];
+  test('applyIndexedFilterPushDown() is the identity function when no filter is requested', () => {
+    const { applyIndexedFilterPushDown } = DocIndex.TestHarness.getInternals();
+    const candidates = [{ hash: 'a', type: 'documentation' }, { hash: 'b', type: 'code-example' }];
 
-		expect(applyIndexedFilterPushDown(candidates)).toBe(candidates);
-	});
+    expect(applyIndexedFilterPushDown(candidates)).toBe(candidates);
+  });
 
-	/**
+  /**
 	 * **Validates: Requirements 5.6, 7.3, 7.4, 13.3**
 	 *
 	 * For arbitrary search-index fixtures (varying candidate counts, relevance scores,
@@ -281,32 +281,32 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 5: Unfiltered memb
 	 * identical to the OLD pre-reorder pipeline simulated independently against the same
 	 * fixture.
 	 */
-	test('returns the same membership and order as the pre-reorder pipeline for any unfiltered fixture', async () => {
-		await fc.assert(
-			fc.asyncProperty(
-				fc.constantFrom(...QUERY_WORDS),
-				fc.integer({ min: 1, max: 8 }),
-				fc.array(candidateArb, { minLength: 0, maxLength: 40 }),
-				async (queryWord, limit, candidates) => {
-					const { keywordItems, metadataItems } = buildFixture(queryWord, candidates);
-					const client = createMockClient({ keywordItems, metadataItems });
-					DocIndex.setDocClient(client);
+  test('returns the same membership and order as the pre-reorder pipeline for any unfiltered fixture', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.constantFrom(...QUERY_WORDS),
+        fc.integer({ min: 1, max: 8 }),
+        fc.array(candidateArb, { minLength: 0, maxLength: 40 }),
+        async (queryWord, limit, candidates) => {
+          const { keywordItems, metadataItems } = buildFixture(queryWord, candidates);
+          const client = createMockClient({ keywordItems, metadataItems });
+          DocIndex.setDocClient(client);
 
-					const result = await DocIndex.queryIndex({ query: queryWord, limit });
+          const result = await DocIndex.queryIndex({ query: queryWord, limit });
 
-					const expected = simulateOldPipeline(queryWord, candidates, limit);
+          const expected = simulateOldPipeline(queryWord, candidates, limit);
 
-					expect(result.results.map((r) => r.title)).toEqual(expected.titles);
-					expect(result.totalResults).toBe(expected.totalResults);
+          expect(result.results.map((r) => r.title)).toEqual(expected.titles);
+          expect(result.totalResults).toBe(expected.totalResults);
 
-					DocIndex.TestHarness.resetClient();
-				}
-			),
-			{ numRuns: 40 }
-		);
-	});
+          DocIndex.TestHarness.resetClient();
+        }
+      ),
+      { numRuns: 40 }
+    );
+  });
 
-	/**
+  /**
 	 * **Validates: Requirements 5.6, 7.4**
 	 *
 	 * Sanity check at a fixed, hand-computed scale: with more candidates than
@@ -315,30 +315,30 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 5: Unfiltered memb
 	 * the top-`limit` candidates by score — confirming the property above isn't vacuously
 	 * true because every generated fixture happens to be small.
 	 */
-	test('a fixture larger than the candidate window still returns the top-limit candidates by score', async () => {
-		const queryWord = 'widget';
-		const limit = 2;
-		// >! UNFILTERED_CANDIDATE_WINDOW_MULTIPLIER is 3, so with limit=2 the window is 6.
-		// >! 10 candidates, strictly descending scores, none with a phrase match, so
-		// >! ranking alone decides the outcome.
-		const candidates = Array.from({ length: 10 }, (_, i) => ({
-			relevanceScore: 100 - i,
-			phraseMatch: false
-		}));
+  test('a fixture larger than the candidate window still returns the top-limit candidates by score', async () => {
+    const queryWord = 'widget';
+    const limit = 2;
+    // >! UNFILTERED_CANDIDATE_WINDOW_MULTIPLIER is 3, so with limit=2 the window is 6.
+    // >! 10 candidates, strictly descending scores, none with a phrase match, so
+    // >! ranking alone decides the outcome.
+    const candidates = Array.from({ length: 10 }, (_, i) => ({
+      relevanceScore: 100 - i,
+      phraseMatch: false
+    }));
 
-		const { keywordItems, metadataItems } = buildFixture(queryWord, candidates);
-		const client = createMockClient({ keywordItems, metadataItems });
-		DocIndex.setDocClient(client);
+    const { keywordItems, metadataItems } = buildFixture(queryWord, candidates);
+    const client = createMockClient({ keywordItems, metadataItems });
+    DocIndex.setDocClient(client);
 
-		const result = await DocIndex.queryIndex({ query: queryWord, limit });
+    const result = await DocIndex.queryIndex({ query: queryWord, limit });
 
-		expect(result.results.map((r) => r.title)).toEqual([
-			titleFor(queryWord, candidates[0], 0),
-			titleFor(queryWord, candidates[1], 1)
-		]);
-		// >! Window is limit * UNFILTERED_CANDIDATE_WINDOW_MULTIPLIER = 2 * 3 = 6, not the
-		// >! full 10-candidate fixture — totalResults reflects the windowed candidate set
-		// >! (no filter ever removes anything from it here).
-		expect(result.totalResults).toBe(6);
-	});
+    expect(result.results.map((r) => r.title)).toEqual([
+      titleFor(queryWord, candidates[0], 0),
+      titleFor(queryWord, candidates[1], 1)
+    ]);
+    // >! Window is limit * UNFILTERED_CANDIDATE_WINDOW_MULTIPLIER = 2 * 3 = 6, not the
+    // >! full 10-candidate fixture — totalResults reflects the windowed candidate set
+    // >! (no filter ever removes anything from it here).
+    expect(result.totalResults).toBe(6);
+  });
 });

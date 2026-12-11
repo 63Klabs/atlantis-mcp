@@ -167,20 +167,20 @@ describe('Documentation Service', () => {
       Config.getConnCacheProfile.mockReturnValue(mockConnCache);
 
       CacheableDataAccess.getData.mockResolvedValue({ getBody: (parse) => parse ? {
-          results: [],
-          totalResults: 0,
-          query: 'Lambda',
-          suggestions: [],
-          errors: undefined,
-          partialData: false
-        } : JSON.stringify({
-          results: [],
-          totalResults: 0,
-          query: 'Lambda',
-          suggestions: [],
-          errors: undefined,
-          partialData: false
-        }) });
+        results: [],
+        totalResults: 0,
+        query: 'Lambda',
+        suggestions: [],
+        errors: undefined,
+        partialData: false
+      } : JSON.stringify({
+        results: [],
+        totalResults: 0,
+        query: 'Lambda',
+        suggestions: [],
+        errors: undefined,
+        partialData: false
+      }) });
 
       // Act
       await Documentation.search({
@@ -208,20 +208,20 @@ describe('Documentation Service', () => {
       Config.getConnCacheProfile.mockReturnValue(mockConnCache);
 
       CacheableDataAccess.getData.mockResolvedValue({ getBody: (parse) => parse ? {
-          results: [],
-          totalResults: 0,
-          query: 'getting started',
-          suggestions: [],
-          errors: undefined,
-          partialData: false
-        } : JSON.stringify({
-          results: [],
-          totalResults: 0,
-          query: 'getting started',
-          suggestions: [],
-          errors: undefined,
-          partialData: false
-        }) });
+        results: [],
+        totalResults: 0,
+        query: 'getting started',
+        suggestions: [],
+        errors: undefined,
+        partialData: false
+      } : JSON.stringify({
+        results: [],
+        totalResults: 0,
+        query: 'getting started',
+        suggestions: [],
+        errors: undefined,
+        partialData: false
+      }) });
 
       // Act
       await Documentation.search({
@@ -250,20 +250,20 @@ describe('Documentation Service', () => {
       Config.getConnCacheProfile.mockReturnValue(mockConnCache);
 
       CacheableDataAccess.getData.mockResolvedValue({ getBody: (parse) => parse ? {
-          results: [],
-          totalResults: 0,
-          query: 'test',
-          suggestions: [],
-          errors: undefined,
-          partialData: false
-        } : JSON.stringify({
-          results: [],
-          totalResults: 0,
-          query: 'test',
-          suggestions: [],
-          errors: undefined,
-          partialData: false
-        }) });
+        results: [],
+        totalResults: 0,
+        query: 'test',
+        suggestions: [],
+        errors: undefined,
+        partialData: false
+      } : JSON.stringify({
+        results: [],
+        totalResults: 0,
+        query: 'test',
+        suggestions: [],
+        errors: undefined,
+        partialData: false
+      }) });
 
       // Act
       await Documentation.search({
@@ -282,20 +282,20 @@ describe('Documentation Service', () => {
       Config.getConnCacheProfile.mockReturnValue(mockConnCache);
 
       CacheableDataAccess.getData.mockResolvedValue({ getBody: (parse) => parse ? {
-          results: [],
-          totalResults: 0,
-          query: 'test',
-          suggestions: [],
-          errors: undefined,
-          partialData: false
-        } : JSON.stringify({
-          results: [],
-          totalResults: 0,
-          query: 'test',
-          suggestions: [],
-          errors: undefined,
-          partialData: false
-        }) });
+        results: [],
+        totalResults: 0,
+        query: 'test',
+        suggestions: [],
+        errors: undefined,
+        partialData: false
+      } : JSON.stringify({
+        results: [],
+        totalResults: 0,
+        query: 'test',
+        suggestions: [],
+        errors: undefined,
+        partialData: false
+      }) });
 
       // Act
       await Documentation.search({ query: 'test' });
@@ -311,20 +311,20 @@ describe('Documentation Service', () => {
       Config.getConnCacheProfile.mockReturnValue(mockConnCache);
 
       CacheableDataAccess.getData.mockResolvedValue({ getBody: (parse) => parse ? {
-          results: [],
-          totalResults: 0,
-          query: 'test',
-          suggestions: [],
-          errors: undefined,
-          partialData: false
-        } : JSON.stringify({
-          results: [],
-          totalResults: 0,
-          query: 'test',
-          suggestions: [],
-          errors: undefined,
-          partialData: false
-        }) });
+        results: [],
+        totalResults: 0,
+        query: 'test',
+        suggestions: [],
+        errors: undefined,
+        partialData: false
+      } : JSON.stringify({
+        results: [],
+        totalResults: 0,
+        query: 'test',
+        suggestions: [],
+        errors: undefined,
+        partialData: false
+      }) });
 
       // Act
       await Documentation.search({
@@ -343,20 +343,20 @@ describe('Documentation Service', () => {
       Config.getConnCacheProfile.mockReturnValue(mockConnCache);
 
       CacheableDataAccess.getData.mockResolvedValue({ getBody: (parse) => parse ? {
-          results: [],
-          totalResults: 0,
-          query: 'test',
-          suggestions: [],
-          errors: undefined,
-          partialData: false
-        } : JSON.stringify({
-          results: [],
-          totalResults: 0,
-          query: 'test',
-          suggestions: [],
-          errors: undefined,
-          partialData: false
-        }) });
+        results: [],
+        totalResults: 0,
+        query: 'test',
+        suggestions: [],
+        errors: undefined,
+        partialData: false
+      } : JSON.stringify({
+        results: [],
+        totalResults: 0,
+        query: 'test',
+        suggestions: [],
+        errors: undefined,
+        partialData: false
+      }) });
 
       // Act
       await Documentation.search({
@@ -388,20 +388,20 @@ describe('Documentation Service', () => {
       Config.getConnCacheProfile.mockReturnValue(mockConnCache);
 
       CacheableDataAccess.getData.mockResolvedValue({ getBody: (parse) => parse ? {
-          results: [],
-          totalResults: 0,
-          query: 'test query',
-          suggestions: [],
-          errors: undefined,
-          partialData: false
-        } : JSON.stringify({
-          results: [],
-          totalResults: 0,
-          query: 'test query',
-          suggestions: [],
-          errors: undefined,
-          partialData: false
-        }) });
+        results: [],
+        totalResults: 0,
+        query: 'test query',
+        suggestions: [],
+        errors: undefined,
+        partialData: false
+      } : JSON.stringify({
+        results: [],
+        totalResults: 0,
+        query: 'test query',
+        suggestions: [],
+        errors: undefined,
+        partialData: false
+      }) });
 
       // Act
       await Documentation.search({ query: '  test query  ' });
@@ -470,10 +470,10 @@ describe('Documentation Service', () => {
       Config.getConnCacheProfile.mockReturnValue(mockConnCache);
 
       CacheableDataAccess.getData.mockResolvedValue({ getBody: (parse) => parse ? {
-          results: [], totalResults: 0, query: 'cache-data', suggestions: [], errors: undefined, partialData: false
-        } : JSON.stringify({
-          results: [], totalResults: 0, query: 'cache-data', suggestions: [], errors: undefined, partialData: false
-        }) });
+        results: [], totalResults: 0, query: 'cache-data', suggestions: [], errors: undefined, partialData: false
+      } : JSON.stringify({
+        results: [], totalResults: 0, query: 'cache-data', suggestions: [], errors: undefined, partialData: false
+      }) });
 
       await Documentation.search({
         query: 'cache-data',
@@ -499,10 +499,10 @@ describe('Documentation Service', () => {
       const mockConnCacheA = createMockConnCacheProfile();
       Config.getConnCacheProfile.mockReturnValue(mockConnCacheA);
       CacheableDataAccess.getData.mockResolvedValue({ getBody: (parse) => parse ? {
-          results: [], totalResults: 0, query: 'cache-data', suggestions: [], errors: undefined, partialData: false
-        } : JSON.stringify({
-          results: [], totalResults: 0, query: 'cache-data', suggestions: [], errors: undefined, partialData: false
-        }) });
+        results: [], totalResults: 0, query: 'cache-data', suggestions: [], errors: undefined, partialData: false
+      } : JSON.stringify({
+        results: [], totalResults: 0, query: 'cache-data', suggestions: [], errors: undefined, partialData: false
+      }) });
 
       await Documentation.search({ query: 'cache-data', repository: 'cache-data' });
       const parametersA = { ...mockConnCacheA.conn.parameters };
@@ -523,10 +523,10 @@ describe('Documentation Service', () => {
       const mockConnCacheA = createMockConnCacheProfile();
       Config.getConnCacheProfile.mockReturnValue(mockConnCacheA);
       CacheableDataAccess.getData.mockResolvedValue({ getBody: (parse) => parse ? {
-          results: [], totalResults: 0, query: 'q', suggestions: [], errors: undefined, partialData: false
-        } : JSON.stringify({
-          results: [], totalResults: 0, query: 'q', suggestions: [], errors: undefined, partialData: false
-        }) });
+        results: [], totalResults: 0, query: 'q', suggestions: [], errors: undefined, partialData: false
+      } : JSON.stringify({
+        results: [], totalResults: 0, query: 'q', suggestions: [], errors: undefined, partialData: false
+      }) });
 
       await Documentation.search({ query: 'q', repositoryType: 'package', namespace: 'v1' });
       const parametersA = { ...mockConnCacheA.conn.parameters };
@@ -575,20 +575,20 @@ describe('Documentation Service', () => {
       Config.getConnCacheProfile.mockReturnValue(mockConnCache);
 
       CacheableDataAccess.getData.mockResolvedValue({ getBody: (parse) => parse ? {
-          results: [],
-          totalResults: 0,
-          query: 'nonexistent',
-          suggestions: ['Did you mean: cache-data?', 'Try: Lambda function'],
-          errors: undefined,
-          partialData: false
-        } : JSON.stringify({
-          results: [],
-          totalResults: 0,
-          query: 'nonexistent',
-          suggestions: ['Did you mean: cache-data?', 'Try: Lambda function'],
-          errors: undefined,
-          partialData: false
-        }) });
+        results: [],
+        totalResults: 0,
+        query: 'nonexistent',
+        suggestions: ['Did you mean: cache-data?', 'Try: Lambda function'],
+        errors: undefined,
+        partialData: false
+      } : JSON.stringify({
+        results: [],
+        totalResults: 0,
+        query: 'nonexistent',
+        suggestions: ['Did you mean: cache-data?', 'Try: Lambda function'],
+        errors: undefined,
+        partialData: false
+      }) });
 
       // Act
       const result = await Documentation.search({ query: 'nonexistent' });

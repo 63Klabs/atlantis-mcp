@@ -11,14 +11,14 @@ const path = require('path');
  * extractor. Mirrors the read-function's `jest.setup.js` precedent for the same layer.
  */
 if (!process.env.SEARCH_COMMON_LAYER_PATH) {
-	process.env.SEARCH_COMMON_LAYER_PATH = path.resolve(__dirname, '../layers/search-common/nodejs');
+  process.env.SEARCH_COMMON_LAYER_PATH = path.resolve(__dirname, '../layers/search-common/nodejs');
 }
 
 if (!process.env.VERBOSE_TESTS) {
-	const noop = () => {};
-	jest.spyOn(console, 'log').mockImplementation(noop);
-	jest.spyOn(console, 'info').mockImplementation(noop);
-	jest.spyOn(console, 'warn').mockImplementation(noop);
-	jest.spyOn(console, 'error').mockImplementation(noop);
-	jest.spyOn(console, 'debug').mockImplementation(noop);
+  const noop = () => {};
+  jest.spyOn(console, 'log').mockImplementation(noop);
+  jest.spyOn(console, 'info').mockImplementation(noop);
+  jest.spyOn(console, 'warn').mockImplementation(noop);
+  jest.spyOn(console, 'error').mockImplementation(noop);
+  jest.spyOn(console, 'debug').mockImplementation(noop);
 }

@@ -39,9 +39,9 @@ const LAYER_NODEJS_DIR = path.join(__dirname, '..', '..', 'nodejs');
  * @constant {Array<{file: string, requireText: string}>}
  */
 const INSTRUMENTED_LAYER_MODULES = [
-	{ file: 'embedding-provider.js', requireText: "require('./xray-capture')" },
-	{ file: 'assist-provider.js', requireText: "require('./xray-capture')" },
-	{ file: 'vector-store-s3.js', requireText: "require('./xray-capture')" }
+  { file: 'embedding-provider.js', requireText: "require('./xray-capture')" },
+  { file: 'assist-provider.js', requireText: "require('./xray-capture')" },
+  { file: 'vector-store-s3.js', requireText: "require('./xray-capture')" }
 ];
 
 /**
@@ -69,77 +69,77 @@ const LAYER_ONLY_CLIENT_PATTERNS = [/new\s+BedrockRuntimeClient\s*\(/, /new\s+S3
  * @returns {string[]} Absolute paths of all `.js` files found.
  */
 function collectJsFiles(dir) {
-	const results = [];
-	const entries = fs.readdirSync(dir, { withFileTypes: true });
-	for (const entry of entries) {
-		if (entry.isDirectory()) {
-			if (EXCLUDED_DIR_NAMES.has(entry.name)) {
-				continue;
-			}
-			results.push(...collectJsFiles(path.join(dir, entry.name)));
-		} else if (entry.isFile() && entry.name.endsWith('.js')) {
-			results.push(path.join(dir, entry.name));
-		}
-	}
-	return results;
+  const results = [];
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  for (const entry of entries) {
+    if (entry.isDirectory()) {
+      if (EXCLUDED_DIR_NAMES.has(entry.name)) {
+        continue;
+      }
+      results.push(...collectJsFiles(path.join(dir, entry.name)));
+    } else if (entry.isFile() && entry.name.endsWith('.js')) {
+      results.push(path.join(dir, entry.name));
+    }
+  }
+  return results;
 }
 
 describe('Shared-layer X-Ray instrumentation structure', () => {
-	describe.each(INSTRUMENTED_LAYER_MODULES)(
-		'$file',
-		({ file, requireText }) => {
-			it(`requires the shared ./xray-capture helper (not an inline/duplicated implementation)`, () => {
-				const sourcePath = path.join(LAYER_NODEJS_DIR, file);
-				const source = fs.readFileSync(sourcePath, 'utf8');
+  describe.each(INSTRUMENTED_LAYER_MODULES)(
+    '$file',
+    ({ file, requireText }) => {
+      it(`requires the shared ./xray-capture helper (not an inline/duplicated implementation)`, () => {
+        const sourcePath = path.join(LAYER_NODEJS_DIR, file);
+        const source = fs.readFileSync(sourcePath, 'utf8');
 
-				// >! Assert the exact same-directory relative require string, so this guards
-				// >! against a future edit accidentally introducing a second, divergent
-				// >! implementation instead of importing the one shared helper (Req 8.1).
-				expect(source).toContain(requireText);
+        // >! Assert the exact same-directory relative require string, so this guards
+        // >! against a future edit accidentally introducing a second, divergent
+        // >! implementation instead of importing the one shared helper (Req 8.1).
+        expect(source).toContain(requireText);
 
-				// >! Guard against a local re-declaration of captureClient/captureAWSv3Client
-				// >! that would shadow or duplicate the shared helper's logic.
-				expect(source).not.toMatch(/function\s+captureClient\s*\(/);
-				expect(source).not.toContain('captureAWSv3Client');
-			});
-		}
-	);
+        // >! Guard against a local re-declaration of captureClient/captureAWSv3Client
+        // >! that would shadow or duplicate the shared helper's logic.
+        expect(source).not.toMatch(/function\s+captureClient\s*\(/);
+        expect(source).not.toContain('captureAWSv3Client');
+      });
+    }
+  );
 
-	it('confirms all three layer sites reference the identical helper module path', () => {
-		// >! Belt-and-suspenders on top of the per-file checks above: collect the actual
-		// >! require path used by each site and assert they are all the same string, so a
-		// >! typo'd or renamed per-file copy (e.g. './xray-capture-2') cannot slip through.
-		const requirePaths = INSTRUMENTED_LAYER_MODULES.map(({ file }) => {
-			const source = fs.readFileSync(path.join(LAYER_NODEJS_DIR, file), 'utf8');
-			const match = source.match(/require\(\s*(['"])(\.\/xray-capture[^'"]*)\1\s*\)/);
-			return match ? match[2] : null;
-		});
+  it('confirms all three layer sites reference the identical helper module path', () => {
+    // >! Belt-and-suspenders on top of the per-file checks above: collect the actual
+    // >! require path used by each site and assert they are all the same string, so a
+    // >! typo'd or renamed per-file copy (e.g. './xray-capture-2') cannot slip through.
+    const requirePaths = INSTRUMENTED_LAYER_MODULES.map(({ file }) => {
+      const source = fs.readFileSync(path.join(LAYER_NODEJS_DIR, file), 'utf8');
+      const match = source.match(/require\(\s*(['"])(\.\/xray-capture[^'"]*)\1\s*\)/);
+      return match ? match[2] : null;
+    });
 
-		expect(requirePaths).toEqual(['./xray-capture', './xray-capture', './xray-capture']);
-	});
+    expect(requirePaths).toEqual(['./xray-capture', './xray-capture', './xray-capture']);
+  });
 
-	describe.each(OTHER_FUNCTION_DIRS)('%s', (functionDirName) => {
-		it('contains no function-local duplicate of the Bedrock or S3 Vectors client-wrapping logic', () => {
-			const functionDir = path.join(LAYER_NODEJS_DIR, '..', '..', '..', functionDirName);
-			const jsFiles = collectJsFiles(functionDir);
+  describe.each(OTHER_FUNCTION_DIRS)('%s', (functionDirName) => {
+    it('contains no function-local duplicate of the Bedrock or S3 Vectors client-wrapping logic', () => {
+      const functionDir = path.join(LAYER_NODEJS_DIR, '..', '..', '..', functionDirName);
+      const jsFiles = collectJsFiles(functionDir);
 
-			// Sanity check: the directory must actually exist and contain source, otherwise
-			// this test would pass vacuously without having checked anything.
-			expect(jsFiles.length).toBeGreaterThan(0);
+      // Sanity check: the directory must actually exist and contain source, otherwise
+      // this test would pass vacuously without having checked anything.
+      expect(jsFiles.length).toBeGreaterThan(0);
 
-			const offendingFiles = [];
-			for (const filePath of jsFiles) {
-				const source = fs.readFileSync(filePath, 'utf8');
-				// >! Bedrock/S3 Vectors client construction is a layer-only concern (Req 8.1,
-				// >! 8.2); these two functions only construct DynamoDBClient. Finding either
-				// >! pattern here means the layer's instrumentation was duplicated instead of
-				// >! shared.
-				if (LAYER_ONLY_CLIENT_PATTERNS.some((pattern) => pattern.test(source))) {
-					offendingFiles.push(path.relative(functionDir, filePath));
-				}
-			}
+      const offendingFiles = [];
+      for (const filePath of jsFiles) {
+        const source = fs.readFileSync(filePath, 'utf8');
+        // >! Bedrock/S3 Vectors client construction is a layer-only concern (Req 8.1,
+        // >! 8.2); these two functions only construct DynamoDBClient. Finding either
+        // >! pattern here means the layer's instrumentation was duplicated instead of
+        // >! shared.
+        if (LAYER_ONLY_CLIENT_PATTERNS.some((pattern) => pattern.test(source))) {
+          offendingFiles.push(path.relative(functionDir, filePath));
+        }
+      }
 
-			expect(offendingFiles).toEqual([]);
-		});
-	});
+      expect(offendingFiles).toEqual([]);
+    });
+  });
 });

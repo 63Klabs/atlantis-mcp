@@ -9,12 +9,12 @@ const path = require('path');
  * @type {Set<string>}
  */
 const EXCLUDED_FILES = new Set([
-	'LICENSE.md',
-	'CONTRIBUTING.md',
-	'CONTRIBUTE.md',
-	'CHANGELOG.md',
-	'AGENTS.md',
-	'SECURITY.md'
+  'LICENSE.md',
+  'CONTRIBUTING.md',
+  'CONTRIBUTE.md',
+  'CHANGELOG.md',
+  'AGENTS.md',
+  'SECURITY.md'
 ]);
 
 /**
@@ -34,7 +34,7 @@ const ALWAYS_EXCLUDED_FILE = 'AGENTS.md';
  * @type {Set<string>}
  */
 const PACKAGE_EXCLUDED_FILES = new Set(
-	Array.from(EXCLUDED_FILES).filter((fileName) => fileName !== 'CHANGELOG.md')
+  Array.from(EXCLUDED_FILES).filter((fileName) => fileName !== 'CHANGELOG.md')
 );
 
 /**
@@ -67,11 +67,11 @@ const GLOBAL_POLICY_REPOSITORY_TYPES = ['documentation', 'templates', 'app-start
  * @type {Object<string, Set<string>>}
  */
 const EXCLUSION_POLICY = {
-	package: PACKAGE_EXCLUDED_FILES,
-	absent: new Set()
+  package: PACKAGE_EXCLUDED_FILES,
+  absent: new Set()
 };
 for (const type of GLOBAL_POLICY_REPOSITORY_TYPES) {
-	EXCLUSION_POLICY[type] = EXCLUDED_FILES;
+  EXCLUSION_POLICY[type] = EXCLUDED_FILES;
 }
 
 /**
@@ -90,10 +90,10 @@ for (const type of GLOBAL_POLICY_REPOSITORY_TYPES) {
  * @returns {Set<string>} The exclusion set to apply for `EXCLUDED_FILES` purposes
  */
 function getExcludedFilesForType(repositoryType) {
-	if (repositoryType && EXCLUSION_POLICY[repositoryType]) {
-		return EXCLUSION_POLICY[repositoryType];
-	}
-	return EXCLUDED_FILES;
+  if (repositoryType && EXCLUSION_POLICY[repositoryType]) {
+    return EXCLUSION_POLICY[repositoryType];
+  }
+  return EXCLUDED_FILES;
 }
 
 /**
@@ -104,13 +104,13 @@ function getExcludedFilesForType(repositoryType) {
  * @type {Array<string>}
  */
 const EXCLUDED_DIRECTORIES = [
-	'.*',
-	'node_modules',
-	'tests',
-	'test',
-	'build',
-	'dist',
-	'coverage'
+  '.*',
+  'node_modules',
+  'tests',
+  'test',
+  'build',
+  'dist',
+  'coverage'
 ];
 
 /**
@@ -133,8 +133,8 @@ const TEMPLATE_YAML_PATTERN = /^template.*\.(yml|yaml)$/i;
  * @returns {RegExp} Compiled regex anchored to match the full directory name
  */
 function patternToRegex(pattern) {
-	const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
-	return new RegExp(`^${escaped}$`);
+  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+  return new RegExp(`^${escaped}$`);
 }
 
 /**
@@ -151,17 +151,17 @@ const EXCLUDED_DIR_REGEXES = EXCLUDED_DIRECTORIES.map(patternToRegex);
  * @returns {boolean} True if the path contains an excluded directory
  */
 function isInExcludedDirectory(filePath) {
-	const segments = filePath.split('/');
-	// Check all segments except the last (which is the filename)
-	for (let i = 0; i < segments.length - 1; i++) {
-		const dir = segments[i];
-		for (const regex of EXCLUDED_DIR_REGEXES) {
-			if (regex.test(dir)) {
-				return true;
-			}
-		}
-	}
-	return false;
+  const segments = filePath.split('/');
+  // Check all segments except the last (which is the filename)
+  for (let i = 0; i < segments.length - 1; i++) {
+    const dir = segments[i];
+    for (const regex of EXCLUDED_DIR_REGEXES) {
+      if (regex.test(dir)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 /**
@@ -197,36 +197,36 @@ function isInExcludedDirectory(filePath) {
  * isIndexable('lib/node_modules/pkg/index.js');    // false (excluded dir node_modules)
  */
 function isIndexable(filePath, repositoryType) {
-	if (isInExcludedDirectory(filePath)) {
-		return false;
-	}
+  if (isInExcludedDirectory(filePath)) {
+    return false;
+  }
 
-	const fileName = path.basename(filePath);
-	const ext = path.extname(filePath).toLowerCase();
+  const fileName = path.basename(filePath);
+  const ext = path.extname(filePath).toLowerCase();
 
-	if (!INDEXABLE_EXTENSIONS.has(ext)) {
-		return false;
-	}
+  if (!INDEXABLE_EXTENSIONS.has(ext)) {
+    return false;
+  }
 
-	if (fileName === ALWAYS_EXCLUDED_FILE) {
-		return false;
-	}
+  if (fileName === ALWAYS_EXCLUDED_FILE) {
+    return false;
+  }
 
-	if (getExcludedFilesForType(repositoryType).has(fileName)) {
-		return false;
-	}
+  if (getExcludedFilesForType(repositoryType).has(fileName)) {
+    return false;
+  }
 
-	if (ext === '.yml' || ext === '.yaml') {
-		return TEMPLATE_YAML_PATTERN.test(fileName);
-	}
+  if (ext === '.yml' || ext === '.yaml') {
+    return TEMPLATE_YAML_PATTERN.test(fileName);
+  }
 
-	return true;
+  return true;
 }
 
 module.exports = {
-	isIndexable,
-	isInExcludedDirectory,
-	EXCLUDED_FILES,
-	EXCLUDED_DIRECTORIES,
-	INDEXABLE_EXTENSIONS
+  isIndexable,
+  isInExcludedDirectory,
+  EXCLUDED_FILES,
+  EXCLUDED_DIRECTORIES,
+  INDEXABLE_EXTENSIONS
 };

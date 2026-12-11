@@ -22,10 +22,10 @@ const { computeSessionKey } = require('../../utils/window-calculator');
  * @returns {string} 64-character hex SHA-256 hash
  */
 function hashClientIdentifier(cognitoSub, windowStartMinutes, salt) {
-	return crypto
-		.createHash('sha256')
-		.update(cognitoSub + windowStartMinutes + salt)
-		.digest('hex');
+  return crypto
+    .createHash('sha256')
+    .update(cognitoSub + windowStartMinutes + salt)
+    .digest('hex');
 }
 
 /* ------------------------------------------------------------------ */
@@ -37,51 +37,51 @@ function hashClientIdentifier(cognitoSub, windowStartMinutes, salt) {
  */
 describe('Property 2: Session key hash consistency', () => {
 
-	it('computeSessionKey matches hashClientIdentifier for any inputs', () => {
-		fc.assert(
-			fc.property(
-				fc.string(),
-				fc.integer(),
-				fc.string(),
-				(cognitoSub, windowStartMinutes, salt) => {
-					const sessionKey = computeSessionKey(cognitoSub, windowStartMinutes, salt);
-					const referenceHash = hashClientIdentifier(cognitoSub, windowStartMinutes, salt);
-					expect(sessionKey).toBe(referenceHash);
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+  it('computeSessionKey matches hashClientIdentifier for any inputs', () => {
+    fc.assert(
+      fc.property(
+        fc.string(),
+        fc.integer(),
+        fc.string(),
+        (cognitoSub, windowStartMinutes, salt) => {
+          const sessionKey = computeSessionKey(cognitoSub, windowStartMinutes, salt);
+          const referenceHash = hashClientIdentifier(cognitoSub, windowStartMinutes, salt);
+          expect(sessionKey).toBe(referenceHash);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 
-	it('result is always a 64-character lowercase hex string', () => {
-		fc.assert(
-			fc.property(
-				fc.string(),
-				fc.integer(),
-				fc.string(),
-				(cognitoSub, windowStartMinutes, salt) => {
-					const sessionKey = computeSessionKey(cognitoSub, windowStartMinutes, salt);
-					expect(sessionKey).toHaveLength(64);
-					expect(sessionKey).toMatch(/^[0-9a-f]{64}$/);
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+  it('result is always a 64-character lowercase hex string', () => {
+    fc.assert(
+      fc.property(
+        fc.string(),
+        fc.integer(),
+        fc.string(),
+        (cognitoSub, windowStartMinutes, salt) => {
+          const sessionKey = computeSessionKey(cognitoSub, windowStartMinutes, salt);
+          expect(sessionKey).toHaveLength(64);
+          expect(sessionKey).toMatch(/^[0-9a-f]{64}$/);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 
-	it('same inputs always produce the same hash (determinism)', () => {
-		fc.assert(
-			fc.property(
-				fc.string(),
-				fc.integer(),
-				fc.string(),
-				(cognitoSub, windowStartMinutes, salt) => {
-					const hash1 = computeSessionKey(cognitoSub, windowStartMinutes, salt);
-					const hash2 = computeSessionKey(cognitoSub, windowStartMinutes, salt);
-					expect(hash1).toBe(hash2);
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+  it('same inputs always produce the same hash (determinism)', () => {
+    fc.assert(
+      fc.property(
+        fc.string(),
+        fc.integer(),
+        fc.string(),
+        (cognitoSub, windowStartMinutes, salt) => {
+          const hash1 = computeSessionKey(cognitoSub, windowStartMinutes, salt);
+          const hash2 = computeSessionKey(cognitoSub, windowStartMinutes, salt);
+          expect(hash1).toBe(hash2);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 });

@@ -54,12 +54,12 @@ describe('Templates Service - Error Handling', () => {
 
     // Setup default config mocks
     Config.getConnCacheProfile.mockReturnValue({
-      conn: { 
-        host: ['test-bucket-1', 'test-bucket-2'], 
+      conn: {
+        host: ['test-bucket-1', 'test-bucket-2'],
         path: '/templates',
-        parameters: {} 
+        parameters: {}
       },
-      cacheProfile: { 
+      cacheProfile: {
         pathId: 'test-path',
         defaultExpirationInSeconds: 300,
         hostId: 's3-templates',

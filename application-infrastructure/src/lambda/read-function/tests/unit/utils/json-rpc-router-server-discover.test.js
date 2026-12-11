@@ -68,21 +68,21 @@ describe('JSON-RPC Router - server/discover method', () => {
       expect(body.result).toBeDefined();
 
       const result = body.result;
-      
+
       // Requirement 5.2: Modern-shaped result with _meta
       expect(result.supportedVersions).toBeDefined();
       expect(Array.isArray(result.supportedVersions)).toBe(true);
       expect(result.supportedVersions.length).toBeGreaterThan(0);
-      
+
       expect(result.capabilities).toBeDefined();
       expect(typeof result.capabilities).toBe('object');
-      
+
       expect(result.instructions).toBeDefined();
       expect(typeof result.instructions).toBe('string');
-      
+
       // Requirement 7.1: resultType present in modern responses
       expect(result.resultType).toBe('complete');
-      
+
       // Requirement 2.4: _meta with serverInfo
       expect(result._meta).toBeDefined();
       expect(result._meta['io.modelcontextprotocol/serverInfo']).toBeDefined();

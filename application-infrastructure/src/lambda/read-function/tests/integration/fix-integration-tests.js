@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Script to fix integration tests
- * 
+ *
  * This script automatically fixes common issues in integration tests:
  * 1. Adds test-helpers import
  * 2. Replaces handler(event) calls with handler(event, context)
@@ -24,7 +24,7 @@ const testFiles = [
 
 function fixTestFile(filePath) {
   console.log(`\nFixing ${path.basename(filePath)}...`);
-  
+
   let content = fs.readFileSync(filePath, 'utf8');
   let changes = 0;
 
@@ -44,12 +44,12 @@ function fixTestFile(filePath) {
   const handlerCallPattern = /await handler\((\w+)\);/g;
   let match;
   const replacements = [];
-  
+
   while ((match = handlerCallPattern.exec(content)) !== null) {
     const eventVar = match[1];
     const fullMatch = match[0];
     const contextVar = eventVar.replace('event', 'context');
-    
+
     // Check if context is already defined nearby
     const beforeMatch = content.substring(Math.max(0, match.index - 500), match.index);
     if (!beforeMatch.includes(`const ${contextVar} = createMockContext()`)) {

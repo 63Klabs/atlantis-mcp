@@ -1,15 +1,15 @@
 /**
  * Unit Tests for negotiateProtocol()
- * 
+ *
  * Tests the protocol negotiation logic that determines whether a client's
  * declared protocol revision is supported. This is part of the dual-era
  * MCP protocol support implementation.
- * 
+ *
  * NOTE: These tests verify the CURRENT implementation which only supports
  * '2024-11-05'. The implementation has a local ALLOWED_REVISIONS constant
  * that shadows the module-level constant. Future task will fix this to use
  * the module-level constant which includes both '2024-11-05' and '2025-11-25'.
- * 
+ *
  * Requirements tested: 3.2, 3.3, 3.4, 15.6
  */
 
@@ -121,7 +121,7 @@ describe('negotiateProtocol()', () => {
       expect(result).toHaveProperty('negotiatedRevision');
       expect(result).toHaveProperty('supportedVersions');
       expect(result).toHaveProperty('message');
-      
+
       expect(typeof result.accepted).toBe('boolean');
       expect(typeof result.negotiatedRevision).toBe('string');
       expect(Array.isArray(result.supportedVersions)).toBe(true);
@@ -135,7 +135,7 @@ describe('negotiateProtocol()', () => {
       expect(result).toHaveProperty('negotiatedRevision');
       expect(result).toHaveProperty('supportedVersions');
       expect(result).toHaveProperty('message');
-      
+
       expect(result.accepted).toBe(false);
       expect(result.negotiatedRevision).toBeNull();
       expect(Array.isArray(result.supportedVersions)).toBe(true);
@@ -279,18 +279,18 @@ describe('negotiateProtocol()', () => {
       expect(result1.accepted).toBe(result2.accepted);
       expect(result1.negotiatedRevision).toBe(result2.negotiatedRevision);
       expect(result1.supportedVersions).toEqual(result2.supportedVersions);
-      
+
       // Messages will differ because they include the specific rejected version
       expect(result1.message).not.toBe(result2.message);
     });
 
     it('should be pure function with no side effects', () => {
       const initialCurrentRevisions = [...CURRENT_SUPPORTED_REVISIONS];
-      
+
       negotiateProtocol('2024-11-05');
       negotiateProtocol('2099-01-01');
       negotiateProtocol('invalid');
-      
+
       expect(CURRENT_SUPPORTED_REVISIONS).toEqual(initialCurrentRevisions);
     });
   });

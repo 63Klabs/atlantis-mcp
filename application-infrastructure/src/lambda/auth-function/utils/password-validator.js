@@ -19,10 +19,10 @@
  * @type {{password: string, confirmPassword: string, passwordDescription: string, matchStatus: string}}
  */
 const FIELD_IDS = {
-	password: 'password-input',
-	confirmPassword: 'confirm-password-input',
-	passwordDescription: 'password-requirements',
-	matchStatus: 'password-match-status'
+  password: 'password-input',
+  confirmPassword: 'confirm-password-input',
+  passwordDescription: 'password-requirements',
+  matchStatus: 'password-match-status'
 };
 
 /**
@@ -31,12 +31,12 @@ const FIELD_IDS = {
  * @type {{MIN_LENGTH: number, MAX_LENGTH: number, UPPERCASE_PATTERN: RegExp, LOWERCASE_PATTERN: RegExp, NUMBER_PATTERN: RegExp, SYMBOL_PATTERN: RegExp}}
  */
 const POLICY_RULES = {
-	MIN_LENGTH: 8,
-	MAX_LENGTH: 256,
-	UPPERCASE_PATTERN: /[A-Z]/,
-	LOWERCASE_PATTERN: /[a-z]/,
-	NUMBER_PATTERN: /[0-9]/,
-	SYMBOL_PATTERN: /[\^$*.\[\]{}()?"!@#%&/\\,><':;|_~`=+\-]/
+  MIN_LENGTH: 8,
+  MAX_LENGTH: 256,
+  UPPERCASE_PATTERN: /[A-Z]/,
+  LOWERCASE_PATTERN: /[a-z]/,
+  NUMBER_PATTERN: /[0-9]/,
+  SYMBOL_PATTERN: /[\^$*.\[\]{}()?"!@#%&/\\,><':;|_~`=+\-]/
 };
 
 /**
@@ -46,16 +46,16 @@ const POLICY_RULES = {
  * @type {Object.<string, string>}
  */
 const ERROR_MESSAGES = {
-	REQUIRED: 'Password is required',
-	MIN_LENGTH: 'Password must be at least 8 characters',
-	MAX_LENGTH: 'Password must be at most 256 characters',
-	UPPERCASE_REQUIRED: 'Password must contain at least one uppercase letter',
-	LOWERCASE_REQUIRED: 'Password must contain at least one lowercase letter',
-	NUMBER_REQUIRED: 'Password must contain at least one number',
-	SYMBOL_REQUIRED: 'Password must contain at least one symbol',
-	PASSWORDS_DO_NOT_MATCH: 'Passwords do not match',
-	MISSING_PASSWORD: 'Password is required',
-	MISSING_CONFIRM_PASSWORD: 'Please confirm your password'
+  REQUIRED: 'Password is required',
+  MIN_LENGTH: 'Password must be at least 8 characters',
+  MAX_LENGTH: 'Password must be at most 256 characters',
+  UPPERCASE_REQUIRED: 'Password must contain at least one uppercase letter',
+  LOWERCASE_REQUIRED: 'Password must contain at least one lowercase letter',
+  NUMBER_REQUIRED: 'Password must contain at least one number',
+  SYMBOL_REQUIRED: 'Password must contain at least one symbol',
+  PASSWORDS_DO_NOT_MATCH: 'Passwords do not match',
+  MISSING_PASSWORD: 'Password is required',
+  MISSING_CONFIRM_PASSWORD: 'Please confirm your password'
 };
 
 /**
@@ -80,19 +80,19 @@ const ERROR_MESSAGES = {
  * // { isValid: false, error: 'MISSING_PASSWORD' }
  */
 function validateMatch(password, confirmPassword) {
-	if (typeof password !== 'string' || password === '') {
-		return { isValid: false, error: 'MISSING_PASSWORD' };
-	}
+  if (typeof password !== 'string' || password === '') {
+    return { isValid: false, error: 'MISSING_PASSWORD' };
+  }
 
-	if (typeof confirmPassword !== 'string' || confirmPassword === '') {
-		return { isValid: false, error: 'MISSING_CONFIRM_PASSWORD' };
-	}
+  if (typeof confirmPassword !== 'string' || confirmPassword === '') {
+    return { isValid: false, error: 'MISSING_CONFIRM_PASSWORD' };
+  }
 
-	if (password !== confirmPassword) {
-		return { isValid: false, error: 'PASSWORDS_DO_NOT_MATCH' };
-	}
+  if (password !== confirmPassword) {
+    return { isValid: false, error: 'PASSWORDS_DO_NOT_MATCH' };
+  }
 
-	return { isValid: true, error: null };
+  return { isValid: true, error: null };
 }
 
 /**
@@ -117,37 +117,37 @@ function validateMatch(password, confirmPassword) {
  * // ['REQUIRED']
  */
 function validatePolicy(password) {
-	if (typeof password !== 'string' || password === '') {
-		return ['REQUIRED'];
-	}
+  if (typeof password !== 'string' || password === '') {
+    return ['REQUIRED'];
+  }
 
-	const violations = [];
+  const violations = [];
 
-	if (password.length < POLICY_RULES.MIN_LENGTH) {
-		violations.push('MIN_LENGTH');
-	}
+  if (password.length < POLICY_RULES.MIN_LENGTH) {
+    violations.push('MIN_LENGTH');
+  }
 
-	if (password.length > POLICY_RULES.MAX_LENGTH) {
-		violations.push('MAX_LENGTH');
-	}
+  if (password.length > POLICY_RULES.MAX_LENGTH) {
+    violations.push('MAX_LENGTH');
+  }
 
-	if (!POLICY_RULES.UPPERCASE_PATTERN.test(password)) {
-		violations.push('UPPERCASE_REQUIRED');
-	}
+  if (!POLICY_RULES.UPPERCASE_PATTERN.test(password)) {
+    violations.push('UPPERCASE_REQUIRED');
+  }
 
-	if (!POLICY_RULES.LOWERCASE_PATTERN.test(password)) {
-		violations.push('LOWERCASE_REQUIRED');
-	}
+  if (!POLICY_RULES.LOWERCASE_PATTERN.test(password)) {
+    violations.push('LOWERCASE_REQUIRED');
+  }
 
-	if (!POLICY_RULES.NUMBER_PATTERN.test(password)) {
-		violations.push('NUMBER_REQUIRED');
-	}
+  if (!POLICY_RULES.NUMBER_PATTERN.test(password)) {
+    violations.push('NUMBER_REQUIRED');
+  }
 
-	if (!POLICY_RULES.SYMBOL_PATTERN.test(password)) {
-		violations.push('SYMBOL_REQUIRED');
-	}
+  if (!POLICY_RULES.SYMBOL_PATTERN.test(password)) {
+    violations.push('SYMBOL_REQUIRED');
+  }
 
-	return violations;
+  return violations;
 }
 
 /**
@@ -174,43 +174,43 @@ function validatePolicy(password) {
  * // { isValid: false, errors: ['Passwords do not match'], fieldErrors: { 'confirm-password': ['Passwords do not match'] } }
  */
 function validateForm(password, confirmPassword) {
-	// When both fields are empty strings, return valid state
-	if (password === '' && confirmPassword === '') {
-		return { isValid: true, errors: [], fieldErrors: {} };
-	}
+  // When both fields are empty strings, return valid state
+  if (password === '' && confirmPassword === '') {
+    return { isValid: true, errors: [], fieldErrors: {} };
+  }
 
-	const errors = [];
-	const fieldErrors = {};
+  const errors = [];
+  const fieldErrors = {};
 
-	// Validate password against policy rules
-	const policyViolations = validatePolicy(password);
-	if (policyViolations.length > 0) {
-		const passwordErrors = policyViolations.map(violation => ERROR_MESSAGES[violation]);
-		fieldErrors.password = passwordErrors;
-		errors.push(...passwordErrors);
-	}
+  // Validate password against policy rules
+  const policyViolations = validatePolicy(password);
+  if (policyViolations.length > 0) {
+    const passwordErrors = policyViolations.map(violation => ERROR_MESSAGES[violation]);
+    fieldErrors.password = passwordErrors;
+    errors.push(...passwordErrors);
+  }
 
-	// Validate match only when confirmPassword is non-empty
-	if (confirmPassword !== '') {
-		const matchResult = validateMatch(password, confirmPassword);
-		if (!matchResult.isValid && matchResult.error === 'PASSWORDS_DO_NOT_MATCH') {
-			const mismatchMessage = ERROR_MESSAGES.PASSWORDS_DO_NOT_MATCH;
-			if (!fieldErrors['confirm-password']) {
-				fieldErrors['confirm-password'] = [];
-			}
-			fieldErrors['confirm-password'].push(mismatchMessage);
-			errors.push(mismatchMessage);
-		}
-	}
+  // Validate match only when confirmPassword is non-empty
+  if (confirmPassword !== '') {
+    const matchResult = validateMatch(password, confirmPassword);
+    if (!matchResult.isValid && matchResult.error === 'PASSWORDS_DO_NOT_MATCH') {
+      const mismatchMessage = ERROR_MESSAGES.PASSWORDS_DO_NOT_MATCH;
+      if (!fieldErrors['confirm-password']) {
+        fieldErrors['confirm-password'] = [];
+      }
+      fieldErrors['confirm-password'].push(mismatchMessage);
+      errors.push(mismatchMessage);
+    }
+  }
 
-	// Cap errors at 10 entries
-	const cappedErrors = errors.slice(0, 10);
+  // Cap errors at 10 entries
+  const cappedErrors = errors.slice(0, 10);
 
-	return {
-		isValid: cappedErrors.length === 0,
-		errors: cappedErrors,
-		fieldErrors
-	};
+  return {
+    isValid: cappedErrors.length === 0,
+    errors: cappedErrors,
+    fieldErrors
+  };
 }
 
 /**
@@ -241,21 +241,21 @@ function validateForm(password, confirmPassword) {
  * // false (mismatch)
  */
 function isReadyForSubmission(password, confirmPassword) {
-	if (typeof password !== 'string' || password === '') {
-		return false;
-	}
+  if (typeof password !== 'string' || password === '') {
+    return false;
+  }
 
-	if (typeof confirmPassword !== 'string' || confirmPassword === '') {
-		return false;
-	}
+  if (typeof confirmPassword !== 'string' || confirmPassword === '') {
+    return false;
+  }
 
-	const policyViolations = validatePolicy(password);
+  const policyViolations = validatePolicy(password);
 
-	if (policyViolations.length > 0) {
-		return false;
-	}
+  if (policyViolations.length > 0) {
+    return false;
+  }
 
-	return password === confirmPassword;
+  return password === confirmPassword;
 }
 
 /**
@@ -285,32 +285,32 @@ function isReadyForSubmission(password, confirmPassword) {
  * // null (no errors)
  */
 function getFirstErrorField(validationResult) {
-	if (
-		validationResult == null ||
+  if (
+    validationResult == null ||
 		typeof validationResult !== 'object' ||
 		validationResult.fieldErrors == null ||
 		typeof validationResult.fieldErrors !== 'object'
-	) {
-		return null;
-	}
+  ) {
+    return null;
+  }
 
-	const { fieldErrors } = validationResult;
+  const { fieldErrors } = validationResult;
 
-	if (
-		Array.isArray(fieldErrors['password']) &&
+  if (
+    Array.isArray(fieldErrors['password']) &&
 		fieldErrors['password'].length > 0
-	) {
-		return FIELD_IDS.password;
-	}
+  ) {
+    return FIELD_IDS.password;
+  }
 
-	if (
-		Array.isArray(fieldErrors['confirm-password']) &&
+  if (
+    Array.isArray(fieldErrors['confirm-password']) &&
 		fieldErrors['confirm-password'].length > 0
-	) {
-		return FIELD_IDS.confirmPassword;
-	}
+  ) {
+    return FIELD_IDS.confirmPassword;
+  }
 
-	return null;
+  return null;
 }
 
 /**
@@ -337,27 +337,27 @@ function getFirstErrorField(validationResult) {
  * // { ariaDescribedby: 'password-requirements', ariaRequired: 'true', ariaInvalid: 'false' }
  */
 function getAriaAttributes(validationResult, fieldName) {
-	const ariaDescribedby = fieldName === 'confirm-password'
-		? FIELD_IDS.matchStatus
-		: FIELD_IDS.passwordDescription;
+  const ariaDescribedby = fieldName === 'confirm-password'
+    ? FIELD_IDS.matchStatus
+    : FIELD_IDS.passwordDescription;
 
-	const ariaRequired = 'true';
+  const ariaRequired = 'true';
 
-	let ariaInvalid = 'false';
+  let ariaInvalid = 'false';
 
-	if (
-		validationResult != null &&
+  if (
+    validationResult != null &&
 		typeof validationResult === 'object' &&
 		validationResult.fieldErrors != null &&
 		typeof validationResult.fieldErrors === 'object'
-	) {
-		const fieldErrors = validationResult.fieldErrors[fieldName];
-		if (Array.isArray(fieldErrors) && fieldErrors.length > 0) {
-			ariaInvalid = 'true';
-		}
-	}
+  ) {
+    const fieldErrors = validationResult.fieldErrors[fieldName];
+    if (Array.isArray(fieldErrors) && fieldErrors.length > 0) {
+      ariaInvalid = 'true';
+    }
+  }
 
-	return { ariaDescribedby, ariaRequired, ariaInvalid };
+  return { ariaDescribedby, ariaRequired, ariaInvalid };
 }
 
 /**
@@ -383,18 +383,18 @@ function getAriaAttributes(validationResult, fieldName) {
  * // { ariaLive: 'polite', content: '' }
  */
 function getAriaLiveRegion(validationResult) {
-	const ariaLive = 'polite';
-	let content = '';
+  const ariaLive = 'polite';
+  let content = '';
 
-	if (
-		validationResult != null &&
+  if (
+    validationResult != null &&
 		typeof validationResult === 'object' &&
 		Array.isArray(validationResult.errors)
-	) {
-		content = validationResult.errors.join(' ');
-	}
+  ) {
+    content = validationResult.errors.join(' ');
+  }
 
-	return { ariaLive, content };
+  return { ariaLive, content };
 }
 
 /* ------------------------------------------------------------------ */
@@ -408,7 +408,7 @@ function getAriaLiveRegion(validationResult) {
  * @private
  */
 class TestHarness {
-	/**
+  /**
 	 * Get access to internal constants for testing purposes.
 	 * WARNING: This method is for testing only and should never be used in production.
 	 *
@@ -419,22 +419,22 @@ class TestHarness {
 	 * const { TestHarness } = require('../utils/password-validator');
 	 * const { ERROR_MESSAGES } = TestHarness.getInternals();
 	 */
-	static getInternals() {
-		return {
-			ERROR_MESSAGES
-		};
-	}
+  static getInternals() {
+    return {
+      ERROR_MESSAGES
+    };
+  }
 }
 
 module.exports = {
-	validateMatch,
-	validatePolicy,
-	validateForm,
-	getAriaAttributes,
-	getAriaLiveRegion,
-	isReadyForSubmission,
-	getFirstErrorField,
-	FIELD_IDS,
-	POLICY_RULES,
-	TestHarness
+  validateMatch,
+  validatePolicy,
+  validateForm,
+  getAriaAttributes,
+  getAriaLiveRegion,
+  isReadyForSubmission,
+  getFirstErrorField,
+  FIELD_IDS,
+  POLICY_RULES,
+  TestHarness
 };

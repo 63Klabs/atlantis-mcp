@@ -41,21 +41,21 @@ const SSM_CACHE_TTL = 5 * 60 * 1000;
  * const salt = await getCachedSsmParam('Mcp_ApiKeyHashSalt');
  */
 async function getCachedSsmParam(paramName) {
-	const now = Date.now();
-	const cached = ssmCache[paramName];
-	if (cached && (now - cached.time) < SSM_CACHE_TTL) {
-		return cached.value;
-	}
+  const now = Date.now();
+  const cached = ssmCache[paramName];
+  if (cached && (now - cached.time) < SSM_CACHE_TTL) {
+    return cached.value;
+  }
 
-	const fullPath = process.env.PARAM_STORE_PATH + paramName;
-	const result = await ssmClient.send(new GetParameterCommand({
-		Name: fullPath,
-		WithDecryption: true
-	}));
+  const fullPath = process.env.PARAM_STORE_PATH + paramName;
+  const result = await ssmClient.send(new GetParameterCommand({
+    Name: fullPath,
+    WithDecryption: true
+  }));
 
-	const value = result.Parameter.Value;
-	ssmCache[paramName] = { value, time: now };
-	return value;
+  const value = result.Parameter.Value;
+  ssmCache[paramName] = { value, time: now };
+  return value;
 }
 
 /* ------------------------------------------------------------------ */
@@ -71,7 +71,7 @@ async function getCachedSsmParam(paramName) {
  * extractDomain('User@Example.COM'); // 'example.com'
  */
 function extractDomain(email) {
-	return email.split('@')[1].toLowerCase();
+  return email.split('@')[1].toLowerCase();
 }
 
 /**
@@ -82,10 +82,10 @@ function extractDomain(email) {
  * @returns {Array<string>} Parsed list
  */
 function parseList(value) {
-	if (!value || value === 'BLANK') {
-		return [];
-	}
-	return value.split(',').map(item => item.trim().toLowerCase()).filter(Boolean);
+  if (!value || value === 'BLANK') {
+    return [];
+  }
+  return value.split(',').map(item => item.trim().toLowerCase()).filter(Boolean);
 }
 
 /**
@@ -97,9 +97,9 @@ function parseList(value) {
  * @throws {Error} If domain is blocked
  */
 function checkBlockedDomains(domain, blockedDomains) {
-	if (blockedDomains.length > 0 && blockedDomains.includes(domain)) {
-		throw new Error(`Registration blocked: email domain '${domain}' is not allowed.`);
-	}
+  if (blockedDomains.length > 0 && blockedDomains.includes(domain)) {
+    throw new Error(`Registration blocked: email domain '${domain}' is not allowed.`);
+  }
 }
 
 /**
@@ -112,9 +112,9 @@ function checkBlockedDomains(domain, blockedDomains) {
  * @throws {Error} If domain is not in the allowed list
  */
 function checkAllowedDomains(domain, allowedEmailDomains) {
-	if (allowedEmailDomains.length > 0 && !allowedEmailDomains.includes(domain)) {
-		throw new Error(`Registration blocked: email domain '${domain}' is not permitted for self-registration.`);
-	}
+  if (allowedEmailDomains.length > 0 && !allowedEmailDomains.includes(domain)) {
+    throw new Error(`Registration blocked: email domain '${domain}' is not permitted for self-registration.`);
+  }
 }
 
 /**
@@ -128,20 +128,20 @@ function checkAllowedDomains(domain, allowedEmailDomains) {
  * @throws {Error} If country is blocked or not in allowed list
  */
 function checkCountryRestrictions(countryCode, blockedCountries, allowedCountries) {
-	// >! If country code is absent, allow registration (do not block when country cannot be determined)
-	if (!countryCode) {
-		return;
-	}
+  // >! If country code is absent, allow registration (do not block when country cannot be determined)
+  if (!countryCode) {
+    return;
+  }
 
-	const code = countryCode.toUpperCase();
+  const code = countryCode.toUpperCase();
 
-	if (blockedCountries.length > 0 && blockedCountries.map(c => c.toUpperCase()).includes(code)) {
-		throw new Error(`Registration blocked: country '${code}' is not allowed.`);
-	}
+  if (blockedCountries.length > 0 && blockedCountries.map(c => c.toUpperCase()).includes(code)) {
+    throw new Error(`Registration blocked: country '${code}' is not allowed.`);
+  }
 
-	if (allowedCountries.length > 0 && !allowedCountries.map(c => c.toUpperCase()).includes(code)) {
-		throw new Error(`Registration blocked: country '${code}' is not permitted for self-registration.`);
-	}
+  if (allowedCountries.length > 0 && !allowedCountries.map(c => c.toUpperCase()).includes(code)) {
+    throw new Error(`Registration blocked: country '${code}' is not permitted for self-registration.`);
+  }
 }
 
 /**
@@ -156,10 +156,10 @@ function checkCountryRestrictions(countryCode, blockedCountries, allowedCountrie
  * determineTier('gmail.com', ['63klabs.net']);    // { tier: 'registered', tierExpiresAt: null }
  */
 function determineTier(domain, privateDomains) {
-	if (privateDomains.length > 0 && privateDomains.includes(domain)) {
-		return { tier: 'private', tierExpiresAt: null };
-	}
-	return { tier: 'registered', tierExpiresAt: null };
+  if (privateDomains.length > 0 && privateDomains.includes(domain)) {
+    return { tier: 'private', tierExpiresAt: null };
+  }
+  return { tier: 'registered', tierExpiresAt: null };
 }
 
 /* ------------------------------------------------------------------ */
@@ -201,82 +201,82 @@ function determineTier(domain, privateDomains) {
  * // result.response.rawApiKey = 'atl_a1b2c3d4...' (shown to user once)
  */
 async function handler(event) {
-	const email = event.request.userAttributes.email;
-	const cognitoSub = event.request.userAttributes.sub;
-	const userPoolId = event.userPoolId;
-	const countryCode = event.request.clientMetadata
-		? event.request.clientMetadata['CloudFront-Viewer-Country']
-		: undefined;
+  const email = event.request.userAttributes.email;
+  const cognitoSub = event.request.userAttributes.sub;
+  const userPoolId = event.userPoolId;
+  const countryCode = event.request.clientMetadata
+    ? event.request.clientMetadata['CloudFront-Viewer-Country']
+    : undefined;
 
-	const domain = extractDomain(email);
+  const domain = extractDomain(email);
 
-	// >! Fetch all SSM parameters (cached) for domain and country validation
-	const [
-		blockedDomainsRaw,
-		allowedEmailDomainsRaw,
-		blockedCountriesRaw,
-		allowedCountriesRaw,
-		privateDomainsRaw,
-		salt
-	] = await Promise.all([
-		getCachedSsmParam('Mcp_BlockedEmailDomains'),
-		getCachedSsmParam('Mcp_AllowedEmailDomains'),
-		getCachedSsmParam('Mcp_BlockedCountries'),
-		getCachedSsmParam('Mcp_AllowedCountries'),
-		getCachedSsmParam('Mcp_AllowedPrivateDomains'),
-		getCachedSsmParam('Mcp_ApiKeyHashSalt')
-	]);
+  // >! Fetch all SSM parameters (cached) for domain and country validation
+  const [
+    blockedDomainsRaw,
+    allowedEmailDomainsRaw,
+    blockedCountriesRaw,
+    allowedCountriesRaw,
+    privateDomainsRaw,
+    salt
+  ] = await Promise.all([
+    getCachedSsmParam('Mcp_BlockedEmailDomains'),
+    getCachedSsmParam('Mcp_AllowedEmailDomains'),
+    getCachedSsmParam('Mcp_BlockedCountries'),
+    getCachedSsmParam('Mcp_AllowedCountries'),
+    getCachedSsmParam('Mcp_AllowedPrivateDomains'),
+    getCachedSsmParam('Mcp_ApiKeyHashSalt')
+  ]);
 
-	const blockedDomains = parseList(blockedDomainsRaw);
-	const allowedEmailDomains = parseList(allowedEmailDomainsRaw);
-	const blockedCountries = parseList(blockedCountriesRaw);
-	const allowedCountries = parseList(allowedCountriesRaw);
-	const privateDomains = parseList(privateDomainsRaw);
+  const blockedDomains = parseList(blockedDomainsRaw);
+  const allowedEmailDomains = parseList(allowedEmailDomainsRaw);
+  const blockedCountries = parseList(blockedCountriesRaw);
+  const allowedCountries = parseList(allowedCountriesRaw);
+  const privateDomains = parseList(privateDomainsRaw);
 
-	// >! Validate email domain — throws to reject registration
-	checkBlockedDomains(domain, blockedDomains);
-	checkAllowedDomains(domain, allowedEmailDomains);
+  // >! Validate email domain — throws to reject registration
+  checkBlockedDomains(domain, blockedDomains);
+  checkAllowedDomains(domain, allowedEmailDomains);
 
-	// >! Validate country — throws to reject registration; absent header = allow
-	checkCountryRestrictions(countryCode, blockedCountries, allowedCountries);
+  // >! Validate country — throws to reject registration; absent header = allow
+  checkCountryRestrictions(countryCode, blockedCountries, allowedCountries);
 
-	// >! Determine tier based on private domain match
-	const { tier, tierExpiresAt } = determineTier(domain, privateDomains);
+  // >! Determine tier based on private domain match
+  const { tier, tierExpiresAt } = determineTier(domain, privateDomains);
 
-	// >! Generate API key and compute scrypt hash
-	const rawKey = generateApiKey();
-	const keyHash = hashApiKey(rawKey, salt);
+  // >! Generate API key and compute scrypt hash
+  const rawKey = generateApiKey();
+  const keyHash = hashApiKey(rawKey, salt);
 
-	// >! Compute TTL: 120 days from now in Unix epoch seconds
-	const now = new Date();
-	const ttl = Math.floor(now.getTime() / 1000) + (120 * 24 * 60 * 60);
+  // >! Compute TTL: 120 days from now in Unix epoch seconds
+  const now = new Date();
+  const ttl = Math.floor(now.getTime() / 1000) + (120 * 24 * 60 * 60);
 
-	// >! Store user record in DynamoDB Users table
-	await putUserRecord({
-		pk: `KEY#${keyHash}`,
-		email,
-		tier,
-		cognitoSub,
-		createdAt: now.toISOString(),
-		ttl,
-		tierExpiresAt
-	});
+  // >! Store user record in DynamoDB Users table
+  await putUserRecord({
+    pk: `KEY#${keyHash}`,
+    email,
+    tier,
+    cognitoSub,
+    createdAt: now.toISOString(),
+    ttl,
+    tierExpiresAt
+  });
 
-	// >! Update Cognito custom attributes with hash (not raw key) and tier
-	await cognitoClient.send(new AdminUpdateUserAttributesCommand({
-		UserPoolId: userPoolId,
-		Username: cognitoSub,
-		UserAttributes: [
-			{ Name: 'custom:api_key', Value: keyHash },
-			{ Name: 'custom:tier', Value: tier }
-		]
-	}));
+  // >! Update Cognito custom attributes with hash (not raw key) and tier
+  await cognitoClient.send(new AdminUpdateUserAttributesCommand({
+    UserPoolId: userPoolId,
+    Username: cognitoSub,
+    UserAttributes: [
+      { Name: 'custom:api_key', Value: keyHash },
+      { Name: 'custom:tier', Value: tier }
+    ]
+  }));
 
-	// >! API key is stored in Cognito custom:api_key attribute
-	// >! The frontend retrieves it after sign-in — do not add custom
-	// >! properties to event.response as Cognito rejects unknown fields
+  // >! API key is stored in Cognito custom:api_key attribute
+  // >! The frontend retrieves it after sign-in — do not add custom
+  // >! properties to event.response as Cognito rejects unknown fields
 
-	return event;
+  return event;
 }
 
 /* ------------------------------------------------------------------ */
@@ -290,7 +290,7 @@ async function handler(event) {
  * @private
  */
 class TestHarness {
-	/**
+  /**
 	 * Get access to internal functions for testing purposes.
 	 * WARNING: This method is for testing only and should never be used in production.
 	 *
@@ -301,22 +301,22 @@ class TestHarness {
 	 * const { TestHarness } = require('../handlers/post-confirmation');
 	 * const { extractDomain, checkBlockedDomains } = TestHarness.getInternals();
 	 */
-	static getInternals() {
-		return {
-			extractDomain,
-			parseList,
-			checkBlockedDomains,
-			checkAllowedDomains,
-			checkCountryRestrictions,
-			determineTier,
-			getCachedSsmParam,
-			ssmCache,
-			SSM_CACHE_TTL
-		};
-	}
+  static getInternals() {
+    return {
+      extractDomain,
+      parseList,
+      checkBlockedDomains,
+      checkAllowedDomains,
+      checkCountryRestrictions,
+      determineTier,
+      getCachedSsmParam,
+      ssmCache,
+      SSM_CACHE_TTL
+    };
+  }
 }
 
 module.exports = {
-	handler,
-	TestHarness
+  handler,
+  TestHarness
 };

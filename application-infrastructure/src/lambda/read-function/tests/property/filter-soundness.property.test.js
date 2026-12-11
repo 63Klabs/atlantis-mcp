@@ -32,23 +32,23 @@
 const fc = require('fast-check');
 
 jest.mock('../../config', () => ({
-	Config: {
-		settings: jest.fn(() => ({
-			docIndexTable: 'test-doc-index-table',
-			github: { userOrgs: ['63klabs', 'otherorg'] }
-		}))
-	}
+  Config: {
+    settings: jest.fn(() => ({
+      docIndexTable: 'test-doc-index-table',
+      github: { userOrgs: ['63klabs', 'otherorg'] }
+    }))
+  }
 }));
 
 jest.mock('@63klabs/cache-data', () => ({
-	tools: {
-		DebugAndLog: {
-			debug: jest.fn(),
-			info: jest.fn(),
-			warn: jest.fn(),
-			error: jest.fn()
-		}
-	}
+  tools: {
+    DebugAndLog: {
+      debug: jest.fn(),
+      info: jest.fn(),
+      warn: jest.fn(),
+      error: jest.fn()
+    }
+  }
 }));
 
 const DocIndex = require('../../models/doc-index');
@@ -66,13 +66,13 @@ const KEYWORD = 'cache';
  * @type {Array<{hash: string, type: string, subType: string, repository: string, repositoryType: string, namespace: string|null, owner: string}>}
  */
 const CANDIDATES = [
-	{ hash: 'doc1', type: 'documentation', subType: 'guide', repository: 'cache-data', repositoryType: 'package', namespace: null, owner: '63klabs' },
-	{ hash: 'doc2', type: 'documentation', subType: 'guide', repository: 'atlantis-mcp', repositoryType: 'mcp', namespace: null, owner: '63klabs' },
-	{ hash: 'doc3', type: 'documentation', subType: 'reference', repository: 'cache-data', repositoryType: 'package', namespace: 'v2', owner: 'otherorg' },
-	{ hash: 'doc4', type: 'template-pattern', subType: 'parameter', repository: 'cache-data', repositoryType: 'package', namespace: null, owner: '63klabs' },
-	{ hash: 'doc5', type: 'template-pattern', subType: 'parameter', repository: 'atlantis-mcp', repositoryType: 'mcp', namespace: 'v2', owner: 'otherorg' },
-	{ hash: 'doc6', type: 'code-example', subType: 'function', repository: 'some-starter', repositoryType: 'app-starter', namespace: null, owner: '63klabs' },
-	{ hash: 'doc7', type: 'code-example', subType: 'function', repository: 'some-starter', repositoryType: 'app-starter', namespace: 'beta', owner: 'otherorg' }
+  { hash: 'doc1', type: 'documentation', subType: 'guide', repository: 'cache-data', repositoryType: 'package', namespace: null, owner: '63klabs' },
+  { hash: 'doc2', type: 'documentation', subType: 'guide', repository: 'atlantis-mcp', repositoryType: 'mcp', namespace: null, owner: '63klabs' },
+  { hash: 'doc3', type: 'documentation', subType: 'reference', repository: 'cache-data', repositoryType: 'package', namespace: 'v2', owner: 'otherorg' },
+  { hash: 'doc4', type: 'template-pattern', subType: 'parameter', repository: 'cache-data', repositoryType: 'package', namespace: null, owner: '63klabs' },
+  { hash: 'doc5', type: 'template-pattern', subType: 'parameter', repository: 'atlantis-mcp', repositoryType: 'mcp', namespace: 'v2', owner: 'otherorg' },
+  { hash: 'doc6', type: 'code-example', subType: 'function', repository: 'some-starter', repositoryType: 'app-starter', namespace: null, owner: '63klabs' },
+  { hash: 'doc7', type: 'code-example', subType: 'function', repository: 'some-starter', repositoryType: 'app-starter', namespace: 'beta', owner: 'otherorg' }
 ];
 
 /**
@@ -85,64 +85,64 @@ const CANDIDATES = [
  * @returns {{send: jest.Mock}} Mock client
  */
 function createMockClient() {
-	const keywordItems = {
-		[KEYWORD]: CANDIDATES.map((c, i) => ({
-			hash: c.hash,
-			relevanceScore: CANDIDATES.length - i,
-			typeWeight: 1.0
-			// >! type/subType/repository/repositoryType/namespace deliberately omitted here
-			// >! (unknown at push-down), so the authoritative post-fetch filter below is what
-			// >! settles every candidate — matching today's indexer reality (design 7.3).
-		}))
-	};
+  const keywordItems = {
+    [KEYWORD]: CANDIDATES.map((c, i) => ({
+      hash: c.hash,
+      relevanceScore: CANDIDATES.length - i,
+      typeWeight: 1.0
+      // >! type/subType/repository/repositoryType/namespace deliberately omitted here
+      // >! (unknown at push-down), so the authoritative post-fetch filter below is what
+      // >! settles every candidate — matching today's indexer reality (design 7.3).
+    }))
+  };
 
-	const metadataItems = {};
-	for (const c of CANDIDATES) {
-		metadataItems[c.hash] = {
-			title: `Title ${c.hash}`,
-			excerpt: 'excerpt text',
-			type: c.type,
-			subType: c.subType,
-			path: `repo/${c.hash}.md`,
-			repository: c.repository,
-			repositoryType: c.repositoryType,
-			namespace: c.namespace,
-			owner: c.owner
-		};
-	}
+  const metadataItems = {};
+  for (const c of CANDIDATES) {
+    metadataItems[c.hash] = {
+      title: `Title ${c.hash}`,
+      excerpt: 'excerpt text',
+      type: c.type,
+      subType: c.subType,
+      path: `repo/${c.hash}.md`,
+      repository: c.repository,
+      repositoryType: c.repositoryType,
+      namespace: c.namespace,
+      owner: c.owner
+    };
+  }
 
-	return {
-		send: jest.fn(async (command) => {
-			const name = command.constructor.name;
+  return {
+    send: jest.fn(async (command) => {
+      const name = command.constructor.name;
 
-			if (name === 'GetCommand') {
-				const { Key } = command.input;
-				if (Key.pk === 'version:pointer' && Key.sk === 'active') {
-					return { Item: { pk: 'version:pointer', sk: 'active', version: VERSION } };
-				}
-				return {};
-			}
+      if (name === 'GetCommand') {
+        const { Key } = command.input;
+        if (Key.pk === 'version:pointer' && Key.sk === 'active') {
+          return { Item: { pk: 'version:pointer', sk: 'active', version: VERSION } };
+        }
+        return {};
+      }
 
-			if (name === 'QueryCommand') {
-				const keyword = command.input.ExpressionAttributeValues[':pk'].replace('search:', '');
-				return { Items: keywordItems[keyword] || [] };
-			}
+      if (name === 'QueryCommand') {
+        const keyword = command.input.ExpressionAttributeValues[':pk'].replace('search:', '');
+        return { Items: keywordItems[keyword] || [] };
+      }
 
-			if (name === 'BatchGetCommand') {
-				const keys = command.input.RequestItems[TABLE].Keys;
-				const items = keys
-					.map((key) => {
-						const hash = key.pk.slice('content:'.length);
-						const attrs = metadataItems[hash];
-						return attrs ? { ...attrs, pk: key.pk, sk: key.sk } : null;
-					})
-					.filter((item) => item !== null);
-				return { Responses: { [TABLE]: items } };
-			}
+      if (name === 'BatchGetCommand') {
+        const keys = command.input.RequestItems[TABLE].Keys;
+        const items = keys
+          .map((key) => {
+            const hash = key.pk.slice('content:'.length);
+            const attrs = metadataItems[hash];
+            return attrs ? { ...attrs, pk: key.pk, sk: key.sk } : null;
+          })
+          .filter((item) => item !== null);
+        return { Responses: { [TABLE]: items } };
+      }
 
-			return {};
-		})
-	};
+      return {};
+    })
+  };
 }
 
 const TYPES = [...new Set(CANDIDATES.map((c) => c.type))];
@@ -160,7 +160,7 @@ const OWNERS = [...new Set(CANDIDATES.map((c) => c.owner))];
  * @returns {fc.Arbitrary<string|undefined>}
  */
 function optionalFilterArb(values) {
-	return fc.option(fc.constantFrom(...values), { nil: undefined });
+  return fc.option(fc.constantFrom(...values), { nil: undefined });
 }
 
 /**
@@ -168,8 +168,8 @@ function optionalFilterArb(values) {
  * known fixture owners (deduplicated), mirroring how a real caller supplies `ghusers`.
  */
 const ghusersArb = fc.option(
-	fc.uniqueArray(fc.constantFrom(...OWNERS), { minLength: 1 }),
-	{ nil: undefined }
+  fc.uniqueArray(fc.constantFrom(...OWNERS), { minLength: 1 }),
+  { nil: undefined }
 );
 
 /**
@@ -178,12 +178,12 @@ const ghusersArb = fc.option(
  * `undefined`.
  */
 const filterComboArb = fc.record({
-	type: optionalFilterArb(TYPES),
-	subType: optionalFilterArb(SUBTYPES),
-	repository: optionalFilterArb(REPOSITORIES),
-	repositoryType: optionalFilterArb(REPOSITORY_TYPES),
-	namespace: optionalFilterArb(NAMESPACES),
-	ghusers: ghusersArb
+  type: optionalFilterArb(TYPES),
+  subType: optionalFilterArb(SUBTYPES),
+  repository: optionalFilterArb(REPOSITORIES),
+  repositoryType: optionalFilterArb(REPOSITORY_TYPES),
+  namespace: optionalFilterArb(NAMESPACES),
+  ghusers: ghusersArb
 });
 
 /**
@@ -195,24 +195,24 @@ const filterComboArb = fc.record({
  * @returns {Array<Object>} The fixture candidates that satisfy every supplied filter.
  */
 function expectedMatches(filters) {
-	return CANDIDATES.filter((c) => {
-		if (filters.type && c.type !== filters.type) return false;
-		if (filters.subType && c.subType !== filters.subType) return false;
-		if (filters.repository && c.repository !== filters.repository) return false;
-		if (filters.repositoryType && c.repositoryType !== filters.repositoryType) return false;
-		if (filters.namespace && c.namespace !== filters.namespace) return false;
-		if (Array.isArray(filters.ghusers) && filters.ghusers.length > 0 && !filters.ghusers.includes(c.owner)) return false;
-		return true;
-	});
+  return CANDIDATES.filter((c) => {
+    if (filters.type && c.type !== filters.type) return false;
+    if (filters.subType && c.subType !== filters.subType) return false;
+    if (filters.repository && c.repository !== filters.repository) return false;
+    if (filters.repositoryType && c.repositoryType !== filters.repositoryType) return false;
+    if (filters.namespace && c.namespace !== filters.namespace) return false;
+    if (Array.isArray(filters.ghusers) && filters.ghusers.length > 0 && !filters.ghusers.includes(c.owner)) return false;
+    return true;
+  });
 }
 
 describe('Feature: 0-0-7-tool-discovery-enhancement, Property 4: Filter soundness', () => {
-	afterEach(() => {
-		DocIndex.TestHarness.resetClient();
-		jest.clearAllMocks();
-	});
+  afterEach(() => {
+    DocIndex.TestHarness.resetClient();
+    jest.clearAllMocks();
+  });
 
-	/**
+  /**
 	 * **Validates: Requirements 5.1, 5.2, 5.3, 5.6**
 	 *
 	 * Soundness: for any filter combination (including none, a single filter, and
@@ -223,46 +223,46 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 4: Filter soundnes
 	 * A filter matching nothing still returns a successful empty result (R5.2), never an
 	 * error.
 	 */
-	test('every returned result satisfies every supplied filter, for any filter combination', async () => {
-		await fc.assert(
-			fc.asyncProperty(filterComboArb, async (filters) => {
-				const client = createMockClient();
-				DocIndex.setDocClient(client);
+  test('every returned result satisfies every supplied filter, for any filter combination', async () => {
+    await fc.assert(
+      fc.asyncProperty(filterComboArb, async (filters) => {
+        const client = createMockClient();
+        DocIndex.setDocClient(client);
 
-				const result = await DocIndex.queryIndex({
-					query: KEYWORD,
-					limit: CANDIDATES.length,
-					...filters
-				});
+        const result = await DocIndex.queryIndex({
+          query: KEYWORD,
+          limit: CANDIDATES.length,
+          ...filters
+        });
 
-				// The response is always successful-shaped, even on a no-match filter (R5.2).
-				expect(Array.isArray(result.results)).toBe(true);
-				expect(typeof result.totalResults).toBe('number');
+        // The response is always successful-shaped, even on a no-match filter (R5.2).
+        expect(Array.isArray(result.results)).toBe(true);
+        expect(typeof result.totalResults).toBe('number');
 
-				// Direct soundness: every field the result shape carries is checked against
-				// what was actually requested.
-				for (const r of result.results) {
-					if (filters.type) expect(r.type).toBe(filters.type);
-					if (filters.subType) expect(r.subType).toBe(filters.subType);
-					if (filters.repository) expect(r.repository).toBe(filters.repository);
-					if (filters.repositoryType) expect(r.repositoryType).toBe(filters.repositoryType);
-					if (filters.namespace) expect(r.namespace).toBe(filters.namespace);
-				}
+        // Direct soundness: every field the result shape carries is checked against
+        // what was actually requested.
+        for (const r of result.results) {
+          if (filters.type) expect(r.type).toBe(filters.type);
+          if (filters.subType) expect(r.subType).toBe(filters.subType);
+          if (filters.repository) expect(r.repository).toBe(filters.repository);
+          if (filters.repositoryType) expect(r.repositoryType).toBe(filters.repositoryType);
+          if (filters.namespace) expect(r.namespace).toBe(filters.namespace);
+        }
 
-				// Indirect soundness for ghusers/owner: totalResults must equal the count of
-				// fixture candidates that satisfy every supplied filter (including ghusers),
-				// since no returned result can contradict a supplied owner filter without
-				// pushing totalResults above that bound.
-				const expected = expectedMatches(filters);
-				expect(result.totalResults).toBe(expected.length);
+        // Indirect soundness for ghusers/owner: totalResults must equal the count of
+        // fixture candidates that satisfy every supplied filter (including ghusers),
+        // since no returned result can contradict a supplied owner filter without
+        // pushing totalResults above that bound.
+        const expected = expectedMatches(filters);
+        expect(result.totalResults).toBe(expected.length);
 
-				DocIndex.TestHarness.resetClient();
-			}),
-			{ numRuns: 100 }
-		);
-	});
+        DocIndex.TestHarness.resetClient();
+      }),
+      { numRuns: 100 }
+    );
+  });
 
-	/**
+  /**
 	 * **Validates: Requirements 5.1, 5.6**
 	 *
 	 * No expansion: adding MORE filters (going from a filter combination to a strict
@@ -270,33 +270,33 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 4: Filter soundnes
 	 * This is the monotonic-non-expansiveness half of filter soundness — a filter can only
 	 * narrow or leave unchanged the result set, never widen it.
 	 */
-	test('adding more filters never increases totalResults (monotonic non-expansion)', async () => {
-		await fc.assert(
-			fc.asyncProperty(filterComboArb, filterComboArb, async (base, extra) => {
-				// Build a strict (or equal) superset of `base` by only ever ADDING fields that
-				// `base` left unset — an already-set field in `base` is never overwritten, so
-				// `superset` is guaranteed to request everything `base` requested, plus
-				// possibly more.
-				const superset = { ...base };
-				for (const key of Object.keys(extra)) {
-					if (base[key] === undefined && extra[key] !== undefined) {
-						superset[key] = extra[key];
-					}
-				}
+  test('adding more filters never increases totalResults (monotonic non-expansion)', async () => {
+    await fc.assert(
+      fc.asyncProperty(filterComboArb, filterComboArb, async (base, extra) => {
+        // Build a strict (or equal) superset of `base` by only ever ADDING fields that
+        // `base` left unset — an already-set field in `base` is never overwritten, so
+        // `superset` is guaranteed to request everything `base` requested, plus
+        // possibly more.
+        const superset = { ...base };
+        for (const key of Object.keys(extra)) {
+          if (base[key] === undefined && extra[key] !== undefined) {
+            superset[key] = extra[key];
+          }
+        }
 
-				const client = createMockClient();
-				DocIndex.setDocClient(client);
-				const baseResult = await DocIndex.queryIndex({ query: KEYWORD, limit: CANDIDATES.length, ...base });
-				DocIndex.TestHarness.resetClient();
+        const client = createMockClient();
+        DocIndex.setDocClient(client);
+        const baseResult = await DocIndex.queryIndex({ query: KEYWORD, limit: CANDIDATES.length, ...base });
+        DocIndex.TestHarness.resetClient();
 
-				const client2 = createMockClient();
-				DocIndex.setDocClient(client2);
-				const supersetResult = await DocIndex.queryIndex({ query: KEYWORD, limit: CANDIDATES.length, ...superset });
-				DocIndex.TestHarness.resetClient();
+        const client2 = createMockClient();
+        DocIndex.setDocClient(client2);
+        const supersetResult = await DocIndex.queryIndex({ query: KEYWORD, limit: CANDIDATES.length, ...superset });
+        DocIndex.TestHarness.resetClient();
 
-				expect(supersetResult.totalResults).toBeLessThanOrEqual(baseResult.totalResults);
-			}),
-			{ numRuns: 100 }
-		);
-	});
+        expect(supersetResult.totalResults).toBeLessThanOrEqual(baseResult.totalResults);
+      }),
+      { numRuns: 100 }
+    );
+  });
 });

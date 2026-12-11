@@ -599,7 +599,7 @@ describe('JSON-RPC Router', () => {
 
       // Per Requirement 9.5: Access-Control-Allow-Origin is set by Response.finalize()
       expect(response.headers['Access-Control-Allow-Origin']).toBe('*');
-      
+
       // Per Requirement 9.5: Access-Control-Allow-Methods and Access-Control-Allow-Headers
       // are owned by API Gateway's Cors config in template.yml and answered on CORS preflight.
       // They MUST NOT be present in the Lambda response.

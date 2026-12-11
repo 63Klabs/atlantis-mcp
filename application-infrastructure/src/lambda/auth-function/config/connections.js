@@ -16,18 +16,18 @@
  * @type {Array<{name: string, host: string, path: string, cache: Array}>}
  */
 const connections = [
-	{
-		name: 'dynamodb-users',
-		host: 'dynamodb',
-		path: process.env.USERS_TABLE || '',
-		cache: [],
-	},
-	{
-		name: 'dynamodb-sessions',
-		host: 'dynamodb',
-		path: process.env.SESSIONS_TABLE || '',
-		cache: [],
-	},
+  {
+    name: 'dynamodb-users',
+    host: 'dynamodb',
+    path: process.env.USERS_TABLE || '',
+    cache: [],
+  },
+  {
+    name: 'dynamodb-sessions',
+    host: 'dynamodb',
+    path: process.env.SESSIONS_TABLE || '',
+    cache: [],
+  },
 ];
 
 module.exports = connections;

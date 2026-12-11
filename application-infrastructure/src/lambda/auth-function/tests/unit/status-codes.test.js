@@ -21,19 +21,19 @@ const { USER_NOT_FOUND_STATUS, UNKNOWN_ROUTE_STATUS } = require('../../utils/sta
 const REWRITTEN_STATUSES = [403, 404];
 
 describe('Auth function status definitions', () => {
-	it('USER_NOT_FOUND_STATUS is 422', () => {
-		expect(USER_NOT_FOUND_STATUS).toBe(422);
-	});
+  it('USER_NOT_FOUND_STATUS is 422', () => {
+    expect(USER_NOT_FOUND_STATUS).toBe(422);
+  });
 
-	it('UNKNOWN_ROUTE_STATUS is 400', () => {
-		expect(UNKNOWN_ROUTE_STATUS).toBe(400);
-	});
+  it('UNKNOWN_ROUTE_STATUS is 400', () => {
+    expect(UNKNOWN_ROUTE_STATUS).toBe(400);
+  });
 
-	it.each([
-		['USER_NOT_FOUND_STATUS', USER_NOT_FOUND_STATUS],
-		['UNKNOWN_ROUTE_STATUS', UNKNOWN_ROUTE_STATUS]
-	])('%s is neither 403 nor 404', (_name, status) => {
-		// >! 403 and 404 become index.html with HTTP 200 at the Edge
-		expect(REWRITTEN_STATUSES).not.toContain(status);
-	});
+  it.each([
+    ['USER_NOT_FOUND_STATUS', USER_NOT_FOUND_STATUS],
+    ['UNKNOWN_ROUTE_STATUS', UNKNOWN_ROUTE_STATUS]
+  ])('%s is neither 403 nor 404', (_name, status) => {
+    // >! 403 and 404 become index.html with HTTP 200 at the Edge
+    expect(REWRITTEN_STATUSES).not.toContain(status);
+  });
 });

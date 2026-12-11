@@ -36,14 +36,14 @@ let docClient = null;
  * const result = await getDocClient().send(new GetCommand(params));
  */
 function getDocClient() {
-	if (!docClient) {
-		// >! Wrap the RAW DynamoDBClient, then build the document client from the wrapped
-		// >! instance, mirroring cache-data's AWS.classes.js. Do NOT also wrap the document
-		// >! client — that risks duplicate subsegments (Requirement 3.3).
-		const client = captureClient(new DynamoDBClient({}));
-		docClient = DynamoDBDocumentClient.from(client);
-	}
-	return docClient;
+  if (!docClient) {
+    // >! Wrap the RAW DynamoDBClient, then build the document client from the wrapped
+    // >! instance, mirroring cache-data's AWS.classes.js. Do NOT also wrap the document
+    // >! client — that risks duplicate subsegments (Requirement 3.3).
+    const client = captureClient(new DynamoDBClient({}));
+    docClient = DynamoDBDocumentClient.from(client);
+  }
+  return docClient;
 }
 
 /**
@@ -53,7 +53,7 @@ function getDocClient() {
  * @returns {void}
  */
 function setDocClient(client) {
-	docClient = client;
+  docClient = client;
 }
 
 /**
@@ -66,16 +66,16 @@ function setDocClient(client) {
  * // user: { pk: 'KEY#3f2a...', email: 'user@example.com', tier: 'registered', ... }
  */
 async function getUserByKeyHash(hash) {
-	try {
-		const result = await getDocClient().send(new GetCommand({
-			TableName: Config.settings().usersTable,
-			Key: { pk: `KEY#${hash}` }
-		}));
-		return result.Item || null;
-	} catch (error) {
-		DebugAndLog.error(`getUserByKeyHash error: ${error.message}`, error.stack);
-		throw error;
-	}
+  try {
+    const result = await getDocClient().send(new GetCommand({
+      TableName: Config.settings().usersTable,
+      Key: { pk: `KEY#${hash}` }
+    }));
+    return result.Item || null;
+  } catch (error) {
+    DebugAndLog.error(`getUserByKeyHash error: ${error.message}`, error.stack);
+    throw error;
+  }
 }
 
 /**
@@ -94,15 +94,15 @@ async function getUserByKeyHash(hash) {
  * });
  */
 async function putUserRecord(record) {
-	try {
-		await getDocClient().send(new PutCommand({
-			TableName: Config.settings().usersTable,
-			Item: record
-		}));
-	} catch (error) {
-		DebugAndLog.error(`putUserRecord error: ${error.message}`, error.stack);
-		throw error;
-	}
+  try {
+    await getDocClient().send(new PutCommand({
+      TableName: Config.settings().usersTable,
+      Item: record
+    }));
+  } catch (error) {
+    DebugAndLog.error(`putUserRecord error: ${error.message}`, error.stack);
+    throw error;
+  }
 }
 
 /**
@@ -114,15 +114,15 @@ async function putUserRecord(record) {
  * await deleteUserRecord('KEY#3f2a...');
  */
 async function deleteUserRecord(pk) {
-	try {
-		await getDocClient().send(new DeleteCommand({
-			TableName: Config.settings().usersTable,
-			Key: { pk }
-		}));
-	} catch (error) {
-		DebugAndLog.error(`deleteUserRecord error: ${error.message}`, error.stack);
-		throw error;
-	}
+  try {
+    await getDocClient().send(new DeleteCommand({
+      TableName: Config.settings().usersTable,
+      Key: { pk }
+    }));
+  } catch (error) {
+    DebugAndLog.error(`deleteUserRecord error: ${error.message}`, error.stack);
+    throw error;
+  }
 }
 
 /**
@@ -135,18 +135,18 @@ async function deleteUserRecord(pk) {
  * // users: [{ pk: 'KEY#3f2a...', email: 'user@example.com', ... }]
  */
 async function queryByEmail(email) {
-	try {
-		const result = await getDocClient().send(new QueryCommand({
-			TableName: Config.settings().usersTable,
-			IndexName: 'email-index',
-			KeyConditionExpression: 'email = :email',
-			ExpressionAttributeValues: { ':email': email }
-		}));
-		return result.Items || [];
-	} catch (error) {
-		DebugAndLog.error(`queryByEmail error: ${error.message}`, error.stack);
-		throw error;
-	}
+  try {
+    const result = await getDocClient().send(new QueryCommand({
+      TableName: Config.settings().usersTable,
+      IndexName: 'email-index',
+      KeyConditionExpression: 'email = :email',
+      ExpressionAttributeValues: { ':email': email }
+    }));
+    return result.Items || [];
+  } catch (error) {
+    DebugAndLog.error(`queryByEmail error: ${error.message}`, error.stack);
+    throw error;
+  }
 }
 
 /**
@@ -196,63 +196,63 @@ async function queryByEmail(email) {
  * await updateUserTier('KEY#3f2a...', 'paid', '2025-12-31T00:00:00Z', 1735689600);
  */
 async function updateUserTier(pk, tier, tierExpiresAt, ttl, options = {}) {
-	const { expected, fallback } = options || {};
-	// >! Every attribute name and value is an alias; record values are only ever sent as
-	// >! ExpressionAttributeValues, never interpolated into an expression string.
-	const names = { '#pk': 'pk', '#tier': 'tier', '#exp': 'tierExpiresAt', '#ttl': 'ttl' };
-	const values = { ':newTier': tier, ':newExpiry': tierExpiresAt, ':newTtl': ttl };
-	const conditions = ['attribute_exists(#pk)'];
-	if (expected) {
-		// >! The write applies only if tier and tierExpiresAt are still what was read
-		if (typeof expected.tier === 'string') {
-			conditions.push('#tier = :expectedTier');
-			values[':expectedTier'] = expected.tier;
-		} else {
-			conditions.push('attribute_not_exists(#tier)');
-		}
-		const readExpiry = expected.tierExpiresAt;
-		if (readExpiry === null || readExpiry === undefined) {
-			conditions.push('(attribute_not_exists(#exp) OR attribute_type(#exp, :nullType))');
-			values[':nullType'] = 'NULL';
-		} else if (typeof readExpiry === 'string' || typeof readExpiry === 'number') {
-			conditions.push('#exp = :expectedExpiry');
-			values[':expectedExpiry'] = readExpiry;
-		} else {
-			conditions.push('attribute_exists(#exp)');
-		}
-	}
-	let updateExpression = 'SET #tier = :newTier, #exp = :newExpiry, #ttl = :newTtl';
-	if (fallback === null) {
-		names['#fbTier'] = 'fallbackTier';
-		names['#fbExp'] = 'fallbackExpiresAt';
-		updateExpression += ' REMOVE #fbTier, #fbExp';
-	} else if (fallback !== undefined) {
-		names['#fbTier'] = 'fallbackTier';
-		names['#fbExp'] = 'fallbackExpiresAt';
-		values[':fbTier'] = fallback.tier;
-		values[':fbExpiry'] = fallback.tierExpiresAt ?? null;
-		updateExpression += ', #fbTier = :fbTier, #fbExp = :fbExpiry';
-	}
-	try {
-		const result = await getDocClient().send(new UpdateCommand({
-			TableName: Config.settings().usersTable,
-			Key: { pk },
-			UpdateExpression: updateExpression,
-			ConditionExpression: conditions.join(' AND '),
-			ExpressionAttributeNames: names,
-			ExpressionAttributeValues: values,
-			ReturnValues: 'ALL_NEW'
-		}));
-		return result.Attributes;
-	} catch (error) {
-		if (error && error.name === 'ConditionalCheckFailedException') {
-			// >! Expected outcome of a concurrent change: debug level only, no error line
-			DebugAndLog.debug('updateUserTier condition not met');
-			throw error;
-		}
-		DebugAndLog.error(`updateUserTier error: ${error.message}`, error.stack);
-		throw error;
-	}
+  const { expected, fallback } = options || {};
+  // >! Every attribute name and value is an alias; record values are only ever sent as
+  // >! ExpressionAttributeValues, never interpolated into an expression string.
+  const names = { '#pk': 'pk', '#tier': 'tier', '#exp': 'tierExpiresAt', '#ttl': 'ttl' };
+  const values = { ':newTier': tier, ':newExpiry': tierExpiresAt, ':newTtl': ttl };
+  const conditions = ['attribute_exists(#pk)'];
+  if (expected) {
+    // >! The write applies only if tier and tierExpiresAt are still what was read
+    if (typeof expected.tier === 'string') {
+      conditions.push('#tier = :expectedTier');
+      values[':expectedTier'] = expected.tier;
+    } else {
+      conditions.push('attribute_not_exists(#tier)');
+    }
+    const readExpiry = expected.tierExpiresAt;
+    if (readExpiry === null || readExpiry === undefined) {
+      conditions.push('(attribute_not_exists(#exp) OR attribute_type(#exp, :nullType))');
+      values[':nullType'] = 'NULL';
+    } else if (typeof readExpiry === 'string' || typeof readExpiry === 'number') {
+      conditions.push('#exp = :expectedExpiry');
+      values[':expectedExpiry'] = readExpiry;
+    } else {
+      conditions.push('attribute_exists(#exp)');
+    }
+  }
+  let updateExpression = 'SET #tier = :newTier, #exp = :newExpiry, #ttl = :newTtl';
+  if (fallback === null) {
+    names['#fbTier'] = 'fallbackTier';
+    names['#fbExp'] = 'fallbackExpiresAt';
+    updateExpression += ' REMOVE #fbTier, #fbExp';
+  } else if (fallback !== undefined) {
+    names['#fbTier'] = 'fallbackTier';
+    names['#fbExp'] = 'fallbackExpiresAt';
+    values[':fbTier'] = fallback.tier;
+    values[':fbExpiry'] = fallback.tierExpiresAt ?? null;
+    updateExpression += ', #fbTier = :fbTier, #fbExp = :fbExpiry';
+  }
+  try {
+    const result = await getDocClient().send(new UpdateCommand({
+      TableName: Config.settings().usersTable,
+      Key: { pk },
+      UpdateExpression: updateExpression,
+      ConditionExpression: conditions.join(' AND '),
+      ExpressionAttributeNames: names,
+      ExpressionAttributeValues: values,
+      ReturnValues: 'ALL_NEW'
+    }));
+    return result.Attributes;
+  } catch (error) {
+    if (error && error.name === 'ConditionalCheckFailedException') {
+      // >! Expected outcome of a concurrent change: debug level only, no error line
+      DebugAndLog.debug('updateUserTier condition not met');
+      throw error;
+    }
+    DebugAndLog.error(`updateUserTier error: ${error.message}`, error.stack);
+    throw error;
+  }
 }
 
 /**
@@ -265,16 +265,16 @@ async function updateUserTier(pk, tier, tierExpiresAt, ttl, options = {}) {
  * // session: { pk: 'a1b2c3d4...', remaining: 42, limit: 100, ttl: 1735689900 }
  */
 async function getSessionRecord(pk) {
-	try {
-		const result = await getDocClient().send(new GetCommand({
-			TableName: Config.settings().sessionsTable,
-			Key: { pk }
-		}));
-		return result.Item || null;
-	} catch (error) {
-		DebugAndLog.error(`getSessionRecord error: ${error.message}`, error.stack);
-		throw error;
-	}
+  try {
+    const result = await getDocClient().send(new GetCommand({
+      TableName: Config.settings().sessionsTable,
+      Key: { pk }
+    }));
+    return result.Item || null;
+  } catch (error) {
+    DebugAndLog.error(`getSessionRecord error: ${error.message}`, error.stack);
+    throw error;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -288,27 +288,27 @@ async function getSessionRecord(pk) {
  * @private
  */
 class TestHarness {
-	/**
+  /**
 	 * Get access to internal functions and clients for testing purposes.
 	 * WARNING: This method is for testing only and should never be used in production.
 	 *
 	 * @returns {{docClient: DynamoDBDocumentClient}} Object containing internal clients
 	 * @private
 	 */
-	static getInternals() {
-		return {
-			docClient: getDocClient()
-		};
-	}
+  static getInternals() {
+    return {
+      docClient: getDocClient()
+    };
+  }
 }
 
 module.exports = {
-	getUserByKeyHash,
-	putUserRecord,
-	deleteUserRecord,
-	queryByEmail,
-	updateUserTier,
-	getSessionRecord,
-	setDocClient,
-	TestHarness
+  getUserByKeyHash,
+  putUserRecord,
+  deleteUserRecord,
+  queryByEmail,
+  updateUserTier,
+  getSessionRecord,
+  setDocClient,
+  TestHarness
 };

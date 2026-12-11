@@ -21,7 +21,7 @@
  * isTrue('0');    // false
  */
 const isTrue = (value) => (
-	value !== null && typeof value !== 'undefined' &&
+  value !== null && typeof value !== 'undefined' &&
 	(value === true || value === 1 || value === '1' ||
 		(typeof value === 'string' && value.toLowerCase() === 'true'))
 );
@@ -49,19 +49,19 @@ let xrayInitialized = false;
  * @returns {?object} The X-Ray SDK module, or null when disabled or unresolvable.
  */
 const initializeXRay = () => {
-	if (!xrayInitialized && USE_XRAY) {
-		try {
-			// >! The Lambda managed Node.js runtime does NOT provide aws-xray-sdk-core; it
-			// >! ships as a production dependency. require() is wrapped so that a missing or
-			// >! broken module degrades to no instrumentation instead of failing the request
-			// >! (Requirement 7.2).
-			AWSXRay = require('aws-xray-sdk-core');
-		} catch (error) {
-			AWSXRay = null;
-		}
-		xrayInitialized = true;
-	}
-	return AWSXRay;
+  if (!xrayInitialized && USE_XRAY) {
+    try {
+      // >! The Lambda managed Node.js runtime does NOT provide aws-xray-sdk-core; it
+      // >! ships as a production dependency. require() is wrapped so that a missing or
+      // >! broken module degrades to no instrumentation instead of failing the request
+      // >! (Requirement 7.2).
+      AWSXRay = require('aws-xray-sdk-core');
+    } catch (error) {
+      AWSXRay = null;
+    }
+    xrayInitialized = true;
+  }
+  return AWSXRay;
 };
 
 /**
@@ -78,28 +78,28 @@ const initializeXRay = () => {
  * const ddb = DynamoDBDocumentClient.from(captureClient(new DynamoDBClient({})));
  */
 function captureClient(client) {
-	// >! Never let instrumentation break the caller. Any failure path returns the original
-	// >! client so downstream calls proceed exactly as they did before this feature.
-	try {
-		if (!client || typeof client !== 'object') { return client; }
-		if (client[CAPTURED] === true) { return client; }   // >! idempotence guard
+  // >! Never let instrumentation break the caller. Any failure path returns the original
+  // >! client so downstream calls proceed exactly as they did before this feature.
+  try {
+    if (!client || typeof client !== 'object') { return client; }
+    if (client[CAPTURED] === true) { return client; }   // >! idempotence guard
 
-		const xray = initializeXRay();
-		if (!xray || typeof xray.captureAWSv3Client !== 'function') { return client; }
+    const xray = initializeXRay();
+    if (!xray || typeof xray.captureAWSv3Client !== 'function') { return client; }
 
-		const captured = xray.captureAWSv3Client(client);
-		if (!captured || typeof captured !== 'object') { return client; }
+    const captured = xray.captureAWSv3Client(client);
+    if (!captured || typeof captured !== 'object') { return client; }
 
-		// >! Mark the instance so a second call cannot add a second middleware and emit
-		// >! duplicate subsegments. Non-enumerable so it cannot leak into serialization or
-		// >! alter object shape for callers and assertions.
-		Object.defineProperty(captured, CAPTURED, {
-			value: true, enumerable: false, writable: false, configurable: true
-		});
-		return captured;
-	} catch (error) {
-		return client;
-	}
+    // >! Mark the instance so a second call cannot add a second middleware and emit
+    // >! duplicate subsegments. Non-enumerable so it cannot leak into serialization or
+    // >! alter object shape for callers and assertions.
+    Object.defineProperty(captured, CAPTURED, {
+      value: true, enumerable: false, writable: false, configurable: true
+    });
+    return captured;
+  } catch (error) {
+    return client;
+  }
 }
 
 module.exports = { captureClient };

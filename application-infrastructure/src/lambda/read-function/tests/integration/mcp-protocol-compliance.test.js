@@ -70,7 +70,7 @@ jest.mock('../../config', () => ({
     prime: jest.fn().mockResolvedValue(undefined),
     settings: jest.fn().mockReturnValue({
       s3: { buckets: ['test-bucket'] },
-      github: { 
+      github: {
         userOrgs: ['test-org'],
         token: { getValue: jest.fn().mockResolvedValue('test-token') }
       },

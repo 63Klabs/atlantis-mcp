@@ -33,11 +33,11 @@
 const fc = require('fast-check');
 
 jest.mock('../../lib/dynamo-writer', () => {
-	const actual = jest.requireActual('../../lib/dynamo-writer');
-	return {
-		...actual,
-		getDocClient: jest.fn()
-	};
+  const actual = jest.requireActual('../../lib/dynamo-writer');
+  return {
+    ...actual,
+    getDocClient: jest.fn()
+  };
 });
 
 const dynamoWriter = require('../../lib/dynamo-writer');
@@ -48,390 +48,390 @@ const { resolveEffectiveRepositoryType, lookupPriorRepositoryType } = require('.
  * `getRepositoryProperties` (including `null` for `absent`/`fetch-failed`).
  */
 const repositoryTypeArb = fc.constantFrom(
-	'package', 'documentation', 'templates', 'app-starter', 'mcp', 'management', null
+  'package', 'documentation', 'templates', 'app-starter', 'mcp', 'management', null
 );
 
 /**
  * Arbitrary for owner/repo-ish identifiers.
  */
 const identifierArb = fc.string({
-	unit: fc.constantFrom('a', 'b', 'c', 'd', 'e', '-', '_', '0', '1'),
-	minLength: 1, maxLength: 20
+  unit: fc.constantFrom('a', 'b', 'c', 'd', 'e', '-', '_', '0', '1'),
+  minLength: 1, maxLength: 20
 });
 
 describe('Property 8: Classification determinism', () => {
 
-	afterEach(() => {
-		jest.clearAllMocks();
-	});
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
 
-	describe('1. Determinism: same inputs always yield the same effective classification', () => {
+  describe('1. Determinism: same inputs always yield the same effective classification', () => {
 
-		it('resolveEffectiveRepositoryType returns an identical result across repeated calls with identical inputs (resolution: resolved/absent)', () => {
-			return fc.assert(
-				fc.asyncProperty(
-					repositoryTypeArb,
-					fc.constantFrom('resolved', 'absent'),
-					identifierArb,
-					identifierArb,
-					async (repositoryType, resolution, owner, repoName) => {
-						const params = {
-							repositoryType,
-							resolution,
-							tableName: 'my-table',
-							previousVersion: null,
-							owner,
-							repoName
-						};
+    it('resolveEffectiveRepositoryType returns an identical result across repeated calls with identical inputs (resolution: resolved/absent)', () => {
+      return fc.assert(
+        fc.asyncProperty(
+          repositoryTypeArb,
+          fc.constantFrom('resolved', 'absent'),
+          identifierArb,
+          identifierArb,
+          async (repositoryType, resolution, owner, repoName) => {
+            const params = {
+              repositoryType,
+              resolution,
+              tableName: 'my-table',
+              previousVersion: null,
+              owner,
+              repoName
+            };
 
-						const first = await resolveEffectiveRepositoryType(params);
-						const second = await resolveEffectiveRepositoryType(params);
-						const third = await resolveEffectiveRepositoryType(params);
+            const first = await resolveEffectiveRepositoryType(params);
+            const second = await resolveEffectiveRepositoryType(params);
+            const third = await resolveEffectiveRepositoryType(params);
 
-						expect(second).toBe(first);
-						expect(third).toBe(first);
-					}
-				),
-				{ numRuns: 100 }
-			);
-		});
+            expect(second).toBe(first);
+            expect(third).toBe(first);
+          }
+        ),
+        { numRuns: 100 }
+      );
+    });
 
-		it('resolveEffectiveRepositoryType returns an identical result across repeated calls with identical inputs (resolution: fetch-failed, fixed prior-lookup outcome)', () => {
-			// Fixed, deterministic prior-lookup result: every call to the mocked DynamoDB
-			// client's `send` returns the SAME manifest, so any variance across repeated
-			// calls to resolveEffectiveRepositoryType would indicate non-determinism in the
-			// resolution logic itself, not in the (fixed) collaborator.
-			return fc.assert(
-				fc.asyncProperty(
-					identifierArb,
-					identifierArb,
-					fc.constantFrom('package', 'documentation', 'templates'),
-					async (owner, repoName, priorType) => {
-						const send = jest.fn().mockResolvedValue({
-							Item: {
-								entries: [
-									{ owner, repository: repoName, repositoryType: priorType }
-								]
-							}
-						});
-						dynamoWriter.getDocClient.mockReturnValue({ send });
+    it('resolveEffectiveRepositoryType returns an identical result across repeated calls with identical inputs (resolution: fetch-failed, fixed prior-lookup outcome)', () => {
+      // Fixed, deterministic prior-lookup result: every call to the mocked DynamoDB
+      // client's `send` returns the SAME manifest, so any variance across repeated
+      // calls to resolveEffectiveRepositoryType would indicate non-determinism in the
+      // resolution logic itself, not in the (fixed) collaborator.
+      return fc.assert(
+        fc.asyncProperty(
+          identifierArb,
+          identifierArb,
+          fc.constantFrom('package', 'documentation', 'templates'),
+          async (owner, repoName, priorType) => {
+            const send = jest.fn().mockResolvedValue({
+              Item: {
+                entries: [
+                  { owner, repository: repoName, repositoryType: priorType }
+                ]
+              }
+            });
+            dynamoWriter.getDocClient.mockReturnValue({ send });
 
-						const params = {
-							repositoryType: null,
-							resolution: 'fetch-failed',
-							tableName: 'my-table',
-							previousVersion: '20250714T060000',
-							owner,
-							repoName
-						};
+            const params = {
+              repositoryType: null,
+              resolution: 'fetch-failed',
+              tableName: 'my-table',
+              previousVersion: '20250714T060000',
+              owner,
+              repoName
+            };
 
-						const first = await resolveEffectiveRepositoryType(params);
-						const second = await resolveEffectiveRepositoryType(params);
-						const third = await resolveEffectiveRepositoryType(params);
+            const first = await resolveEffectiveRepositoryType(params);
+            const second = await resolveEffectiveRepositoryType(params);
+            const third = await resolveEffectiveRepositoryType(params);
 
-						expect(first).toBe(priorType);
-						expect(second).toBe(first);
-						expect(third).toBe(first);
-					}
-				),
-				{ numRuns: 50 }
-			);
-		});
+            expect(first).toBe(priorType);
+            expect(second).toBe(first);
+            expect(third).toBe(first);
+          }
+        ),
+        { numRuns: 50 }
+      );
+    });
 
-		it('a resolution value other than "absent"/"fetch-failed" (treated as resolved) is always passed through as-is, deterministically', () => {
-			return fc.assert(
-				fc.asyncProperty(
-					repositoryTypeArb,
-					fc.constantFrom('resolved', undefined, 'some-unrecognized-value'),
-					async (repositoryType, resolution) => {
-						const params = {
-							repositoryType,
-							resolution,
-							tableName: 'my-table',
-							previousVersion: null,
-							owner: 'owner',
-							repoName: 'repo'
-						};
+    it('a resolution value other than "absent"/"fetch-failed" (treated as resolved) is always passed through as-is, deterministically', () => {
+      return fc.assert(
+        fc.asyncProperty(
+          repositoryTypeArb,
+          fc.constantFrom('resolved', undefined, 'some-unrecognized-value'),
+          async (repositoryType, resolution) => {
+            const params = {
+              repositoryType,
+              resolution,
+              tableName: 'my-table',
+              previousVersion: null,
+              owner: 'owner',
+              repoName: 'repo'
+            };
 
-						const first = await resolveEffectiveRepositoryType(params);
-						const second = await resolveEffectiveRepositoryType(params);
+            const first = await resolveEffectiveRepositoryType(params);
+            const second = await resolveEffectiveRepositoryType(params);
 
-						expect(first).toBe(repositoryType);
-						expect(second).toBe(repositoryType);
-					}
-				),
-				{ numRuns: 100 }
-			);
-		});
-	});
+            expect(first).toBe(repositoryType);
+            expect(second).toBe(repositoryType);
+          }
+        ),
+        { numRuns: 100 }
+      );
+    });
+  });
 
-	describe('2. fetch-failed with no prior history always resolves to the literal string "absent"', () => {
+  describe('2. fetch-failed with no prior history always resolves to the literal string "absent"', () => {
 
-		it('no previousVersion at all -> always "absent"', () => {
-			return fc.assert(
-				fc.asyncProperty(
-					repositoryTypeArb,
-					identifierArb,
-					identifierArb,
-					async (rawRepositoryType, owner, repoName) => {
-						const result = await resolveEffectiveRepositoryType({
-							repositoryType: rawRepositoryType,
-							resolution: 'fetch-failed',
-							tableName: 'my-table',
-							previousVersion: null,
-							owner,
-							repoName
-						});
+    it('no previousVersion at all -> always "absent"', () => {
+      return fc.assert(
+        fc.asyncProperty(
+          repositoryTypeArb,
+          identifierArb,
+          identifierArb,
+          async (rawRepositoryType, owner, repoName) => {
+            const result = await resolveEffectiveRepositoryType({
+              repositoryType: rawRepositoryType,
+              resolution: 'fetch-failed',
+              tableName: 'my-table',
+              previousVersion: null,
+              owner,
+              repoName
+            });
 
-						expect(result).toBe('absent');
-						expect(dynamoWriter.getDocClient).not.toHaveBeenCalled();
-					}
-				),
-				{ numRuns: 100 }
-			);
-		});
+            expect(result).toBe('absent');
+            expect(dynamoWriter.getDocClient).not.toHaveBeenCalled();
+          }
+        ),
+        { numRuns: 100 }
+      );
+    });
 
-		it('previousVersion set but the manifest has no matching entry -> always "absent"', () => {
-			return fc.assert(
-				fc.asyncProperty(
-					identifierArb,
-					identifierArb,
-					fc.array(
-						fc.record({
-							owner: identifierArb,
-							repository: identifierArb,
-							repositoryType: fc.constantFrom('package', 'documentation', 'mcp')
-						}),
-						{ maxLength: 5 }
-					),
-					async (owner, repoName, otherEntries) => {
-						// Ensure none of the generated "other" entries accidentally match this
-						// repository, so the manifest genuinely has no matching entry.
-						const entries = otherEntries.filter(
-							(e) => !(e.owner === owner && e.repository === repoName)
-						);
+    it('previousVersion set but the manifest has no matching entry -> always "absent"', () => {
+      return fc.assert(
+        fc.asyncProperty(
+          identifierArb,
+          identifierArb,
+          fc.array(
+            fc.record({
+              owner: identifierArb,
+              repository: identifierArb,
+              repositoryType: fc.constantFrom('package', 'documentation', 'mcp')
+            }),
+            { maxLength: 5 }
+          ),
+          async (owner, repoName, otherEntries) => {
+            // Ensure none of the generated "other" entries accidentally match this
+            // repository, so the manifest genuinely has no matching entry.
+            const entries = otherEntries.filter(
+              (e) => !(e.owner === owner && e.repository === repoName)
+            );
 
-						const send = jest.fn().mockResolvedValue({ Item: { entries } });
-						dynamoWriter.getDocClient.mockReturnValue({ send });
+            const send = jest.fn().mockResolvedValue({ Item: { entries } });
+            dynamoWriter.getDocClient.mockReturnValue({ send });
 
-						const result = await resolveEffectiveRepositoryType({
-							repositoryType: null,
-							resolution: 'fetch-failed',
-							tableName: 'my-table',
-							previousVersion: '20250714T060000',
-							owner,
-							repoName
-						});
+            const result = await resolveEffectiveRepositoryType({
+              repositoryType: null,
+              resolution: 'fetch-failed',
+              tableName: 'my-table',
+              previousVersion: '20250714T060000',
+              owner,
+              repoName
+            });
 
-						expect(result).toBe('absent');
-					}
-				),
-				{ numRuns: 100 }
-			);
-		});
+            expect(result).toBe('absent');
+          }
+        ),
+        { numRuns: 100 }
+      );
+    });
 
-		it('the DynamoDB lookup throwing -> always "absent" (never propagates, never fails the build)', () => {
-			return fc.assert(
-				fc.asyncProperty(
-					identifierArb,
-					identifierArb,
-					fc.string({ minLength: 1, maxLength: 30 }),
-					async (owner, repoName, errorMessage) => {
-						dynamoWriter.getDocClient.mockReturnValue({
-							send: jest.fn().mockRejectedValue(new Error(errorMessage))
-						});
+    it('the DynamoDB lookup throwing -> always "absent" (never propagates, never fails the build)', () => {
+      return fc.assert(
+        fc.asyncProperty(
+          identifierArb,
+          identifierArb,
+          fc.string({ minLength: 1, maxLength: 30 }),
+          async (owner, repoName, errorMessage) => {
+            dynamoWriter.getDocClient.mockReturnValue({
+              send: jest.fn().mockRejectedValue(new Error(errorMessage))
+            });
 
-						const result = await resolveEffectiveRepositoryType({
-							repositoryType: null,
-							resolution: 'fetch-failed',
-							tableName: 'my-table',
-							previousVersion: '20250714T060000',
-							owner,
-							repoName
-						});
+            const result = await resolveEffectiveRepositoryType({
+              repositoryType: null,
+              resolution: 'fetch-failed',
+              tableName: 'my-table',
+              previousVersion: '20250714T060000',
+              owner,
+              repoName
+            });
 
-						expect(result).toBe('absent');
-					}
-				),
-				{ numRuns: 100 }
-			);
-		});
+            expect(result).toBe('absent');
+          }
+        ),
+        { numRuns: 100 }
+      );
+    });
 
-		it('a manifest item that is entirely missing (no Item) -> always "absent"', () => {
-			return fc.assert(
-				fc.asyncProperty(
-					identifierArb,
-					identifierArb,
-					async (owner, repoName) => {
-						const send = jest.fn().mockResolvedValue({});
-						dynamoWriter.getDocClient.mockReturnValue({ send });
+    it('a manifest item that is entirely missing (no Item) -> always "absent"', () => {
+      return fc.assert(
+        fc.asyncProperty(
+          identifierArb,
+          identifierArb,
+          async (owner, repoName) => {
+            const send = jest.fn().mockResolvedValue({});
+            dynamoWriter.getDocClient.mockReturnValue({ send });
 
-						const result = await resolveEffectiveRepositoryType({
-							repositoryType: null,
-							resolution: 'fetch-failed',
-							tableName: 'my-table',
-							previousVersion: '20250714T060000',
-							owner,
-							repoName
-						});
+            const result = await resolveEffectiveRepositoryType({
+              repositoryType: null,
+              resolution: 'fetch-failed',
+              tableName: 'my-table',
+              previousVersion: '20250714T060000',
+              owner,
+              repoName
+            });
 
-						expect(result).toBe('absent');
-					}
-				),
-				{ numRuns: 100 }
-			);
-		});
+            expect(result).toBe('absent');
+          }
+        ),
+        { numRuns: 100 }
+      );
+    });
 
-		it('the result is never null and is never the stale raw repositoryType that was passed in, regardless of what it was', () => {
-			return fc.assert(
-				fc.asyncProperty(
-					repositoryTypeArb,
-					identifierArb,
-					identifierArb,
-					async (staleRawRepositoryType, owner, repoName) => {
-						const result = await resolveEffectiveRepositoryType({
-							repositoryType: staleRawRepositoryType,
-							resolution: 'fetch-failed',
-							tableName: 'my-table',
-							previousVersion: null,
-							owner,
-							repoName
-						});
+    it('the result is never null and is never the stale raw repositoryType that was passed in, regardless of what it was', () => {
+      return fc.assert(
+        fc.asyncProperty(
+          repositoryTypeArb,
+          identifierArb,
+          identifierArb,
+          async (staleRawRepositoryType, owner, repoName) => {
+            const result = await resolveEffectiveRepositoryType({
+              repositoryType: staleRawRepositoryType,
+              resolution: 'fetch-failed',
+              tableName: 'my-table',
+              previousVersion: null,
+              owner,
+              repoName
+            });
 
-						expect(result).not.toBeNull();
-						expect(result).toBe('absent');
-						// The literal 'absent' is the ONLY acceptable fail-open target: it is
-						// never the (always-null, by construction of getRepositoryProperties on
-						// fetch-failed) stale raw repositoryType value itself.
-						expect(result).not.toBe(staleRawRepositoryType);
-					}
-				),
-				{ numRuns: 100 }
-			);
-		});
-	});
+            expect(result).not.toBeNull();
+            expect(result).toBe('absent');
+            // The literal 'absent' is the ONLY acceptable fail-open target: it is
+            // never the (always-null, by construction of getRepositoryProperties on
+            // fetch-failed) stale raw repositoryType value itself.
+            expect(result).not.toBe(staleRawRepositoryType);
+          }
+        ),
+        { numRuns: 100 }
+      );
+    });
+  });
 
-	describe('3. Carry-forward determinism: the same prior entry always produces the same result', () => {
+  describe('3. Carry-forward determinism: the same prior entry always produces the same result', () => {
 
-		it('lookupPriorRepositoryType returns an identical result across repeated calls against a fixed mocked manifest (unchunked)', () => {
-			return fc.assert(
-				fc.asyncProperty(
-					identifierArb,
-					identifierArb,
-					fc.constantFrom('package', 'documentation', 'templates', 'app-starter', 'mcp', 'management'),
-					async (owner, repoName, priorType) => {
-						const send = jest.fn().mockResolvedValue({
-							Item: {
-								entries: [
-									{ owner, repository: repoName, repositoryType: priorType }
-								]
-							}
-						});
-						dynamoWriter.getDocClient.mockReturnValue({ send });
+    it('lookupPriorRepositoryType returns an identical result across repeated calls against a fixed mocked manifest (unchunked)', () => {
+      return fc.assert(
+        fc.asyncProperty(
+          identifierArb,
+          identifierArb,
+          fc.constantFrom('package', 'documentation', 'templates', 'app-starter', 'mcp', 'management'),
+          async (owner, repoName, priorType) => {
+            const send = jest.fn().mockResolvedValue({
+              Item: {
+                entries: [
+                  { owner, repository: repoName, repositoryType: priorType }
+                ]
+              }
+            });
+            dynamoWriter.getDocClient.mockReturnValue({ send });
 
-						const first = await lookupPriorRepositoryType('my-table', '20250714T060000', owner, repoName);
-						const second = await lookupPriorRepositoryType('my-table', '20250714T060000', owner, repoName);
-						const third = await lookupPriorRepositoryType('my-table', '20250714T060000', owner, repoName);
+            const first = await lookupPriorRepositoryType('my-table', '20250714T060000', owner, repoName);
+            const second = await lookupPriorRepositoryType('my-table', '20250714T060000', owner, repoName);
+            const third = await lookupPriorRepositoryType('my-table', '20250714T060000', owner, repoName);
 
-						expect(first).toBe(priorType);
-						expect(second).toBe(first);
-						expect(third).toBe(first);
-					}
-				),
-				{ numRuns: 100 }
-			);
-		});
+            expect(first).toBe(priorType);
+            expect(second).toBe(first);
+            expect(third).toBe(first);
+          }
+        ),
+        { numRuns: 100 }
+      );
+    });
 
-		it('lookupPriorRepositoryType returns an identical result across repeated calls against a fixed mocked manifest (chunked)', () => {
-			return fc.assert(
-				fc.asyncProperty(
-					identifierArb,
-					identifierArb,
-					fc.constantFrom('package', 'documentation', 'mcp'),
-					fc.integer({ min: 1, max: 3 }),
-					async (owner, repoName, priorType, matchingChunkIndex) => {
-						const totalChunks = matchingChunkIndex + 1;
+    it('lookupPriorRepositoryType returns an identical result across repeated calls against a fixed mocked manifest (chunked)', () => {
+      return fc.assert(
+        fc.asyncProperty(
+          identifierArb,
+          identifierArb,
+          fc.constantFrom('package', 'documentation', 'mcp'),
+          fc.integer({ min: 1, max: 3 }),
+          async (owner, repoName, priorType, matchingChunkIndex) => {
+            const totalChunks = matchingChunkIndex + 1;
 
-						// Fixed, deterministic chunk sequence: every chunk before
-						// matchingChunkIndex has unrelated entries, the matching chunk has
-						// this repository's entry. Rebuilt per-call so each repeated
-						// lookupPriorRepositoryType call reads the SAME sequence of responses.
-						const buildSend = () => {
-							const responses = [{ Item: { totalChunks } }];
-							for (let i = 0; i < totalChunks; i++) {
-								if (i === matchingChunkIndex) {
-									responses.push({ Item: { entries: [{ owner, repository: repoName, repositoryType: priorType }] } });
-								} else {
-									responses.push({ Item: { entries: [{ owner: 'unrelated-owner', repository: 'unrelated-repo', repositoryType: 'mcp' }] } });
-								}
-							}
-							const send = jest.fn();
-							for (const response of responses) {
-								send.mockResolvedValueOnce(response);
-							}
-							return send;
-						};
+            // Fixed, deterministic chunk sequence: every chunk before
+            // matchingChunkIndex has unrelated entries, the matching chunk has
+            // this repository's entry. Rebuilt per-call so each repeated
+            // lookupPriorRepositoryType call reads the SAME sequence of responses.
+            const buildSend = () => {
+              const responses = [{ Item: { totalChunks } }];
+              for (let i = 0; i < totalChunks; i++) {
+                if (i === matchingChunkIndex) {
+                  responses.push({ Item: { entries: [{ owner, repository: repoName, repositoryType: priorType }] } });
+                } else {
+                  responses.push({ Item: { entries: [{ owner: 'unrelated-owner', repository: 'unrelated-repo', repositoryType: 'mcp' }] } });
+                }
+              }
+              const send = jest.fn();
+              for (const response of responses) {
+                send.mockResolvedValueOnce(response);
+              }
+              return send;
+            };
 
-						dynamoWriter.getDocClient.mockReturnValueOnce({ send: buildSend() });
-						const first = await lookupPriorRepositoryType('my-table', '20250714T060000', owner, repoName);
+            dynamoWriter.getDocClient.mockReturnValueOnce({ send: buildSend() });
+            const first = await lookupPriorRepositoryType('my-table', '20250714T060000', owner, repoName);
 
-						dynamoWriter.getDocClient.mockReturnValueOnce({ send: buildSend() });
-						const second = await lookupPriorRepositoryType('my-table', '20250714T060000', owner, repoName);
+            dynamoWriter.getDocClient.mockReturnValueOnce({ send: buildSend() });
+            const second = await lookupPriorRepositoryType('my-table', '20250714T060000', owner, repoName);
 
-						expect(first).toBe(priorType);
-						expect(second).toBe(first);
-					}
-				),
-				{ numRuns: 50 }
-			);
-		});
+            expect(first).toBe(priorType);
+            expect(second).toBe(first);
+          }
+        ),
+        { numRuns: 50 }
+      );
+    });
 
-		it('lookupPriorRepositoryType resolves to null (not an exception) on a fixed no-match/no-version/throwing fixture, identically every call', () => {
-			const noHistoryFixtures = [
-				{
-					name: 'no previousVersion',
-					previousVersion: null,
-					setup: () => {}
-				},
-				{
-					name: 'no matching entry',
-					previousVersion: '20250714T060000',
-					setup: () => {
-						dynamoWriter.getDocClient.mockReturnValue({
-							send: jest.fn().mockResolvedValue({
-								Item: { entries: [{ owner: 'someone-else', repository: 'other-repo', repositoryType: 'package' }] }
-							})
-						});
-					}
-				},
-				{
-					name: 'DynamoDB throws',
-					previousVersion: '20250714T060000',
-					setup: () => {
-						dynamoWriter.getDocClient.mockReturnValue({
-							send: jest.fn().mockRejectedValue(new Error('DynamoDB unavailable'))
-						});
-					}
-				}
-			];
+    it('lookupPriorRepositoryType resolves to null (not an exception) on a fixed no-match/no-version/throwing fixture, identically every call', () => {
+      const noHistoryFixtures = [
+        {
+          name: 'no previousVersion',
+          previousVersion: null,
+          setup: () => {}
+        },
+        {
+          name: 'no matching entry',
+          previousVersion: '20250714T060000',
+          setup: () => {
+            dynamoWriter.getDocClient.mockReturnValue({
+              send: jest.fn().mockResolvedValue({
+                Item: { entries: [{ owner: 'someone-else', repository: 'other-repo', repositoryType: 'package' }] }
+              })
+            });
+          }
+        },
+        {
+          name: 'DynamoDB throws',
+          previousVersion: '20250714T060000',
+          setup: () => {
+            dynamoWriter.getDocClient.mockReturnValue({
+              send: jest.fn().mockRejectedValue(new Error('DynamoDB unavailable'))
+            });
+          }
+        }
+      ];
 
-			return fc.assert(
-				fc.asyncProperty(
-					fc.constantFrom(...noHistoryFixtures),
-					identifierArb,
-					identifierArb,
-					async (fixture, owner, repoName) => {
-						fixture.setup();
+      return fc.assert(
+        fc.asyncProperty(
+          fc.constantFrom(...noHistoryFixtures),
+          identifierArb,
+          identifierArb,
+          async (fixture, owner, repoName) => {
+            fixture.setup();
 
-						const first = await lookupPriorRepositoryType('my-table', fixture.previousVersion, owner, repoName);
-						const second = await lookupPriorRepositoryType('my-table', fixture.previousVersion, owner, repoName);
+            const first = await lookupPriorRepositoryType('my-table', fixture.previousVersion, owner, repoName);
+            const second = await lookupPriorRepositoryType('my-table', fixture.previousVersion, owner, repoName);
 
-						expect(first).toBeNull();
-						expect(second).toBeNull();
-					}
-				),
-				{ numRuns: 50 }
-			);
-		});
-	});
+            expect(first).toBeNull();
+            expect(second).toBeNull();
+          }
+        ),
+        { numRuns: 50 }
+      );
+    });
+  });
 });

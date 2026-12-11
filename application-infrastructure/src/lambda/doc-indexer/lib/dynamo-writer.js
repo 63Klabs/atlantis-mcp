@@ -28,18 +28,18 @@ let docClient = null;
  * @returns {DynamoDBDocumentClient}
  */
 function getDocClient() {
-	if (!docClient) {
-		// >! Wrap the RAW DynamoDBClient, then build the document client from the wrapped
-		// >! instance. The document client delegates transmission to this client, so the
-		// >! X-Ray middleware is in the stack that issues the request. Mirrors cache-data's
-		// >! AWS.classes.js. Do NOT also wrap the document client — that risks duplicate
-		// >! subsegments (spec 0-0-6-xray-downstream-tracing, Requirement 3.2).
-		const client = captureClient(new DynamoDBClient({}));
-		docClient = DynamoDBDocumentClient.from(client, {
-			marshallOptions: { removeUndefinedValues: true }
-		});
-	}
-	return docClient;
+  if (!docClient) {
+    // >! Wrap the RAW DynamoDBClient, then build the document client from the wrapped
+    // >! instance. The document client delegates transmission to this client, so the
+    // >! X-Ray middleware is in the stack that issues the request. Mirrors cache-data's
+    // >! AWS.classes.js. Do NOT also wrap the document client — that risks duplicate
+    // >! subsegments (spec 0-0-6-xray-downstream-tracing, Requirement 3.2).
+    const client = captureClient(new DynamoDBClient({}));
+    docClient = DynamoDBDocumentClient.from(client, {
+      marshallOptions: { removeUndefinedValues: true }
+    });
+  }
+  return docClient;
 }
 
 /**
@@ -48,7 +48,7 @@ function getDocClient() {
  * @param {DynamoDBDocumentClient|null} client - Client instance or null to reset
  */
 function setDocClient(client) {
-	docClient = client;
+  docClient = client;
 }
 
 /**
@@ -57,7 +57,7 @@ function setDocClient(client) {
  * @returns {number} Unix timestamp in seconds
  */
 function computeTtl() {
-	return Math.floor(Date.now() / 1000) + SEVEN_DAYS_SECONDS;
+  return Math.floor(Date.now() / 1000) + SEVEN_DAYS_SECONDS;
 }
 
 /**
@@ -68,11 +68,11 @@ function computeTtl() {
  * @returns {Array<Array<*>>} Array of chunks
  */
 function chunk(items, size) {
-	const chunks = [];
-	for (let i = 0; i < items.length; i += size) {
-		chunks.push(items.slice(i, i + size));
-	}
-	return chunks;
+  const chunks = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
 }
 
 /**
@@ -82,12 +82,12 @@ function chunk(items, size) {
  * @returns {Array<Object>} Deduplicated array
  */
 function deduplicateItems(items) {
-	const seen = new Map();
-	for (const item of items) {
-		const key = `${item.pk}#${item.sk}`;
-		seen.set(key, item);
-	}
-	return Array.from(seen.values());
+  const seen = new Map();
+  for (const item of items) {
+    const key = `${item.pk}#${item.sk}`;
+    seen.set(key, item);
+  }
+  return Array.from(seen.values());
 }
 
 /**
@@ -100,20 +100,20 @@ function deduplicateItems(items) {
  * @returns {Promise<void>}
  */
 async function batchWrite(tableName, putRequests) {
-	const client = getDocClient();
-	const deduplicated = deduplicateItems(putRequests);
-	const batches = chunk(deduplicated, BATCH_LIMIT);
+  const client = getDocClient();
+  const deduplicated = deduplicateItems(putRequests);
+  const batches = chunk(deduplicated, BATCH_LIMIT);
 
-	for (const batch of batches) {
-		const params = {
-			RequestItems: {
-				[tableName]: batch.map(item => ({
-					PutRequest: { Item: item }
-				}))
-			}
-		};
-		await client.send(new BatchWriteCommand(params));
-	}
+  for (const batch of batches) {
+    const params = {
+      RequestItems: {
+        [tableName]: batch.map(item => ({
+          PutRequest: { Item: item }
+        }))
+      }
+    };
+    await client.send(new BatchWriteCommand(params));
+  }
 }
 
 /**
@@ -157,36 +157,36 @@ async function batchWrite(tableName, putRequests) {
  * }]);
  */
 async function writeContentEntries(tableName, version, entries) {
-	const ttl = computeTtl();
-	const items = [];
+  const ttl = computeTtl();
+  const items = [];
 
-	for (const entry of entries) {
-		const now = new Date().toISOString();
+  for (const entry of entries) {
+    const now = new Date().toISOString();
 
-		items.push({
-			pk: `content:${entry.hash}`,
-			sk: `v:${version}:metadata`,
-			version,
-			path: entry.contentPath,
-			type: entry.type,
-			subType: entry.subType,
-			title: entry.title,
-			excerpt: entry.excerpt,
-			repository: entry.repository,
-			owner: entry.owner,
-			keywords: entry.keywords,
-			// File-level attributes (spec 0-0-6). Stored as null when un-derivable so the
-			// build never fails and the read path can treat them uniformly as absent.
-			githubUrl: entry.githubUrl ?? null,
-			repositoryType: entry.repositoryType ?? null,
-			namespace: entry.namespace ?? null,
-			documentHash: entry.documentHash ?? null,
-			lastIndexed: now,
-			ttl
-		});
-	}
+    items.push({
+      pk: `content:${entry.hash}`,
+      sk: `v:${version}:metadata`,
+      version,
+      path: entry.contentPath,
+      type: entry.type,
+      subType: entry.subType,
+      title: entry.title,
+      excerpt: entry.excerpt,
+      repository: entry.repository,
+      owner: entry.owner,
+      keywords: entry.keywords,
+      // File-level attributes (spec 0-0-6). Stored as null when un-derivable so the
+      // build never fails and the read path can treat them uniformly as absent.
+      githubUrl: entry.githubUrl ?? null,
+      repositoryType: entry.repositoryType ?? null,
+      namespace: entry.namespace ?? null,
+      documentHash: entry.documentHash ?? null,
+      lastIndexed: now,
+      ttl
+    });
+  }
 
-	await batchWrite(tableName, items);
+  await batchWrite(tableName, items);
 }
 
 /**
@@ -225,38 +225,38 @@ async function writeContentEntries(tableName, version, entries) {
  * }]);
  */
 async function writeDocumentEntries(tableName, version, entries) {
-	const ttl = computeTtl();
-	const now = new Date().toISOString();
-	const documentItems = new Map();
+  const ttl = computeTtl();
+  const now = new Date().toISOString();
+  const documentItems = new Map();
 
-	for (const entry of entries) {
-		// Without a document hash there is no key to write; skip rather than fail the build.
-		if (!entry || !entry.documentHash) {
-			continue;
-		}
+  for (const entry of entries) {
+    // Without a document hash there is no key to write; skip rather than fail the build.
+    if (!entry || !entry.documentHash) {
+      continue;
+    }
 
-		// One item per file: keep the first section's copy of the file-level values.
-		if (documentItems.has(entry.documentHash)) {
-			continue;
-		}
+    // One item per file: keep the first section's copy of the file-level values.
+    if (documentItems.has(entry.documentHash)) {
+      continue;
+    }
 
-		documentItems.set(entry.documentHash, {
-			pk: `document:${entry.documentHash}`,
-			sk: 'content',
-			version,
-			documentPath: entry.documentPath ?? null,
-			content: entry.fileContent ?? null,
-			githubUrl: entry.githubUrl ?? null,
-			repositoryType: entry.repositoryType ?? null,
-			namespace: entry.namespace ?? null,
-			repository: entry.repository ?? null,
-			owner: entry.owner ?? null,
-			lastIndexed: now,
-			ttl
-		});
-	}
+    documentItems.set(entry.documentHash, {
+      pk: `document:${entry.documentHash}`,
+      sk: 'content',
+      version,
+      documentPath: entry.documentPath ?? null,
+      content: entry.fileContent ?? null,
+      githubUrl: entry.githubUrl ?? null,
+      repositoryType: entry.repositoryType ?? null,
+      namespace: entry.namespace ?? null,
+      repository: entry.repository ?? null,
+      owner: entry.owner ?? null,
+      lastIndexed: now,
+      ttl
+    });
+  }
 
-	await batchWrite(tableName, Array.from(documentItems.values()));
+  await batchWrite(tableName, Array.from(documentItems.values()));
 }
 
 /**
@@ -285,21 +285,21 @@ async function writeDocumentEntries(tableName, version, entries) {
  * }]);
  */
 async function writeSearchKeywords(tableName, version, entries) {
-	const ttl = computeTtl();
-	const items = entries.map(entry => ({
-		pk: `search:${entry.keyword}`,
-		sk: `v:${version}:${entry.hash}`,
-		version,
-		hash: entry.hash,
-		relevanceScore: entry.relevanceScore,
-		typeWeight: entry.typeWeight,
-		// Carried for read-side filter push-down; null when the extractor produced no value.
-		type: entry.type ?? null,
-		subType: entry.subType ?? null,
-		ttl
-	}));
+  const ttl = computeTtl();
+  const items = entries.map(entry => ({
+    pk: `search:${entry.keyword}`,
+    sk: `v:${version}:${entry.hash}`,
+    version,
+    hash: entry.hash,
+    relevanceScore: entry.relevanceScore,
+    typeWeight: entry.typeWeight,
+    // Carried for read-side filter push-down; null when the extractor produced no value.
+    type: entry.type ?? null,
+    subType: entry.subType ?? null,
+    ttl
+  }));
 
-	await batchWrite(tableName, items);
+  await batchWrite(tableName, items);
 }
 
 /**
@@ -345,33 +345,33 @@ const MAIN_INDEX_CHUNK_SIZE = 500;
  * @throws {Error} When a DynamoDB write fails
  */
 async function writeMainIndex(tableName, version, indexEntries) {
-	const ttl = computeTtl();
-	const client = getDocClient();
-	const chunks = chunk(indexEntries, MAIN_INDEX_CHUNK_SIZE);
+  const ttl = computeTtl();
+  const client = getDocClient();
+  const chunks = chunk(indexEntries, MAIN_INDEX_CHUNK_SIZE);
 
-	// Write each chunk
-	for (let i = 0; i < chunks.length; i++) {
-		const chunkItem = {
-			pk: `mainindex:${version}`,
-			sk: `entries:${i}`,
-			version,
-			entries: chunks[i],
-			chunkIndex: i,
-			ttl
-		};
-		await client.send(new PutCommand({ TableName: tableName, Item: chunkItem }));
-	}
+  // Write each chunk
+  for (let i = 0; i < chunks.length; i++) {
+    const chunkItem = {
+      pk: `mainindex:${version}`,
+      sk: `entries:${i}`,
+      version,
+      entries: chunks[i],
+      chunkIndex: i,
+      ttl
+    };
+    await client.send(new PutCommand({ TableName: tableName, Item: chunkItem }));
+  }
 
-	// Write manifest item so readers know how many chunks to fetch
-	const manifest = {
-		pk: `mainindex:${version}`,
-		sk: 'entries',
-		version,
-		entryCount: indexEntries.length,
-		totalChunks: chunks.length,
-		ttl
-	};
-	await client.send(new PutCommand({ TableName: tableName, Item: manifest }));
+  // Write manifest item so readers know how many chunks to fetch
+  const manifest = {
+    pk: `mainindex:${version}`,
+    sk: 'entries',
+    version,
+    entryCount: indexEntries.length,
+    totalChunks: chunks.length,
+    ttl
+  };
+  await client.send(new PutCommand({ TableName: tableName, Item: manifest }));
 }
 
 /**
@@ -411,28 +411,28 @@ async function writeMainIndex(tableName, version, indexEntries) {
  * }]);
  */
 async function writeCorpusManifest(tableName, version, repositories) {
-	const ttl = computeTtl();
-	const client = getDocClient();
+  const ttl = computeTtl();
+  const client = getDocClient();
 
-	const normalizedRepositories = (repositories || []).map((repo) => ({
-		name: repo.name ?? null,
-		owner: repo.owner ?? null,
-		repositoryType: repo.repositoryType ?? null,
-		resolution: repo.resolution ?? null,
-		namespace: repo.namespace ?? null,
-		sections: repo.sections ?? 0,
-		ref: repo.ref ?? null
-	}));
+  const normalizedRepositories = (repositories || []).map((repo) => ({
+    name: repo.name ?? null,
+    owner: repo.owner ?? null,
+    repositoryType: repo.repositoryType ?? null,
+    resolution: repo.resolution ?? null,
+    namespace: repo.namespace ?? null,
+    sections: repo.sections ?? 0,
+    ref: repo.ref ?? null
+  }));
 
-	const item = {
-		pk: `corpus:${version}`,
-		sk: 'manifest',
-		version,
-		repositories: normalizedRepositories,
-		ttl
-	};
+  const item = {
+    pk: `corpus:${version}`,
+    sk: 'manifest',
+    version,
+    repositories: normalizedRepositories,
+    ttl
+  };
 
-	await client.send(new PutCommand({ TableName: tableName, Item: item }));
+  await client.send(new PutCommand({ TableName: tableName, Item: item }));
 }
 
 /**
@@ -461,26 +461,26 @@ async function writeCorpusManifest(tableName, version, repositories) {
  * });
  */
 async function updateVersionPointer(tableName, newVersion, previousVersion, embeddingMeta) {
-	const client = getDocClient();
+  const client = getDocClient();
 
-	const item = {
-		pk: 'version:pointer',
-		sk: 'active',
-		version: newVersion,
-		previousVersion: previousVersion || null,
-		updatedAt: new Date().toISOString()
-	};
+  const item = {
+    pk: 'version:pointer',
+    sk: 'active',
+    version: newVersion,
+    previousVersion: previousVersion || null,
+    updatedAt: new Date().toISOString()
+  };
 
-	// >! Only augment the pointer when the caller passes embeddingMeta (i.e. vectors were
-	// >! actually written for this version). Omitted/undefined leaves the item byte-for-byte
-	// >! identical to the keyword-only behavior, preserving the disabled no-op guarantee.
-	if (embeddingMeta && typeof embeddingMeta === 'object') {
-		item.embeddingEnabled = true;
-		item.embeddingModel = embeddingMeta.model;
-		item.embeddingDimensions = embeddingMeta.dimensions;
-	}
+  // >! Only augment the pointer when the caller passes embeddingMeta (i.e. vectors were
+  // >! actually written for this version). Omitted/undefined leaves the item byte-for-byte
+  // >! identical to the keyword-only behavior, preserving the disabled no-op guarantee.
+  if (embeddingMeta && typeof embeddingMeta === 'object') {
+    item.embeddingEnabled = true;
+    item.embeddingModel = embeddingMeta.model;
+    item.embeddingDimensions = embeddingMeta.dimensions;
+  }
 
-	await client.send(new PutCommand({ TableName: tableName, Item: item }));
+  await client.send(new PutCommand({ TableName: tableName, Item: item }));
 }
 
 /**
@@ -498,31 +498,31 @@ async function updateVersionPointer(tableName, newVersion, previousVersion, embe
  * @returns {Promise<void>}
  */
 async function setTtlOnPreviousVersion(tableName, previousVersion, ttlTimestamp) {
-	if (!previousVersion) {
-		return;
-	}
-	// TTL is set at write time on all versioned entries.
-	// This function is a placeholder for explicit TTL updates
-	// on previous version entries if the cleanup strategy changes.
-	// Currently a no-op since entries already have TTL set.
+  if (!previousVersion) {
+    return;
+  }
+  // TTL is set at write time on all versioned entries.
+  // This function is a placeholder for explicit TTL updates
+  // on previous version entries if the cleanup strategy changes.
+  // Currently a no-op since entries already have TTL set.
 }
 
 module.exports = {
-	writeContentEntries,
-	writeDocumentEntries,
-	writeSearchKeywords,
-	writeMainIndex,
-	writeCorpusManifest,
-	updateVersionPointer,
-	setTtlOnPreviousVersion,
-	// Exposed for testing
-	getDocClient,
-	setDocClient,
-	computeTtl,
-	batchWrite,
-	chunk,
-	deduplicateItems,
-	BATCH_LIMIT,
-	SEVEN_DAYS_SECONDS,
-	MAIN_INDEX_CHUNK_SIZE
+  writeContentEntries,
+  writeDocumentEntries,
+  writeSearchKeywords,
+  writeMainIndex,
+  writeCorpusManifest,
+  updateVersionPointer,
+  setTtlOnPreviousVersion,
+  // Exposed for testing
+  getDocClient,
+  setDocClient,
+  computeTtl,
+  batchWrite,
+  chunk,
+  deduplicateItems,
+  BATCH_LIMIT,
+  SEVEN_DAYS_SECONDS,
+  MAIN_INDEX_CHUNK_SIZE
 };

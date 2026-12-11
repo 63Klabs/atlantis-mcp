@@ -37,28 +37,28 @@ const JWKS_CACHE_TTL = 60 * 60 * 1000;
  * @returns {Promise<Object>} JWKS keys keyed by kid
  */
 function fetchJwks(userPoolId) {
-	const region = userPoolId.split('_')[0];
-	const url = `https://cognito-idp.${region}.amazonaws.com/${userPoolId}/.well-known/jwks.json`;
+  const region = userPoolId.split('_')[0];
+  const url = `https://cognito-idp.${region}.amazonaws.com/${userPoolId}/.well-known/jwks.json`;
 
-	return new Promise((resolve, reject) => {
-		https.get(url, (res) => {
-			let data = '';
-			res.on('data', (chunk) => { data += chunk; });
-			res.on('end', () => {
-				try {
-					const jwks = JSON.parse(data);
-					const keyMap = {};
-					for (const key of jwks.keys) {
-						keyMap[key.kid] = key;
-					}
-					resolve(keyMap);
-				} catch (err) {
-					reject(new Error('Failed to parse JWKS response'));
-				}
-			});
-			res.on('error', reject);
-		}).on('error', reject);
-	});
+  return new Promise((resolve, reject) => {
+    https.get(url, (res) => {
+      let data = '';
+      res.on('data', (chunk) => { data += chunk; });
+      res.on('end', () => {
+        try {
+          const jwks = JSON.parse(data);
+          const keyMap = {};
+          for (const key of jwks.keys) {
+            keyMap[key.kid] = key;
+          }
+          resolve(keyMap);
+        } catch (err) {
+          reject(new Error('Failed to parse JWKS response'));
+        }
+      });
+      res.on('error', reject);
+    }).on('error', reject);
+  });
 }
 
 /**
@@ -69,13 +69,13 @@ function fetchJwks(userPoolId) {
  * @returns {Promise<Object>} JWKS keys keyed by kid
  */
 async function getJwks(userPoolId) {
-	const now = Date.now();
-	if (jwksCache && (now - jwksCacheTime) < JWKS_CACHE_TTL) {
-		return jwksCache;
-	}
-	jwksCache = await fetchJwks(userPoolId);
-	jwksCacheTime = now;
-	return jwksCache;
+  const now = Date.now();
+  if (jwksCache && (now - jwksCacheTime) < JWKS_CACHE_TTL) {
+    return jwksCache;
+  }
+  jwksCache = await fetchJwks(userPoolId);
+  jwksCacheTime = now;
+  return jwksCache;
 }
 
 /**
@@ -92,17 +92,17 @@ async function getJwks(userPoolId) {
  * @throws {Object} Error with statusCode 401 if no User Pool ID is available
  */
 function resolveUserPoolId(userPoolId) {
-	if (userPoolId) {
-		return userPoolId;
-	}
+  if (userPoolId) {
+    return userPoolId;
+  }
 
-	// >! Fallback to environment variable (read Lambda path)
-	const envPoolId = process.env.COGNITO_USER_POOL_ID;
-	if (envPoolId) {
-		return envPoolId;
-	}
+  // >! Fallback to environment variable (read Lambda path)
+  const envPoolId = process.env.COGNITO_USER_POOL_ID;
+  if (envPoolId) {
+    return envPoolId;
+  }
 
-	throw { statusCode: 401, message: 'Authentication not configured' };
+  throw { statusCode: 401, message: 'Authentication not configured' };
 }
 
 /**
@@ -113,10 +113,10 @@ function resolveUserPoolId(userPoolId) {
  * @returns {Buffer} Decoded buffer
  */
 function base64urlDecode(str) {
-	// >! Replace URL-safe chars and add padding for standard base64
-	const base64 = str.replace(/-/g, '+').replace(/_/g, '/');
-	const padding = (4 - (base64.length % 4)) % 4;
-	return Buffer.from(base64 + '='.repeat(padding), 'base64');
+  // >! Replace URL-safe chars and add padding for standard base64
+  const base64 = str.replace(/-/g, '+').replace(/_/g, '/');
+  const padding = (4 - (base64.length % 4)) % 4;
+  return Buffer.from(base64 + '='.repeat(padding), 'base64');
 }
 
 /**
@@ -127,23 +127,23 @@ function base64urlDecode(str) {
  * @returns {string} PEM-encoded public key
  */
 function jwkToPem(jwk) {
-	const n = base64urlDecode(jwk.n);
-	const e = base64urlDecode(jwk.e);
+  const n = base64urlDecode(jwk.n);
+  const e = base64urlDecode(jwk.e);
 
-	// Build DER-encoded RSA public key
-	const nBytes = encodeUnsignedInteger(n);
-	const eBytes = encodeUnsignedInteger(e);
+  // Build DER-encoded RSA public key
+  const nBytes = encodeUnsignedInteger(n);
+  const eBytes = encodeUnsignedInteger(e);
 
-	const rsaSequence = derSequence(Buffer.concat([nBytes, eBytes]));
-	const bitString = derBitString(rsaSequence);
-	const algorithmId = Buffer.from(
-		'300d06092a864886f70d0101010500', 'hex'
-	);
-	const publicKeyInfo = derSequence(Buffer.concat([algorithmId, bitString]));
+  const rsaSequence = derSequence(Buffer.concat([nBytes, eBytes]));
+  const bitString = derBitString(rsaSequence);
+  const algorithmId = Buffer.from(
+    '300d06092a864886f70d0101010500', 'hex'
+  );
+  const publicKeyInfo = derSequence(Buffer.concat([algorithmId, bitString]));
 
-	const base64Key = publicKeyInfo.toString('base64');
-	const lines = base64Key.match(/.{1,64}/g) || [];
-	return `-----BEGIN PUBLIC KEY-----\n${lines.join('\n')}\n-----END PUBLIC KEY-----`;
+  const base64Key = publicKeyInfo.toString('base64');
+  const lines = base64Key.match(/.{1,64}/g) || [];
+  return `-----BEGIN PUBLIC KEY-----\n${lines.join('\n')}\n-----END PUBLIC KEY-----`;
 }
 
 /**
@@ -154,11 +154,11 @@ function jwkToPem(jwk) {
  * @returns {Buffer} DER-encoded integer
  */
 function encodeUnsignedInteger(buf) {
-	// Add leading zero if high bit is set (to keep it positive)
-	if (buf[0] & 0x80) {
-		buf = Buffer.concat([Buffer.from([0x00]), buf]);
-	}
-	return Buffer.concat([Buffer.from([0x02]), derLength(buf.length), buf]);
+  // Add leading zero if high bit is set (to keep it positive)
+  if (buf[0] & 0x80) {
+    buf = Buffer.concat([Buffer.from([0x00]), buf]);
+  }
+  return Buffer.concat([Buffer.from([0x02]), derLength(buf.length), buf]);
 }
 
 /**
@@ -169,16 +169,16 @@ function encodeUnsignedInteger(buf) {
  * @returns {Buffer} DER-encoded length
  */
 function derLength(length) {
-	if (length < 0x80) {
-		return Buffer.from([length]);
-	}
-	const bytes = [];
-	let temp = length;
-	while (temp > 0) {
-		bytes.unshift(temp & 0xff);
-		temp >>= 8;
-	}
-	return Buffer.from([0x80 | bytes.length, ...bytes]);
+  if (length < 0x80) {
+    return Buffer.from([length]);
+  }
+  const bytes = [];
+  let temp = length;
+  while (temp > 0) {
+    bytes.unshift(temp & 0xff);
+    temp >>= 8;
+  }
+  return Buffer.from([0x80 | bytes.length, ...bytes]);
 }
 
 /**
@@ -189,7 +189,7 @@ function derLength(length) {
  * @returns {Buffer} DER SEQUENCE
  */
 function derSequence(content) {
-	return Buffer.concat([Buffer.from([0x30]), derLength(content.length), content]);
+  return Buffer.concat([Buffer.from([0x30]), derLength(content.length), content]);
 }
 
 /**
@@ -200,8 +200,8 @@ function derSequence(content) {
  * @returns {Buffer} DER BIT STRING
  */
 function derBitString(content) {
-	const withPadding = Buffer.concat([Buffer.from([0x00]), content]);
-	return Buffer.concat([Buffer.from([0x03]), derLength(withPadding.length), withPadding]);
+  const withPadding = Buffer.concat([Buffer.from([0x00]), content]);
+  return Buffer.concat([Buffer.from([0x03]), derLength(withPadding.length), withPadding]);
 }
 
 /**
@@ -212,10 +212,10 @@ function derBitString(content) {
  * @returns {string|null} Token string or null if not a Bearer token
  */
 function extractBearerToken(authHeader) {
-	if (!authHeader || !authHeader.startsWith('Bearer ')) {
-		return null;
-	}
-	return authHeader.slice(7).trim();
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return null;
+  }
+  return authHeader.slice(7).trim();
 }
 
 /**
@@ -252,75 +252,75 @@ function extractBearerToken(authHeader) {
  * // event = { headers: { Authorization: 'Bearer eyJ...' }, ... }
  */
 async function validateJwt(props, userPoolId) {
-	const resolvedPoolId = resolveUserPoolId(userPoolId);
+  const resolvedPoolId = resolveUserPoolId(userPoolId);
 
-	// >! Check both headers (read Lambda path) and headerParameters (auth Lambda path via clientRequest.getProps())
-	const authHeader = props.headers?.Authorization || props.headers?.authorization
+  // >! Check both headers (read Lambda path) and headerParameters (auth Lambda path via clientRequest.getProps())
+  const authHeader = props.headers?.Authorization || props.headers?.authorization
 		|| props.headerParameters?.Authorization || props.headerParameters?.authorization;
-	const token = extractBearerToken(authHeader);
-	if (!token) {
-		throw { statusCode: 401, message: 'Missing or invalid Authorization header' };
-	}
+  const token = extractBearerToken(authHeader);
+  if (!token) {
+    throw { statusCode: 401, message: 'Missing or invalid Authorization header' };
+  }
 
-	// Decode header and payload without verification first
-	const parts = token.split('.');
-	if (parts.length !== 3) {
-		throw { statusCode: 401, message: 'Malformed token' };
-	}
+  // Decode header and payload without verification first
+  const parts = token.split('.');
+  if (parts.length !== 3) {
+    throw { statusCode: 401, message: 'Malformed token' };
+  }
 
-	let header;
-	let payload;
-	try {
-		header = JSON.parse(base64urlDecode(parts[0]).toString('utf8'));
-		payload = JSON.parse(base64urlDecode(parts[1]).toString('utf8'));
-	} catch (err) {
-		throw { statusCode: 401, message: 'Malformed token' };
-	}
+  let header;
+  let payload;
+  try {
+    header = JSON.parse(base64urlDecode(parts[0]).toString('utf8'));
+    payload = JSON.parse(base64urlDecode(parts[1]).toString('utf8'));
+  } catch (err) {
+    throw { statusCode: 401, message: 'Malformed token' };
+  }
 
-	// Verify kid exists in header
-	if (!header.kid) {
-		throw { statusCode: 401, message: 'Token missing key ID' };
-	}
+  // Verify kid exists in header
+  if (!header.kid) {
+    throw { statusCode: 401, message: 'Token missing key ID' };
+  }
 
-	// Fetch JWKS and find matching key
-	const jwks = await getJwks(resolvedPoolId);
-	const jwk = jwks[header.kid];
-	if (!jwk) {
-		throw { statusCode: 401, message: 'Token signed with unknown key' };
-	}
+  // Fetch JWKS and find matching key
+  const jwks = await getJwks(resolvedPoolId);
+  const jwk = jwks[header.kid];
+  if (!jwk) {
+    throw { statusCode: 401, message: 'Token signed with unknown key' };
+  }
 
-	// Verify signature
-	const pem = jwkToPem(jwk);
-	const signatureInput = `${parts[0]}.${parts[1]}`;
-	const signature = base64urlDecode(parts[2]);
+  // Verify signature
+  const pem = jwkToPem(jwk);
+  const signatureInput = `${parts[0]}.${parts[1]}`;
+  const signature = base64urlDecode(parts[2]);
 
-	const isValid = crypto.createVerify('RSA-SHA256')
-		.update(signatureInput)
-		.verify(pem, signature);
+  const isValid = crypto.createVerify('RSA-SHA256')
+    .update(signatureInput)
+    .verify(pem, signature);
 
-	if (!isValid) {
-		throw { statusCode: 401, message: 'Invalid token signature' };
-	}
+  if (!isValid) {
+    throw { statusCode: 401, message: 'Invalid token signature' };
+  }
 
-	// Verify expiration
-	const now = Math.floor(Date.now() / 1000);
-	if (payload.exp && payload.exp < now) {
-		throw { statusCode: 401, message: 'Token expired' };
-	}
+  // Verify expiration
+  const now = Math.floor(Date.now() / 1000);
+  if (payload.exp && payload.exp < now) {
+    throw { statusCode: 401, message: 'Token expired' };
+  }
 
-	// Verify issuer
-	const region = resolvedPoolId.split('_')[0];
-	const expectedIssuer = `https://cognito-idp.${region}.amazonaws.com/${resolvedPoolId}`;
-	if (payload.iss !== expectedIssuer) {
-		throw { statusCode: 401, message: 'Invalid token issuer' };
-	}
+  // Verify issuer
+  const region = resolvedPoolId.split('_')[0];
+  const expectedIssuer = `https://cognito-idp.${region}.amazonaws.com/${resolvedPoolId}`;
+  if (payload.iss !== expectedIssuer) {
+    throw { statusCode: 401, message: 'Invalid token issuer' };
+  }
 
-	// Verify token_use (accept both 'id' and 'access' tokens)
-	if (payload.token_use !== 'id' && payload.token_use !== 'access') {
-		throw { statusCode: 401, message: 'Invalid token use' };
-	}
+  // Verify token_use (accept both 'id' and 'access' tokens)
+  if (payload.token_use !== 'id' && payload.token_use !== 'access') {
+    throw { statusCode: 401, message: 'Invalid token use' };
+  }
 
-	return payload;
+  return payload;
 }
 
 /**
@@ -329,8 +329,8 @@ async function validateJwt(props, userPoolId) {
  * @private
  */
 function clearJwksCache() {
-	jwksCache = null;
-	jwksCacheTime = 0;
+  jwksCache = null;
+  jwksCacheTime = 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -344,27 +344,27 @@ function clearJwksCache() {
  * @private
  */
 class TestHarness {
-	/**
+  /**
 	 * Get access to internal functions for testing purposes.
 	 * WARNING: This method is for testing only and should never be used in production.
 	 *
 	 * @returns {{fetchJwks: Function, getJwks: Function, base64urlDecode: Function, jwkToPem: Function, extractBearerToken: Function, clearJwksCache: Function, resolveUserPoolId: Function}} Object containing internal functions
 	 * @private
 	 */
-	static getInternals() {
-		return {
-			fetchJwks,
-			getJwks,
-			base64urlDecode,
-			jwkToPem,
-			extractBearerToken,
-			clearJwksCache,
-			resolveUserPoolId
-		};
-	}
+  static getInternals() {
+    return {
+      fetchJwks,
+      getJwks,
+      base64urlDecode,
+      jwkToPem,
+      extractBearerToken,
+      clearJwksCache,
+      resolveUserPoolId
+    };
+  }
 }
 
 module.exports = {
-	validateJwt,
-	TestHarness
+  validateJwt,
+  TestHarness
 };

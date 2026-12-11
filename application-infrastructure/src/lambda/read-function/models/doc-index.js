@@ -35,10 +35,10 @@ const DEFAULT_SEARCH_COMMON_LAYER_PATH = '/opt/nodejs';
  * const { normalizeText } = loadLayerModule('normalize');
  */
 function loadLayerModule(name) {
-	// >! Layer path from a fixed env var with a safe default; `name` is a first-party
-	// >! constant (never user input), so this is not a dynamic-require injection risk.
-	const base = process.env.SEARCH_COMMON_LAYER_PATH || DEFAULT_SEARCH_COMMON_LAYER_PATH;
-	return require(`${base}/${name}`);
+  // >! Layer path from a fixed env var with a safe default; `name` is a first-party
+  // >! constant (never user input), so this is not a dynamic-require injection risk.
+  const base = process.env.SEARCH_COMMON_LAYER_PATH || DEFAULT_SEARCH_COMMON_LAYER_PATH;
+  return require(`${base}/${name}`);
 }
 
 /**
@@ -161,18 +161,18 @@ let docClient = null;
  * @returns {DynamoDBDocumentClient}
  */
 function getDocClient() {
-	if (!docClient) {
-		// >! Wrap the RAW DynamoDBClient, then build the document client from the wrapped
-		// >! instance. The document client delegates transmission to this client, so the
-		// >! X-Ray middleware is in the stack that issues the request. Mirrors cache-data's
-		// >! AWS.classes.js. Do NOT also wrap the document client — that risks duplicate
-		// >! subsegments (spec 0-0-6-xray-downstream-tracing, Requirement 3.1).
-		const client = captureClient(new DynamoDBClient({}));
-		docClient = DynamoDBDocumentClient.from(client, {
-			marshallOptions: { removeUndefinedValues: true }
-		});
-	}
-	return docClient;
+  if (!docClient) {
+    // >! Wrap the RAW DynamoDBClient, then build the document client from the wrapped
+    // >! instance. The document client delegates transmission to this client, so the
+    // >! X-Ray middleware is in the stack that issues the request. Mirrors cache-data's
+    // >! AWS.classes.js. Do NOT also wrap the document client — that risks duplicate
+    // >! subsegments (spec 0-0-6-xray-downstream-tracing, Requirement 3.1).
+    const client = captureClient(new DynamoDBClient({}));
+    docClient = DynamoDBDocumentClient.from(client, {
+      marshallOptions: { removeUndefinedValues: true }
+    });
+  }
+  return docClient;
 }
 
 /**
@@ -181,7 +181,7 @@ function getDocClient() {
  * @param {DynamoDBDocumentClient|null} client - Client instance or null to reset
  */
 function setDocClient(client) {
-	docClient = client;
+  docClient = client;
 }
 
 /**
@@ -194,23 +194,23 @@ function setDocClient(client) {
  * // version = '20250715T060000' or null
  */
 async function getActiveVersion(tableName) {
-	const client = getDocClient();
+  const client = getDocClient();
 
-	try {
-		const result = await client.send(new GetCommand({
-			TableName: tableName,
-			Key: { pk: 'version:pointer', sk: 'active' }
-		}));
+  try {
+    const result = await client.send(new GetCommand({
+      TableName: tableName,
+      Key: { pk: 'version:pointer', sk: 'active' }
+    }));
 
-		if (result.Item && result.Item.version) {
-			return result.Item.version;
-		}
+    if (result.Item && result.Item.version) {
+      return result.Item.version;
+    }
 
-		return null;
-	} catch (error) {
-		DebugAndLog.error(`Failed to read version pointer: ${error.message}`, error.stack);
-		return null;
-	}
+    return null;
+  } catch (error) {
+    DebugAndLog.error(`Failed to read version pointer: ${error.message}`, error.stack);
+    return null;
+  }
 }
 
 /**
@@ -225,49 +225,49 @@ async function getActiveVersion(tableName) {
  * const entries = await getMainIndex('my-doc-index-table', '20250715T060000');
  */
 async function getMainIndex(tableName, version) {
-	const client = getDocClient();
+  const client = getDocClient();
 
-	try {
-		// Read manifest item
-		const manifestResult = await client.send(new GetCommand({
-			TableName: tableName,
-			Key: { pk: `mainindex:${version}`, sk: 'entries' }
-		}));
+  try {
+    // Read manifest item
+    const manifestResult = await client.send(new GetCommand({
+      TableName: tableName,
+      Key: { pk: `mainindex:${version}`, sk: 'entries' }
+    }));
 
-		if (!manifestResult.Item) {
-			return [];
-		}
+    if (!manifestResult.Item) {
+      return [];
+    }
 
-		const manifest = manifestResult.Item;
+    const manifest = manifestResult.Item;
 
-		// Legacy format: entries stored directly on the manifest item
-		if (Array.isArray(manifest.entries)) {
-			return manifest.entries;
-		}
+    // Legacy format: entries stored directly on the manifest item
+    if (Array.isArray(manifest.entries)) {
+      return manifest.entries;
+    }
 
-		// Chunked format: fetch each chunk
-		const totalChunks = manifest.totalChunks || 0;
-		if (totalChunks === 0) {
-			return [];
-		}
+    // Chunked format: fetch each chunk
+    const totalChunks = manifest.totalChunks || 0;
+    if (totalChunks === 0) {
+      return [];
+    }
 
-		const allEntries = [];
-		for (let i = 0; i < totalChunks; i++) {
-			const chunkResult = await client.send(new GetCommand({
-				TableName: tableName,
-				Key: { pk: `mainindex:${version}`, sk: `entries:${i}` }
-			}));
+    const allEntries = [];
+    for (let i = 0; i < totalChunks; i++) {
+      const chunkResult = await client.send(new GetCommand({
+        TableName: tableName,
+        Key: { pk: `mainindex:${version}`, sk: `entries:${i}` }
+      }));
 
-			if (chunkResult.Item && Array.isArray(chunkResult.Item.entries)) {
-				allEntries.push(...chunkResult.Item.entries);
-			}
-		}
+      if (chunkResult.Item && Array.isArray(chunkResult.Item.entries)) {
+        allEntries.push(...chunkResult.Item.entries);
+      }
+    }
 
-		return allEntries;
-	} catch (error) {
-		DebugAndLog.error(`Failed to read main index for version ${version}: ${error.message}`, error.stack);
-		return [];
-	}
+    return allEntries;
+  } catch (error) {
+    DebugAndLog.error(`Failed to read main index for version ${version}: ${error.message}`, error.stack);
+    return [];
+  }
 }
 
 /**
@@ -288,7 +288,7 @@ async function getMainIndex(tableName, version) {
  * @returns {Array<string>} Deduplicated keyword array, in first-appearance order
  */
 function extractQueryKeywords(query) {
-	return SearchCommon.normalizeText(query);
+  return SearchCommon.normalizeText(query);
 }
 
 /**
@@ -329,11 +329,11 @@ function extractQueryKeywords(query) {
  * // kept = [{ hash: 'a', ... }, { hash: 'c', ... }]  ('c' is unknown, so it survives to the post-fetch filter)
  */
 function applyIndexedFilterPushDown(candidates, type, subType, repository, repositoryType, namespace) {
-	if (!type && !subType && !repository && !repositoryType && !namespace) {
-		return candidates;
-	}
+  if (!type && !subType && !repository && !repositoryType && !namespace) {
+    return candidates;
+  }
 
-	/**
+  /**
 	 * Discard the candidate only when the requested filter has a known, contradicting
 	 * value on the entry; an absent/unknown value is always retained.
 	 *
@@ -341,27 +341,27 @@ function applyIndexedFilterPushDown(candidates, type, subType, repository, repos
 	 * @param {*} requested - The requested filter value, or falsy for no filter.
 	 * @returns {boolean} `true` when the entry is known to contradict the requested filter.
 	 */
-	const contradicts = (entryValue, requested) =>
-		Boolean(requested) && entryValue !== null && entryValue !== undefined && entryValue !== requested;
+  const contradicts = (entryValue, requested) =>
+    Boolean(requested) && entryValue !== null && entryValue !== undefined && entryValue !== requested;
 
-	return candidates.filter((entry) => {
-		if (contradicts(entry.type, type)) {
-			return false;
-		}
-		if (contradicts(entry.subType, subType)) {
-			return false;
-		}
-		if (contradicts(entry.repository, repository)) {
-			return false;
-		}
-		if (contradicts(entry.repositoryType, repositoryType)) {
-			return false;
-		}
-		if (contradicts(entry.namespace, namespace)) {
-			return false;
-		}
-		return true;
-	});
+  return candidates.filter((entry) => {
+    if (contradicts(entry.type, type)) {
+      return false;
+    }
+    if (contradicts(entry.subType, subType)) {
+      return false;
+    }
+    if (contradicts(entry.repository, repository)) {
+      return false;
+    }
+    if (contradicts(entry.repositoryType, repositoryType)) {
+      return false;
+    }
+    if (contradicts(entry.namespace, namespace)) {
+      return false;
+    }
+    return true;
+  });
 }
 
 /**
@@ -379,15 +379,15 @@ function applyIndexedFilterPushDown(candidates, type, subType, repository, repos
  * // 'cache-data installation guide'
  */
 function normalizeForPhraseMatch(text) {
-	if (!text || typeof text !== 'string') {
-		return '';
-	}
+  if (!text || typeof text !== 'string') {
+    return '';
+  }
 
-	return text
-		.toLowerCase()
-		.replace(/[^a-z0-9\s-]/g, ' ')
-		.replace(/\s+/g, ' ')
-		.trim();
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**
@@ -414,24 +414,24 @@ function normalizeForPhraseMatch(text) {
  * // scored[0].relevanceScore === 30
  */
 function applyExactPhraseBoost(candidates, query) {
-	const phrase = normalizeForPhraseMatch(query);
+  const phrase = normalizeForPhraseMatch(query);
 
-	// >! An empty/punctuation-only query normalizes away; boosting on '' would match
-	// >! every candidate, so skip the pass entirely.
-	if (phrase === '') {
-		return candidates;
-	}
+  // >! An empty/punctuation-only query normalizes away; boosting on '' would match
+  // >! every candidate, so skip the pass entirely.
+  if (phrase === '') {
+    return candidates;
+  }
 
-	for (const candidate of candidates) {
-		const title = normalizeForPhraseMatch(candidate.title);
-		const excerpt = normalizeForPhraseMatch(candidate.excerpt);
+  for (const candidate of candidates) {
+    const title = normalizeForPhraseMatch(candidate.title);
+    const excerpt = normalizeForPhraseMatch(candidate.excerpt);
 
-		if (title.includes(phrase) || excerpt.includes(phrase)) {
-			candidate.relevanceScore += EXACT_PHRASE_BOOST;
-		}
-	}
+    if (title.includes(phrase) || excerpt.includes(phrase)) {
+      candidate.relevanceScore += EXACT_PHRASE_BOOST;
+    }
+  }
 
-	return candidates;
+  return candidates;
 }
 
 /**
@@ -463,231 +463,231 @@ function applyExactPhraseBoost(candidates, query) {
  * });
  */
 async function queryIndex(options = {}) {
-	const { query, type, subType, repository, repositoryType, namespace, ghusers, limit = 10 } = options;
-	const settings = Config.settings();
-	const tableName = settings.docIndexTable;
+  const { query, type, subType, repository, repositoryType, namespace, ghusers, limit = 10 } = options;
+  const settings = Config.settings();
+  const tableName = settings.docIndexTable;
 
-	// >! Handle empty query
-	if (!query || query.trim() === '') {
-		return {
-			results: [],
-			totalResults: 0,
-			query: query || '',
-			suggestions: ['Please provide a search query']
-		};
-	}
+  // >! Handle empty query
+  if (!query || query.trim() === '') {
+    return {
+      results: [],
+      totalResults: 0,
+      query: query || '',
+      suggestions: ['Please provide a search query']
+    };
+  }
 
-	// >! Get active version
-	const version = await getActiveVersion(tableName);
+  // >! Get active version
+  const version = await getActiveVersion(tableName);
 
-	if (!version) {
-		return {
-			results: [],
-			totalResults: 0,
-			query,
-			suggestions: ['No active documentation index found. Please verify the indexer has run.']
-		};
-	}
+  if (!version) {
+    return {
+      results: [],
+      totalResults: 0,
+      query,
+      suggestions: ['No active documentation index found. Please verify the indexer has run.']
+    };
+  }
 
-	// >! Extract keywords from query
-	const keywords = extractQueryKeywords(query);
+  // >! Extract keywords from query
+  const keywords = extractQueryKeywords(query);
 
-	if (keywords.length === 0) {
-		return {
-			results: [],
-			totalResults: 0,
-			query,
-			suggestions: ['Try using more specific keywords']
-		};
-	}
+  if (keywords.length === 0) {
+    return {
+      results: [],
+      totalResults: 0,
+      query,
+      suggestions: ['Try using more specific keywords']
+    };
+  }
 
-	const client = getDocClient();
+  const client = getDocClient();
 
-	// >! For each keyword, query DynamoDB for search:{keyword} entries
-	const scoresByHash = {};
+  // >! For each keyword, query DynamoDB for search:{keyword} entries
+  const scoresByHash = {};
 
-	for (const keyword of keywords) {
-		try {
-			const result = await client.send(new QueryCommand({
-				TableName: tableName,
-				KeyConditionExpression: 'pk = :pk AND begins_with(sk, :skPrefix)',
-				ExpressionAttributeValues: {
-					':pk': `search:${keyword}`,
-					':skPrefix': `v:${version}:`
-				}
-			}));
+  for (const keyword of keywords) {
+    try {
+      const result = await client.send(new QueryCommand({
+        TableName: tableName,
+        KeyConditionExpression: 'pk = :pk AND begins_with(sk, :skPrefix)',
+        ExpressionAttributeValues: {
+          ':pk': `search:${keyword}`,
+          ':skPrefix': `v:${version}:`
+        }
+      }));
 
-			if (result.Items) {
-				for (const item of result.Items) {
-					const hash = item.hash;
-					if (!scoresByHash[hash]) {
-						scoresByHash[hash] = {
-							hash,
-							totalScore: 0,
-							typeWeight: item.typeWeight || 1.0,
-							// >! `type`/`subType` on search entries were added by spec 0-0-6 task 1.6.
-							// >! `repository`/`repositoryType`/`namespace` are NOT written to search
-							// >! entries at all today (design 7.3) — normalized to null here the same
-							// >! way so the push-down below always sees "unknown" for them and defers
-							// >! to the authoritative post-fetch filter.
-							type: (item.type === undefined || item.type === null) ? null : item.type,
-							subType: (item.subType === undefined || item.subType === null) ? null : item.subType,
-							repository: (item.repository === undefined || item.repository === null) ? null : item.repository,
-							repositoryType: (item.repositoryType === undefined || item.repositoryType === null) ? null : item.repositoryType,
-							namespace: (item.namespace === undefined || item.namespace === null) ? null : item.namespace
-						};
-					} else {
-						// >! A hash can appear under several keywords. Adopt the first known
-						// >! value for each field so a legacy (null) entry does not mask a populated one.
-						const known = scoresByHash[hash];
-						if (known.type === null && item.type !== undefined && item.type !== null) {
-							known.type = item.type;
-						}
-						if (known.subType === null && item.subType !== undefined && item.subType !== null) {
-							known.subType = item.subType;
-						}
-						if (known.repository === null && item.repository !== undefined && item.repository !== null) {
-							known.repository = item.repository;
-						}
-						if (known.repositoryType === null && item.repositoryType !== undefined && item.repositoryType !== null) {
-							known.repositoryType = item.repositoryType;
-						}
-						if (known.namespace === null && item.namespace !== undefined && item.namespace !== null) {
-							known.namespace = item.namespace;
-						}
-					}
-					scoresByHash[hash].totalScore += (item.relevanceScore || 0);
-				}
-			}
-		} catch (error) {
-			DebugAndLog.warn(`Failed to query keyword '${keyword}': ${error.message}`);
-		}
-	}
+      if (result.Items) {
+        for (const item of result.Items) {
+          const hash = item.hash;
+          if (!scoresByHash[hash]) {
+            scoresByHash[hash] = {
+              hash,
+              totalScore: 0,
+              typeWeight: item.typeWeight || 1.0,
+              // >! `type`/`subType` on search entries were added by spec 0-0-6 task 1.6.
+              // >! `repository`/`repositoryType`/`namespace` are NOT written to search
+              // >! entries at all today (design 7.3) — normalized to null here the same
+              // >! way so the push-down below always sees "unknown" for them and defers
+              // >! to the authoritative post-fetch filter.
+              type: (item.type === undefined || item.type === null) ? null : item.type,
+              subType: (item.subType === undefined || item.subType === null) ? null : item.subType,
+              repository: (item.repository === undefined || item.repository === null) ? null : item.repository,
+              repositoryType: (item.repositoryType === undefined || item.repositoryType === null) ? null : item.repositoryType,
+              namespace: (item.namespace === undefined || item.namespace === null) ? null : item.namespace
+            };
+          } else {
+            // >! A hash can appear under several keywords. Adopt the first known
+            // >! value for each field so a legacy (null) entry does not mask a populated one.
+            const known = scoresByHash[hash];
+            if (known.type === null && item.type !== undefined && item.type !== null) {
+              known.type = item.type;
+            }
+            if (known.subType === null && item.subType !== undefined && item.subType !== null) {
+              known.subType = item.subType;
+            }
+            if (known.repository === null && item.repository !== undefined && item.repository !== null) {
+              known.repository = item.repository;
+            }
+            if (known.repositoryType === null && item.repositoryType !== undefined && item.repositoryType !== null) {
+              known.repositoryType = item.repositoryType;
+            }
+            if (known.namespace === null && item.namespace !== undefined && item.namespace !== null) {
+              known.namespace = item.namespace;
+            }
+          }
+          scoresByHash[hash].totalScore += (item.relevanceScore || 0);
+        }
+      }
+    } catch (error) {
+      DebugAndLog.warn(`Failed to query keyword '${keyword}': ${error.message}`);
+    }
+  }
 
-	// >! Convert to array and sort by relevance descending
-	let ranked = Object.values(scoresByHash)
-		.sort((a, b) => b.totalScore - a.totalScore);
+  // >! Convert to array and sort by relevance descending
+  let ranked = Object.values(scoresByHash)
+    .sort((a, b) => b.totalScore - a.totalScore);
 
-	// >! Filter push-down (R8.2, R5.1) is now applied to the FULL ranked array, BEFORE the
-	// >! candidate-window slice (design 8.3 reorder) — previously push-down ran AFTER the
-	// >! slice, so a candidate whose indexed value contradicted the filter could still
-	// >! occupy a window slot that a later-ranked, filter-satisfying candidate never
-	// >! reached. Running push-down first means every slot in the window below is one
-	// >! push-down has already confirmed is not a KNOWN contradiction, so the window is
-	// >! spent only on candidates that still have a chance to survive the authoritative
-	// >! post-fetch filter. `applyIndexedFilterPushDown` returns `candidates` UNCHANGED
-	// >! (same array, same order) when no filter argument is truthy, so this reorder is a
-	// >! no-op for the identical input in the unfiltered case (R7.4, R5.6).
-	// >! `repository`/`repositoryType`/`namespace` are not yet carried on search entries
-	// >! (design 7.3), so push-down is currently a no-op for those three — the post-fetch
-	// >! filter does the real narrowing until a future indexing task adds them.
-	const pushedDown = applyIndexedFilterPushDown(ranked, type, subType, repository, repositoryType, namespace);
+  // >! Filter push-down (R8.2, R5.1) is now applied to the FULL ranked array, BEFORE the
+  // >! candidate-window slice (design 8.3 reorder) — previously push-down ran AFTER the
+  // >! slice, so a candidate whose indexed value contradicted the filter could still
+  // >! occupy a window slot that a later-ranked, filter-satisfying candidate never
+  // >! reached. Running push-down first means every slot in the window below is one
+  // >! push-down has already confirmed is not a KNOWN contradiction, so the window is
+  // >! spent only on candidates that still have a chance to survive the authoritative
+  // >! post-fetch filter. `applyIndexedFilterPushDown` returns `candidates` UNCHANGED
+  // >! (same array, same order) when no filter argument is truthy, so this reorder is a
+  // >! no-op for the identical input in the unfiltered case (R7.4, R5.6).
+  // >! `repository`/`repositoryType`/`namespace` are not yet carried on search entries
+  // >! (design 7.3), so push-down is currently a no-op for those three — the post-fetch
+  // >! filter does the real narrowing until a future indexing task adds them.
+  const pushedDown = applyIndexedFilterPushDown(ranked, type, subType, repository, repositoryType, namespace);
 
-	// >! Candidate window: a filter (including `ghusers`/`owner`, which push-down cannot
-	// >! see since it is not carried on search entries at all) is settled only at the
-	// >! authoritative post-fetch stage below, which will discard part of this window. A
-	// >! wider multiplier compensates so filtered queries can still reach `limit` results
-	// >! (design 8.3). The unfiltered case keeps the EXACT pre-reorder multiplier and is
-	// >! applied to the SAME (unchanged) ranked array at the same conceptual pipeline
-	// >! position, so the returned set and order are byte-identical to pre-reorder
-	// >! behavior (R7.4, R5.6, R13.3).
-	const isFilterActive = Boolean(type || subType || repository || repositoryType || namespace)
+  // >! Candidate window: a filter (including `ghusers`/`owner`, which push-down cannot
+  // >! see since it is not carried on search entries at all) is settled only at the
+  // >! authoritative post-fetch stage below, which will discard part of this window. A
+  // >! wider multiplier compensates so filtered queries can still reach `limit` results
+  // >! (design 8.3). The unfiltered case keeps the EXACT pre-reorder multiplier and is
+  // >! applied to the SAME (unchanged) ranked array at the same conceptual pipeline
+  // >! position, so the returned set and order are byte-identical to pre-reorder
+  // >! behavior (R7.4, R5.6, R13.3).
+  const isFilterActive = Boolean(type || subType || repository || repositoryType || namespace)
 		|| (Array.isArray(ghusers) && ghusers.length > 0);
-	const windowMultiplier = isFilterActive
-		? FILTERED_CANDIDATE_WINDOW_MULTIPLIER
-		: UNFILTERED_CANDIDATE_WINDOW_MULTIPLIER;
-	const fetchLimit = Math.min(pushedDown.length, limit * windowMultiplier);
-	const candidates = pushedDown.slice(0, fetchLimit);
+  const windowMultiplier = isFilterActive
+    ? FILTERED_CANDIDATE_WINDOW_MULTIPLIER
+    : UNFILTERED_CANDIDATE_WINDOW_MULTIPLIER;
+  const fetchLimit = Math.min(pushedDown.length, limit * windowMultiplier);
+  const candidates = pushedDown.slice(0, fetchLimit);
 
-	// >! Batched metadata read (BatchGetItem, chunked at 100) instead of one GetItem per
-	// >! hash, so read cost/latency scale sub-linearly with result count (R1.1).
-	const metadataByHash = await batchGetMetadata(tableName, version, candidates.map((entry) => entry.hash));
+  // >! Batched metadata read (BatchGetItem, chunked at 100) instead of one GetItem per
+  // >! hash, so read cost/latency scale sub-linearly with result count (R1.1).
+  const metadataByHash = await batchGetMetadata(tableName, version, candidates.map((entry) => entry.hash));
 
-	// >! Walk the ranked slice (not the returned map) so the pre-fetch ordering survives:
-	// >! BatchGetItem may return items in any order (R1.4). Hashes with no stored metadata
-	// >! are simply skipped rather than failing the request (R1.5).
-	const metadataResults = [];
-	for (const entry of candidates) {
-		const item = metadataByHash[entry.hash];
-		if (item) {
-			metadataResults.push({
-				...item,
-				relevanceScore: entry.totalScore
-			});
-		}
-	}
+  // >! Walk the ranked slice (not the returned map) so the pre-fetch ordering survives:
+  // >! BatchGetItem may return items in any order (R1.4). Hashes with no stored metadata
+  // >! are simply skipped rather than failing the request (R1.5).
+  const metadataResults = [];
+  for (const entry of candidates) {
+    const item = metadataByHash[entry.hash];
+    if (item) {
+      metadataResults.push({
+        ...item,
+        relevanceScore: entry.totalScore
+      });
+    }
+  }
 
-	// >! Authoritative type/subType/repository/repositoryType/namespace filter. Push-down
-	// >! above only removes candidates whose indexed value is KNOWN to mismatch; this pass
-	// >! settles every candidate against the actual content metadata, so membership is
-	// >! identical to post-fetch-only filtering regardless of what (if anything) was carried
-	// >! on the search entry (R8.5, R5.1). A filter supplied against a field missing from a
-	// >! given metadata item (e.g. a legacy entry with no `repository` attribute) never
-	// >! matches — consistent with how a missing type/subType is treated.
-	let filtered = metadataResults;
-	if (type) {
-		filtered = filtered.filter(item => item.type === type);
-	}
-	if (subType) {
-		filtered = filtered.filter(item => item.subType === subType);
-	}
-	if (repository) {
-		filtered = filtered.filter(item => item.repository === repository);
-	}
-	if (repositoryType) {
-		filtered = filtered.filter(item => item.repositoryType === repositoryType);
-	}
-	if (namespace) {
-		filtered = filtered.filter(item => item.namespace === namespace);
-	}
+  // >! Authoritative type/subType/repository/repositoryType/namespace filter. Push-down
+  // >! above only removes candidates whose indexed value is KNOWN to mismatch; this pass
+  // >! settles every candidate against the actual content metadata, so membership is
+  // >! identical to post-fetch-only filtering regardless of what (if anything) was carried
+  // >! on the search entry (R8.5, R5.1). A filter supplied against a field missing from a
+  // >! given metadata item (e.g. a legacy entry with no `repository` attribute) never
+  // >! matches — consistent with how a missing type/subType is treated.
+  let filtered = metadataResults;
+  if (type) {
+    filtered = filtered.filter(item => item.type === type);
+  }
+  if (subType) {
+    filtered = filtered.filter(item => item.subType === subType);
+  }
+  if (repository) {
+    filtered = filtered.filter(item => item.repository === repository);
+  }
+  if (repositoryType) {
+    filtered = filtered.filter(item => item.repositoryType === repositoryType);
+  }
+  if (namespace) {
+    filtered = filtered.filter(item => item.namespace === namespace);
+  }
 
-	// >! `owner` filter (R5.3, design 7.2): `ghusers`, when supplied, is honored as an
-	// >! ACTUAL results-narrowing filter here, in addition to the EXISTING crawl-scope
-	// >! restriction `services/documentation.js` applies via `conn.host`/
-	// >! `usersOrgsToSearch`. A missing `owner` attribute never matches, same treatment as
-	// >! the other metadata filters above.
-	if (Array.isArray(ghusers) && ghusers.length > 0) {
-		const ownerSet = new Set(ghusers);
-		filtered = filtered.filter(item => item.owner && ownerSet.has(item.owner));
-	}
+  // >! `owner` filter (R5.3, design 7.2): `ghusers`, when supplied, is honored as an
+  // >! ACTUAL results-narrowing filter here, in addition to the EXISTING crawl-scope
+  // >! restriction `services/documentation.js` applies via `conn.host`/
+  // >! `usersOrgsToSearch`. A missing `owner` attribute never matches, same treatment as
+  // >! the other metadata filters above.
+  if (Array.isArray(ghusers) && ghusers.length > 0) {
+    const ownerSet = new Set(ghusers);
+    filtered = filtered.filter(item => item.owner && ownerSet.has(item.owner));
+  }
 
-	// >! Query-time exact-phrase boost (R9.1, R9.2). Runs over the already-fetched candidates
-	// >! so it costs no additional reads, and only adjusts scores — membership is unchanged
-	// >! (R9.4). This is the keyword path only; the semantic/assisted paths rank by cosine in
-	// >! services/documentation.js buildResults() and are untouched (R9.5).
-	applyExactPhraseBoost(filtered, query);
+  // >! Query-time exact-phrase boost (R9.1, R9.2). Runs over the already-fetched candidates
+  // >! so it costs no additional reads, and only adjusts scores — membership is unchanged
+  // >! (R9.4). This is the keyword path only; the semantic/assisted paths rank by cosine in
+  // >! services/documentation.js buildResults() and are untouched (R9.5).
+  applyExactPhraseBoost(filtered, query);
 
-	// >! Sort by FINAL relevance descending — after filtering and after the phrase boost —
-	// >! before slicing to limit (R9.4).
-	filtered.sort((a, b) => b.relevanceScore - a.relevanceScore);
+  // >! Sort by FINAL relevance descending — after filtering and after the phrase boost —
+  // >! before slicing to limit (R9.4).
+  filtered.sort((a, b) => b.relevanceScore - a.relevanceScore);
 
-	const totalResults = filtered.length;
-	const results = filtered.slice(0, limit);
+  const totalResults = filtered.length;
+  const results = filtered.slice(0, limit);
 
-	// >! Generate suggestions if no results
-	const suggestions = totalResults === 0
-		? ['Try using fewer or more general keywords', 'Try filtering by type: documentation, template-pattern, or code-example']
-		: [];
+  // >! Generate suggestions if no results
+  const suggestions = totalResults === 0
+    ? ['Try using fewer or more general keywords', 'Try filtering by type: documentation, template-pattern, or code-example']
+    : [];
 
-	return {
-		results: results.map(r => ({
-			title: r.title || '',
-			excerpt: (r.excerpt || '').substring(0, 200),
-			filePath: r.path || '',
-			githubUrl: r.githubUrl || null,
-			type: r.type || '',
-			subType: r.subType || '',
-			relevanceScore: r.relevanceScore,
-			repository: r.repository || null,
-			repositoryType: r.repositoryType || null,
-			namespace: r.namespace || null,
-			codeExamples: r.codeExamples || undefined,
-			context: r.context || undefined
-		})),
-		totalResults,
-		query,
-		suggestions
-	};
+  return {
+    results: results.map(r => ({
+      title: r.title || '',
+      excerpt: (r.excerpt || '').substring(0, 200),
+      filePath: r.path || '',
+      githubUrl: r.githubUrl || null,
+      type: r.type || '',
+      subType: r.subType || '',
+      relevanceScore: r.relevanceScore,
+      repository: r.repository || null,
+      repositoryType: r.repositoryType || null,
+      namespace: r.namespace || null,
+      codeExamples: r.codeExamples || undefined,
+      context: r.context || undefined
+    })),
+    totalResults,
+    query,
+    suggestions
+  };
 }
 
 /**
@@ -714,7 +714,7 @@ async function queryIndex(options = {}) {
  * // byHash.abc123 = { title, excerpt, path, type, subType, repository, ... }
  */
 async function getContentMetadataByHashes(tableName, version, hashes) {
-	return batchGetMetadata(tableName, version, hashes);
+  return batchGetMetadata(tableName, version, hashes);
 }
 
 /**
@@ -724,7 +724,7 @@ async function getContentMetadataByHashes(tableName, version, hashes) {
  * @returns {Promise<void>}
  */
 function sleep(ms) {
-	return new Promise((resolve) => setTimeout(resolve, ms));
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**
@@ -735,10 +735,10 @@ function sleep(ms) {
  * @returns {string} The content hash, or an empty string when `pk` is not parseable
  */
 function hashFromContentPk(pk) {
-	if (typeof pk !== 'string' || !pk.startsWith(CONTENT_PK_PREFIX)) {
-		return '';
-	}
-	return pk.slice(CONTENT_PK_PREFIX.length);
+  if (typeof pk !== 'string' || !pk.startsWith(CONTENT_PK_PREFIX)) {
+    return '';
+  }
+  return pk.slice(CONTENT_PK_PREFIX.length);
 }
 
 /**
@@ -755,45 +755,45 @@ function hashFromContentPk(pk) {
  * @returns {Promise<void>}
  */
 async function fetchMetadataChunk(client, tableName, version, hashChunk, map) {
-	let keys = hashChunk.map((hash) => ({
-		pk: `${CONTENT_PK_PREFIX}${hash}`,
-		sk: `v:${version}:metadata`
-	}));
+  let keys = hashChunk.map((hash) => ({
+    pk: `${CONTENT_PK_PREFIX}${hash}`,
+    sk: `v:${version}:metadata`
+  }));
 
-	let attempt = 0;
-	while (keys.length > 0 && attempt < MAX_BATCH_GET_ATTEMPTS) {
-		if (attempt > 0) {
-			// >! Exponential backoff before retrying only the unprocessed keys.
-			await sleep(BATCH_GET_BASE_BACKOFF_MS * Math.pow(2, attempt - 1));
-		}
-		attempt++;
+  let attempt = 0;
+  while (keys.length > 0 && attempt < MAX_BATCH_GET_ATTEMPTS) {
+    if (attempt > 0) {
+      // >! Exponential backoff before retrying only the unprocessed keys.
+      await sleep(BATCH_GET_BASE_BACKOFF_MS * Math.pow(2, attempt - 1));
+    }
+    attempt++;
 
-		let result;
-		try {
-			result = await client.send(new BatchGetCommand({
-				RequestItems: { [tableName]: { Keys: keys } }
-			}));
-		} catch (error) {
-			// >! Degrade gracefully: omit this chunk's hashes rather than failing the request.
-			DebugAndLog.warn(`batchGetMetadata chunk failed: ${error.message}`);
-			return;
-		}
+    let result;
+    try {
+      result = await client.send(new BatchGetCommand({
+        RequestItems: { [tableName]: { Keys: keys } }
+      }));
+    } catch (error) {
+      // >! Degrade gracefully: omit this chunk's hashes rather than failing the request.
+      DebugAndLog.warn(`batchGetMetadata chunk failed: ${error.message}`);
+      return;
+    }
 
-		const responses = result.Responses && result.Responses[tableName];
-		if (Array.isArray(responses)) {
-			for (const item of responses) {
-				const hash = hashFromContentPk(item.pk);
-				if (hash) {
-					map[hash] = item;
-				}
-			}
-		}
+    const responses = result.Responses && result.Responses[tableName];
+    if (Array.isArray(responses)) {
+      for (const item of responses) {
+        const hash = hashFromContentPk(item.pk);
+        if (hash) {
+          map[hash] = item;
+        }
+      }
+    }
 
-		// >! Retry ONLY the keys DynamoDB could not process; the set shrinks each round and
-		// >! the attempt cap prevents an unbounded loop.
-		const unprocessed = result.UnprocessedKeys && result.UnprocessedKeys[tableName];
-		keys = (unprocessed && Array.isArray(unprocessed.Keys)) ? unprocessed.Keys : [];
-	}
+    // >! Retry ONLY the keys DynamoDB could not process; the set shrinks each round and
+    // >! the attempt cap prevents an unbounded loop.
+    const unprocessed = result.UnprocessedKeys && result.UnprocessedKeys[tableName];
+    keys = (unprocessed && Array.isArray(unprocessed.Keys)) ? unprocessed.Keys : [];
+  }
 }
 
 /**
@@ -821,30 +821,30 @@ async function fetchMetadataChunk(client, tableName, version, hashChunk, map) {
  * // byHash.abc = { pk: 'content:abc', title, excerpt, path, type, ... }
  */
 async function batchGetMetadata(tableName, version, hashes) {
-	const map = {};
+  const map = {};
 
-	// >! Tolerate empty/invalid input and a missing version: return an empty map rather
-	// >! than issuing malformed reads.
-	if (!tableName || !version || !Array.isArray(hashes) || hashes.length === 0) {
-		return map;
-	}
+  // >! Tolerate empty/invalid input and a missing version: return an empty map rather
+  // >! than issuing malformed reads.
+  if (!tableName || !version || !Array.isArray(hashes) || hashes.length === 0) {
+    return map;
+  }
 
-	const uniqueHashes = [...new Set(hashes.filter((h) => typeof h === 'string' && h.length > 0))];
-	if (uniqueHashes.length === 0) {
-		return map;
-	}
+  const uniqueHashes = [...new Set(hashes.filter((h) => typeof h === 'string' && h.length > 0))];
+  if (uniqueHashes.length === 0) {
+    return map;
+  }
 
-	const client = getDocClient();
+  const client = getDocClient();
 
-	// Chunk at the 100-key BatchGetItem limit and issue the chunks in parallel.
-	const chunks = [];
-	for (let i = 0; i < uniqueHashes.length; i += BATCH_GET_LIMIT) {
-		chunks.push(uniqueHashes.slice(i, i + BATCH_GET_LIMIT));
-	}
+  // Chunk at the 100-key BatchGetItem limit and issue the chunks in parallel.
+  const chunks = [];
+  for (let i = 0; i < uniqueHashes.length; i += BATCH_GET_LIMIT) {
+    chunks.push(uniqueHashes.slice(i, i + BATCH_GET_LIMIT));
+  }
 
-	await Promise.all(chunks.map((hashChunk) => fetchMetadataChunk(client, tableName, version, hashChunk, map)));
+  await Promise.all(chunks.map((hashChunk) => fetchMetadataChunk(client, tableName, version, hashChunk, map)));
 
-	return map;
+  return map;
 }
 
 /**
@@ -870,22 +870,22 @@ async function batchGetMetadata(tableName, version, hashes) {
  * // pointers = { documentHash: 'b1c2d3e4f5a60718', githubUrl: 'https://github.com/…/README.md' }
  */
 async function getSectionMetadata(tableName, version, hash) {
-	if (!tableName || !version || typeof hash !== 'string' || hash.length === 0) {
-		return null;
-	}
+  if (!tableName || !version || typeof hash !== 'string' || hash.length === 0) {
+    return null;
+  }
 
-	const byHash = await batchGetMetadata(tableName, version, [hash]);
-	const item = byHash[hash];
+  const byHash = await batchGetMetadata(tableName, version, [hash]);
+  const item = byHash[hash];
 
-	if (!item) {
-		return null;
-	}
+  if (!item) {
+    return null;
+  }
 
-	return {
-		// >! Normalize absent (pre-task-1.6) attributes to null so callers have one shape.
-		documentHash: item.documentHash ?? null,
-		githubUrl: item.githubUrl ?? null
-	};
+  return {
+    // >! Normalize absent (pre-task-1.6) attributes to null so callers have one shape.
+    documentHash: item.documentHash ?? null,
+    githubUrl: item.githubUrl ?? null
+  };
 }
 
 /**
@@ -909,25 +909,25 @@ async function getSectionMetadata(tableName, version, hash) {
  * // doc.content = '# Cache Data\n\n…'  (raw source file)
  */
 async function getDocumentByFileHash(tableName, fileHash) {
-	if (!tableName || typeof fileHash !== 'string' || fileHash.length === 0) {
-		return null;
-	}
+  if (!tableName || typeof fileHash !== 'string' || fileHash.length === 0) {
+    return null;
+  }
 
-	const client = getDocClient();
+  const client = getDocClient();
 
-	try {
-		const result = await client.send(new GetCommand({
-			TableName: tableName,
-			Key: { pk: `${DOCUMENT_PK_PREFIX}${fileHash}`, sk: DOCUMENT_SK }
-		}));
+  try {
+    const result = await client.send(new GetCommand({
+      TableName: tableName,
+      Key: { pk: `${DOCUMENT_PK_PREFIX}${fileHash}`, sk: DOCUMENT_SK }
+    }));
 
-		return result.Item || null;
-	} catch (error) {
-		// >! Degrade to a storage miss rather than failing the caller; the client is handed
-		// >! the GitHub URL and fetches the document itself.
-		DebugAndLog.warn(`Failed to read document ${fileHash}: ${error.message}`);
-		return null;
-	}
+    return result.Item || null;
+  } catch (error) {
+    // >! Degrade to a storage miss rather than failing the caller; the client is handed
+    // >! the GitHub URL and fetches the document itself.
+    DebugAndLog.warn(`Failed to read document ${fileHash}: ${error.message}`);
+    return null;
+  }
 }
 
 /**
@@ -937,17 +937,17 @@ async function getDocumentByFileHash(tableName, fileHash) {
  * @private
  */
 class TestHarness {
-	/**
+  /**
 	 * Reset the DynamoDB client for testing purposes.
 	 * WARNING: This method is for testing only and should never be used in production.
 	 *
 	 * @private
 	 */
-	static resetClient() {
-		docClient = null;
-	}
+  static resetClient() {
+    docClient = null;
+  }
 
-	/**
+  /**
 	 * Get access to internal helpers for testing purposes.
 	 * WARNING: This method is for testing only and should never be used in production.
 	 *
@@ -958,29 +958,29 @@ class TestHarness {
 	 * const { applyIndexedFilterPushDown } = TestHarness.getInternals();
 	 * const kept = applyIndexedFilterPushDown([{ hash: 'a', type: 'documentation' }], 'documentation');
 	 */
-	static getInternals() {
-		return {
-			applyIndexedFilterPushDown,
-			applyExactPhraseBoost,
-			normalizeForPhraseMatch,
-			EXACT_PHRASE_BOOST,
-			extractQueryKeywords,
-			SearchCommon,
-			UNFILTERED_CANDIDATE_WINDOW_MULTIPLIER,
-			FILTERED_CANDIDATE_WINDOW_MULTIPLIER
-		};
-	}
+  static getInternals() {
+    return {
+      applyIndexedFilterPushDown,
+      applyExactPhraseBoost,
+      normalizeForPhraseMatch,
+      EXACT_PHRASE_BOOST,
+      extractQueryKeywords,
+      SearchCommon,
+      UNFILTERED_CANDIDATE_WINDOW_MULTIPLIER,
+      FILTERED_CANDIDATE_WINDOW_MULTIPLIER
+    };
+  }
 }
 
 module.exports = {
-	getActiveVersion,
-	getMainIndex,
-	queryIndex,
-	getContentMetadataByHashes,
-	batchGetMetadata,
-	getSectionMetadata,
-	getDocumentByFileHash,
-	getDocClient,
-	setDocClient,
-	TestHarness
+  getActiveVersion,
+  getMainIndex,
+  queryIndex,
+  getContentMetadataByHashes,
+  batchGetMetadata,
+  getSectionMetadata,
+  getDocumentByFileHash,
+  getDocClient,
+  setDocClient,
+  TestHarness
 };

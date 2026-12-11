@@ -34,12 +34,12 @@ const EXCERPT_HARD_CAP = 240;
  * slugifyHeading('API Reference (v2)'); // "api-reference-v2"
  */
 function slugifyHeading(heading) {
-	return heading
-		.toLowerCase()
-		.replace(/[^a-z0-9\s-]/g, '')
-		.replace(/\s+/g, '-')
-		.replace(/-+/g, '-')
-		.replace(/^-|-$/g, '');
+  return heading
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
 }
 
 /**
@@ -56,7 +56,7 @@ function slugifyHeading(heading) {
  * // ["install", "cache-data", "package", "data"]
  */
 function extractKeywords(text) {
-	return SearchCommon.normalizeText(text);
+  return SearchCommon.normalizeText(text);
 }
 
 /**
@@ -74,41 +74,41 @@ function extractKeywords(text) {
  * // ]
  */
 function parseSections(content) {
-	const lines = content.split('\n');
-	const sections = [];
-	let currentHeading = null;
-	let currentLevel = 0;
-	let bodyLines = [];
+  const lines = content.split('\n');
+  const sections = [];
+  let currentHeading = null;
+  let currentLevel = 0;
+  let bodyLines = [];
 
-	for (const line of lines) {
-		const match = line.match(HEADING_PATTERN);
+  for (const line of lines) {
+    const match = line.match(HEADING_PATTERN);
 
-		if (match) {
-			if (currentHeading !== null) {
-				sections.push({
-					heading: currentHeading,
-					level: currentLevel,
-					body: bodyLines.join('\n').trim()
-				});
-			}
+    if (match) {
+      if (currentHeading !== null) {
+        sections.push({
+          heading: currentHeading,
+          level: currentLevel,
+          body: bodyLines.join('\n').trim()
+        });
+      }
 
-			currentHeading = match[2].trim();
-			currentLevel = match[1].length;
-			bodyLines = [];
-		} else if (currentHeading !== null) {
-			bodyLines.push(line);
-		}
-	}
+      currentHeading = match[2].trim();
+      currentLevel = match[1].length;
+      bodyLines = [];
+    } else if (currentHeading !== null) {
+      bodyLines.push(line);
+    }
+  }
 
-	if (currentHeading !== null) {
-		sections.push({
-			heading: currentHeading,
-			level: currentLevel,
-			body: bodyLines.join('\n').trim()
-		});
-	}
+  if (currentHeading !== null) {
+    sections.push({
+      heading: currentHeading,
+      level: currentLevel,
+      body: bodyLines.join('\n').trim()
+    });
+  }
 
-	return sections;
+  return sections;
 }
 
 /**
@@ -123,43 +123,43 @@ function parseSections(content) {
  * // "This explains the table."
  */
 function extractFirstProseParagraph(body) {
-	const lines = body.split('\n');
-	let inFence = false;
-	const paragraph = [];
+  const lines = body.split('\n');
+  let inFence = false;
+  const paragraph = [];
 
-	for (const line of lines) {
-		const trimmed = line.trim();
+  for (const line of lines) {
+    const trimmed = line.trim();
 
-		// Toggle fenced code block state on ``` or ~~~ fences (skip the fence and its body).
-		if (/^(```|~~~)/.test(trimmed)) {
-			inFence = !inFence;
-			if (paragraph.length > 0) {
-				break;
-			}
-			continue;
-		}
-		if (inFence) {
-			continue;
-		}
+    // Toggle fenced code block state on ``` or ~~~ fences (skip the fence and its body).
+    if (/^(```|~~~)/.test(trimmed)) {
+      inFence = !inFence;
+      if (paragraph.length > 0) {
+        break;
+      }
+      continue;
+    }
+    if (inFence) {
+      continue;
+    }
 
-		const isBlank = trimmed.length === 0;
-		const isHeading = /^#{1,6}\s+/.test(trimmed);
-		const isTableRow = /^\|/.test(trimmed);
-		const isTableDivider = /^\|?\s*:?-{2,}/.test(trimmed);
+    const isBlank = trimmed.length === 0;
+    const isHeading = /^#{1,6}\s+/.test(trimmed);
+    const isTableRow = /^\|/.test(trimmed);
+    const isTableDivider = /^\|?\s*:?-{2,}/.test(trimmed);
 
-		if (isBlank || isHeading || isTableRow || isTableDivider) {
-			// A blank line (or new block) after prose ends the first paragraph.
-			if (paragraph.length > 0) {
-				break;
-			}
-			continue;
-		}
+    if (isBlank || isHeading || isTableRow || isTableDivider) {
+      // A blank line (or new block) after prose ends the first paragraph.
+      if (paragraph.length > 0) {
+        break;
+      }
+      continue;
+    }
 
-		// Descriptive prose line: accumulate into the current paragraph.
-		paragraph.push(trimmed);
-	}
+    // Descriptive prose line: accumulate into the current paragraph.
+    paragraph.push(trimmed);
+  }
 
-	return paragraph.join(' ').trim();
+  return paragraph.join(' ').trim();
 }
 
 /**
@@ -177,52 +177,52 @@ function extractFirstProseParagraph(body) {
  * // "First sentence."
  */
 function trimToBoundary(text, maxLen = MAX_EXCERPT_LENGTH, hardCap = EXCERPT_HARD_CAP) {
-	const clean = text.replace(/\s+/g, ' ').trim();
-	if (clean.length <= maxLen) {
-		return clean;
-	}
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) {
+    return clean;
+  }
 
-	// Collect sentence-boundary positions (index just past the terminal punctuation).
-	const sentenceEnds = [];
-	const sentenceRe = /[.!?]+(?=\s|$)/g;
-	let match;
-	while ((match = sentenceRe.exec(clean)) !== null) {
-		sentenceEnds.push(match.index + match[0].length);
-	}
+  // Collect sentence-boundary positions (index just past the terminal punctuation).
+  const sentenceEnds = [];
+  const sentenceRe = /[.!?]+(?=\s|$)/g;
+  let match;
+  while ((match = sentenceRe.exec(clean)) !== null) {
+    sentenceEnds.push(match.index + match[0].length);
+  }
 
-	// Prefer the smallest sentence boundary in [maxLen, hardCap] (a complete sentence just
-	// past the soft limit); otherwise the largest sentence boundary in [minLen, maxLen].
-	const minLen = Math.floor(maxLen / 2);
-	let boundary = -1;
-	for (const pos of sentenceEnds) {
-		if (pos >= maxLen && pos <= hardCap) {
-			boundary = pos;
-			break;
-		}
-	}
-	if (boundary === -1) {
-		for (const pos of sentenceEnds) {
-			if (pos <= maxLen && pos >= minLen) {
-				boundary = pos;
-			}
-			if (pos > maxLen) {
-				break;
-			}
-		}
-	}
-	if (boundary > 0) {
-		return clean.slice(0, boundary).trim();
-	}
+  // Prefer the smallest sentence boundary in [maxLen, hardCap] (a complete sentence just
+  // past the soft limit); otherwise the largest sentence boundary in [minLen, maxLen].
+  const minLen = Math.floor(maxLen / 2);
+  let boundary = -1;
+  for (const pos of sentenceEnds) {
+    if (pos >= maxLen && pos <= hardCap) {
+      boundary = pos;
+      break;
+    }
+  }
+  if (boundary === -1) {
+    for (const pos of sentenceEnds) {
+      if (pos <= maxLen && pos >= minLen) {
+        boundary = pos;
+      }
+      if (pos > maxLen) {
+        break;
+      }
+    }
+  }
+  if (boundary > 0) {
+    return clean.slice(0, boundary).trim();
+  }
 
-	// No suitable sentence boundary: cut at the last word boundary at or before maxLen.
-	const slice = clean.slice(0, maxLen);
-	const lastSpace = slice.lastIndexOf(' ');
-	if (lastSpace > 0) {
-		return slice.slice(0, lastSpace).trim();
-	}
+  // No suitable sentence boundary: cut at the last word boundary at or before maxLen.
+  const slice = clean.slice(0, maxLen);
+  const lastSpace = slice.lastIndexOf(' ');
+  if (lastSpace > 0) {
+    return slice.slice(0, lastSpace).trim();
+  }
 
-	// A single word longer than maxLen: an exact cut is unavoidable.
-	return slice.trim();
+  // A single word longer than maxLen: an exact cut is unavoidable.
+  return slice.trim();
 }
 
 /**
@@ -237,12 +237,12 @@ function trimToBoundary(text, maxLen = MAX_EXCERPT_LENGTH, hardCap = EXCERPT_HAR
  * // "Configures the cache TTL in seconds."
  */
 function buildExcerpt(body) {
-	if (!body || typeof body !== 'string') {
-		return '';
-	}
-	const prose = extractFirstProseParagraph(body);
-	const source = prose.length > 0 ? prose : body;
-	return trimToBoundary(source, MAX_EXCERPT_LENGTH, EXCERPT_HARD_CAP);
+  if (!body || typeof body !== 'string') {
+    return '';
+  }
+  const prose = extractFirstProseParagraph(body);
+  const source = prose.length > 0 ? prose : body;
+  return trimToBoundary(source, MAX_EXCERPT_LENGTH, EXCERPT_HARD_CAP);
 }
 
 /**
@@ -269,51 +269,51 @@ function buildExcerpt(body) {
  * // }]
  */
 function extract(content, filePath, context) {
-	if (!content || typeof content !== 'string') {
-		return [];
-	}
+  if (!content || typeof content !== 'string') {
+    return [];
+  }
 
-	const sections = parseSections(content);
-	const entries = [];
+  const sections = parseSections(content);
+  const entries = [];
 
-	for (const section of sections) {
-		const slug = slugifyHeading(section.heading);
+  for (const section of sections) {
+    const slug = slugifyHeading(section.heading);
 
-		if (!slug) {
-			continue;
-		}
+    if (!slug) {
+      continue;
+    }
 
-		const contentPath = `${context.org}/${context.repo}/${filePath}/${slug}`;
-		const excerpt = buildExcerpt(section.body);
+    const contentPath = `${context.org}/${context.repo}/${filePath}/${slug}`;
+    const excerpt = buildExcerpt(section.body);
 
-		const headingKeywords = extractKeywords(section.heading);
-		const bodyKeywords = extractKeywords(section.body);
-		const keywords = [...new Set([...headingKeywords, ...bodyKeywords])];
+    const headingKeywords = extractKeywords(section.heading);
+    const bodyKeywords = extractKeywords(section.body);
+    const keywords = [...new Set([...headingKeywords, ...bodyKeywords])];
 
-		if (keywords.length === 0) {
-			keywords.push(slug.replace(/-/g, ' ').trim() || section.heading.toLowerCase());
-		}
+    if (keywords.length === 0) {
+      keywords.push(slug.replace(/-/g, ' ').trim() || section.heading.toLowerCase());
+    }
 
-		entries.push({
-			contentPath,
-			title: section.heading,
-			excerpt,
-			content: section.body,
-			type: 'documentation',
-			subType: 'guide',
-			keywords
-		});
-	}
+    entries.push({
+      contentPath,
+      title: section.heading,
+      excerpt,
+      content: section.body,
+      type: 'documentation',
+      subType: 'guide',
+      keywords
+    });
+  }
 
-	return entries;
+  return entries;
 }
 
 module.exports = {
-	extract,
-	slugifyHeading,
-	extractKeywords,
-	parseSections,
-	buildExcerpt,
-	extractFirstProseParagraph,
-	trimToBoundary
+  extract,
+  slugifyHeading,
+  extractKeywords,
+  parseSections,
+  buildExcerpt,
+  extractFirstProseParagraph,
+  trimToBoundary
 };

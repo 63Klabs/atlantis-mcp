@@ -29,30 +29,30 @@ describe('MCP Protocol Release Version', () => {
     test('should read version from config/release-version.js when present', () => {
       // Ensure file exists
       expect(fs.existsSync(releaseVersionPath)).toBe(true);
-      
+
       // Read the release version file
       const releaseVersionModule = require('../../../config/release-version.js');
       expect(releaseVersionModule).toHaveProperty('releaseVersion');
-      
+
       // Require mcp-protocol and check it uses the release version
       const mcpProtocol = require('../../../utils/mcp-protocol');
       const capabilities = mcpProtocol.getCapabilities();
-      
+
       expect(capabilities.serverInfo.version).toBe(releaseVersionModule.releaseVersion);
     });
 
     test('should use release version in initializeResult', () => {
       const releaseVersionModule = require('../../../config/release-version.js');
       const mcpProtocol = require('../../../utils/mcp-protocol');
-      
+
       const initResponse = mcpProtocol.initializeResult('test-id');
-      
+
       expect(initResponse.result.serverInfo.version).toBe(releaseVersionModule.releaseVersion);
     });
 
     test('release version should match expected format', () => {
       const releaseVersionModule = require('../../../config/release-version.js');
-      
+
       // Version should be a string in format X.Y.Z
       expect(typeof releaseVersionModule.releaseVersion).toBe('string');
       expect(releaseVersionModule.releaseVersion).toMatch(/^\d+\.\d+\.\d+$/);
@@ -67,23 +67,23 @@ describe('MCP Protocol Release Version', () => {
 
       // Clear module cache so mcp-protocol re-evaluates its accessor
       jest.resetModules();
-      
+
       // Require cache-data to get DebugAndLog
       const { tools: { DebugAndLog } } = require('@63klabs/cache-data');
-      
+
       // Spy on DebugAndLog.info to verify logging
       const infoSpy = jest.spyOn(DebugAndLog, 'info');
-      
+
       // Require package.json to get expected fallback version
       const packageJson = require('../../../package.json');
-      
+
       // Require mcp-protocol (should trigger fallback and log)
       const mcpProtocol = require('../../../utils/mcp-protocol');
       const capabilities = mcpProtocol.getCapabilities();
-      
+
       // Verify version falls back to package.json
       expect(capabilities.serverInfo.version).toBe(packageJson.version);
-      
+
       // Verify that DebugAndLog.info was called with 'release_version_fallback'
       expect(infoSpy).toHaveBeenCalledWith(
         'release_version_fallback',
@@ -92,10 +92,10 @@ describe('MCP Protocol Release Version', () => {
           reason: 'config/release-version.js not found'
         })
       );
-      
+
       // Verify it was only called once during module initialization
       expect(infoSpy).toHaveBeenCalledTimes(1);
-      
+
       // Clean up spy
       infoSpy.mockRestore();
     });
@@ -104,10 +104,10 @@ describe('MCP Protocol Release Version', () => {
   describe('SERVER_VERSION constant consistency', () => {
     test('should use the same version in all protocol surfaces', () => {
       const mcpProtocol = require('../../../utils/mcp-protocol');
-      
+
       const capabilities = mcpProtocol.getCapabilities();
       const initResponse = mcpProtocol.initializeResult('test-id');
-      
+
       expect(capabilities.serverInfo.version).toBe(initResponse.result.serverInfo.version);
     });
   });

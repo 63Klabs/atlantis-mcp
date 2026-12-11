@@ -19,40 +19,40 @@ const AdmZip = require('adm-zip');
  * // ]
  */
 function extractArchive(buffer) {
-	const zip = new AdmZip(buffer);
-	const zipEntries = zip.getEntries();
-	const results = [];
+  const zip = new AdmZip(buffer);
+  const zipEntries = zip.getEntries();
+  const results = [];
 
-	for (const entry of zipEntries) {
-		// Skip directories
-		if (entry.isDirectory) {
-			continue;
-		}
+  for (const entry of zipEntries) {
+    // Skip directories
+    if (entry.isDirectory) {
+      continue;
+    }
 
-		let entryPath = entry.entryName;
+    let entryPath = entry.entryName;
 
-		// Strip the top-level GitHub archive directory prefix
-		// GitHub zipballs have a single root folder like "owner-repo-sha/"
-		const slashIndex = entryPath.indexOf('/');
-		if (slashIndex !== -1) {
-			entryPath = entryPath.substring(slashIndex + 1);
-		}
+    // Strip the top-level GitHub archive directory prefix
+    // GitHub zipballs have a single root folder like "owner-repo-sha/"
+    const slashIndex = entryPath.indexOf('/');
+    if (slashIndex !== -1) {
+      entryPath = entryPath.substring(slashIndex + 1);
+    }
 
-		// Skip empty paths (the root directory entry itself)
-		if (!entryPath) {
-			continue;
-		}
+    // Skip empty paths (the root directory entry itself)
+    if (!entryPath) {
+      continue;
+    }
 
-		try {
-			const content = entry.getData().toString('utf8');
-			results.push({ path: entryPath, content });
-		} catch (err) {
-			// Skip files that cannot be read as UTF-8 (binary files)
-			continue;
-		}
-	}
+    try {
+      const content = entry.getData().toString('utf8');
+      results.push({ path: entryPath, content });
+    } catch (err) {
+      // Skip files that cannot be read as UTF-8 (binary files)
+      continue;
+    }
+  }
 
-	return results;
+  return results;
 }
 
 module.exports = { extractArchive };

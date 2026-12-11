@@ -24,7 +24,7 @@ function getSkillDirectories() {
   if (!fs.existsSync(SKILLS_DIR)) {
     return [];
   }
-  
+
   const entries = fs.readdirSync(SKILLS_DIR, { withFileTypes: true });
   return entries
     .filter(dirent => dirent.isDirectory() && !dirent.name.startsWith('.'))
@@ -38,20 +38,20 @@ function getSkillDirectories() {
  */
 function parseSkillFrontmatter(skillPath) {
   const skillMdPath = path.join(skillPath, 'SKILL.md');
-  
+
   if (!fs.existsSync(skillMdPath)) {
     return null;
   }
-  
+
   const content = fs.readFileSync(skillMdPath, 'utf8');
-  
+
   // Extract frontmatter between --- delimiters
   const frontmatterMatch = content.match(/^---\n([\s\S]*?)\n---\n/);
-  
+
   if (!frontmatterMatch) {
     return null;
   }
-  
+
   try {
     const frontmatter = yaml.load(frontmatterMatch[1]);
     return {
@@ -82,19 +82,19 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 13: Skill format c
    */
   test('every skill directory has a properly named SKILL.md with valid frontmatter', () => {
     const directories = getSkillDirectories();
-    
+
     if (directories.length === 0) {
       // No skills defined yet - test passes vacuously
       expect(true).toBe(true);
       return;
     }
-    
+
     const failures = [];
-    
+
     for (const directory of directories) {
       const skillPath = path.join(SKILLS_DIR, directory);
       const frontmatter = parseSkillFrontmatter(skillPath);
-      
+
       // Check SKILL.md exists
       const skillMdPath = path.join(skillPath, 'SKILL.md');
       if (!fs.existsSync(skillMdPath)) {
@@ -104,7 +104,7 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 13: Skill format c
         });
         continue;
       }
-      
+
       // Check frontmatter could be parsed
       if (!frontmatter) {
         failures.push({
@@ -113,7 +113,7 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 13: Skill format c
         });
         continue;
       }
-      
+
       // Check name equals directory name
       if (frontmatter.name !== directory) {
         failures.push({
@@ -122,7 +122,7 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 13: Skill format c
         });
         continue;
       }
-      
+
       // Check name length
       if (frontmatter.name.length > MAX_NAME_LENGTH) {
         failures.push({
@@ -131,7 +131,7 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 13: Skill format c
         });
         continue;
       }
-      
+
       // Check description length
       if (frontmatter.description.length > MAX_DESCRIPTION_LENGTH) {
         failures.push({
@@ -141,9 +141,9 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 13: Skill format c
         continue;
       }
     }
-    
+
     if (failures.length > 0) {
-      const failureSummary = failures.map(f => 
+      const failureSummary = failures.map(f =>
         `  - ${f.directory}: ${f.error}`
       ).join('\n');
       expect(failures).toEqual([]);
@@ -159,24 +159,24 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 13: Skill format c
    */
   test('property: skill name equals directory name and both fields are within length limits', () => {
     const directories = getSkillDirectories();
-    
+
     if (directories.length === 0) {
       // Skip property test if no skills defined
       expect(true).toBe(true);
       return;
     }
-    
+
     // For property testing, we use the actual directories
     // This validates the property holds for all known skills
     for (const directory of directories) {
       const skillPath = path.join(SKILLS_DIR, directory);
       const frontmatter = parseSkillFrontmatter(skillPath);
-      
+
       // Only test skills that have proper frontmatter
       if (!frontmatter) {
         continue;
       }
-      
+
       expect(frontmatter.name).toBe(directory);
       expect(frontmatter.name.length).toBeLessThanOrEqual(MAX_NAME_LENGTH);
       expect(frontmatter.description.length).toBeLessThanOrEqual(MAX_DESCRIPTION_LENGTH);
@@ -208,16 +208,16 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 13: Skill format c
   test('all parsed skills have name matching directory', () => {
     const directories = getSkillDirectories();
     const mismatches = [];
-    
+
     for (const directory of directories) {
       const skillPath = path.join(SKILLS_DIR, directory);
       const frontmatter = parseSkillFrontmatter(skillPath);
-      
+
       // Skip skills without parseable frontmatter
       if (!frontmatter) {
         continue;
       }
-      
+
       if (frontmatter.name !== directory) {
         mismatches.push({
           directory,
@@ -225,7 +225,7 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 13: Skill format c
         });
       }
     }
-    
+
     expect(mismatches).toEqual([]);
   });
 
@@ -237,16 +237,16 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 13: Skill format c
   test('all frontmatter fields are within length limits', () => {
     const directories = getSkillDirectories();
     const violations = [];
-    
+
     for (const directory of directories) {
       const skillPath = path.join(SKILLS_DIR, directory);
       const frontmatter = parseSkillFrontmatter(skillPath);
-      
+
       // Skip skills without parseable frontmatter
       if (!frontmatter) {
         continue;
       }
-      
+
       if (frontmatter.name.length > MAX_NAME_LENGTH) {
         violations.push({
           directory,
@@ -255,7 +255,7 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 13: Skill format c
           max: MAX_NAME_LENGTH
         });
       }
-      
+
       if (frontmatter.description.length > MAX_DESCRIPTION_LENGTH) {
         violations.push({
           directory,
@@ -265,7 +265,7 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 13: Skill format c
         });
       }
     }
-    
+
     expect(violations).toEqual([]);
   });
 });

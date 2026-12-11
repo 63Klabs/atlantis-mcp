@@ -21,119 +21,119 @@ const TABLE = 'test-DocIndex';
 const VERSION = '20250715T060000';
 
 describe('writeCorpusManifest (spec 0-0-7 task 18.2)', () => {
-	let writtenItem;
+  let writtenItem;
 
-	beforeEach(() => {
-		writtenItem = null;
-		const send = jest.fn(async command => {
-			writtenItem = command.input.Item;
-			return {};
-		});
-		setDocClient({ send });
-	});
+  beforeEach(() => {
+    writtenItem = null;
+    const send = jest.fn(async command => {
+      writtenItem = command.input.Item;
+      return {};
+    });
+    setDocClient({ send });
+  });
 
-	afterEach(() => {
-		setDocClient(null);
-		jest.restoreAllMocks();
-	});
+  afterEach(() => {
+    setDocClient(null);
+    jest.restoreAllMocks();
+  });
 
-	it('writes a single item keyed by pk=corpus:{version}, sk=manifest', async () => {
-		await writeCorpusManifest(TABLE, VERSION, [
-			{
-				name: 'cache-data',
-				owner: '63klabs',
-				repositoryType: 'package',
-				resolution: 'resolved',
-				namespace: null,
-				sections: 412,
-				ref: 'v1.3.17'
-			}
-		]);
+  it('writes a single item keyed by pk=corpus:{version}, sk=manifest', async () => {
+    await writeCorpusManifest(TABLE, VERSION, [
+      {
+        name: 'cache-data',
+        owner: '63klabs',
+        repositoryType: 'package',
+        resolution: 'resolved',
+        namespace: null,
+        sections: 412,
+        ref: 'v1.3.17'
+      }
+    ]);
 
-		expect(writtenItem.pk).toBe(`corpus:${VERSION}`);
-		expect(writtenItem.sk).toBe('manifest');
-		expect(writtenItem.version).toBe(VERSION);
-	});
+    expect(writtenItem.pk).toBe(`corpus:${VERSION}`);
+    expect(writtenItem.sk).toBe('manifest');
+    expect(writtenItem.version).toBe(VERSION);
+  });
 
-	it('carries the full per-repository shape required by Requirement 8.3', async () => {
-		await writeCorpusManifest(TABLE, VERSION, [
-			{
-				name: 'cache-data',
-				owner: '63klabs',
-				repositoryType: 'package',
-				resolution: 'resolved',
-				namespace: null,
-				sections: 412,
-				ref: 'v1.3.17'
-			},
-			{
-				name: 'atlantis-mcp',
-				owner: '63klabs',
-				repositoryType: 'absent',
-				resolution: 'absent',
-				namespace: 'tools',
-				sections: 87,
-				ref: 'main'
-			}
-		]);
+  it('carries the full per-repository shape required by Requirement 8.3', async () => {
+    await writeCorpusManifest(TABLE, VERSION, [
+      {
+        name: 'cache-data',
+        owner: '63klabs',
+        repositoryType: 'package',
+        resolution: 'resolved',
+        namespace: null,
+        sections: 412,
+        ref: 'v1.3.17'
+      },
+      {
+        name: 'atlantis-mcp',
+        owner: '63klabs',
+        repositoryType: 'absent',
+        resolution: 'absent',
+        namespace: 'tools',
+        sections: 87,
+        ref: 'main'
+      }
+    ]);
 
-		expect(writtenItem.repositories).toHaveLength(2);
+    expect(writtenItem.repositories).toHaveLength(2);
 
-		const cacheData = writtenItem.repositories.find(r => r.name === 'cache-data');
-		expect(cacheData).toEqual({
-			name: 'cache-data',
-			owner: '63klabs',
-			repositoryType: 'package',
-			resolution: 'resolved',
-			namespace: null,
-			sections: 412,
-			ref: 'v1.3.17'
-		});
+    const cacheData = writtenItem.repositories.find(r => r.name === 'cache-data');
+    expect(cacheData).toEqual({
+      name: 'cache-data',
+      owner: '63klabs',
+      repositoryType: 'package',
+      resolution: 'resolved',
+      namespace: null,
+      sections: 412,
+      ref: 'v1.3.17'
+    });
 
-		const atlantisMcp = writtenItem.repositories.find(r => r.name === 'atlantis-mcp');
-		expect(atlantisMcp).toEqual({
-			name: 'atlantis-mcp',
-			owner: '63klabs',
-			repositoryType: 'absent',
-			resolution: 'absent',
-			namespace: 'tools',
-			sections: 87,
-			ref: 'main'
-		});
-	});
+    const atlantisMcp = writtenItem.repositories.find(r => r.name === 'atlantis-mcp');
+    expect(atlantisMcp).toEqual({
+      name: 'atlantis-mcp',
+      owner: '63klabs',
+      repositoryType: 'absent',
+      resolution: 'absent',
+      namespace: 'tools',
+      sections: 87,
+      ref: 'main'
+    });
+  });
 
-	it('normalizes missing per-repository fields to null/0 instead of leaving them undefined', async () => {
-		await writeCorpusManifest(TABLE, VERSION, [
-			{ name: 'partial-repo' }
-		]);
+  it('normalizes missing per-repository fields to null/0 instead of leaving them undefined', async () => {
+    await writeCorpusManifest(TABLE, VERSION, [
+      { name: 'partial-repo' }
+    ]);
 
-		expect(writtenItem.repositories[0]).toEqual({
-			name: 'partial-repo',
-			owner: null,
-			repositoryType: null,
-			resolution: null,
-			namespace: null,
-			sections: 0,
-			ref: null
-		});
-	});
+    expect(writtenItem.repositories[0]).toEqual({
+      name: 'partial-repo',
+      owner: null,
+      repositoryType: null,
+      resolution: null,
+      namespace: null,
+      sections: 0,
+      ref: null
+    });
+  });
 
-	it('writes a well-formed item with an empty repositories array', async () => {
-		await writeCorpusManifest(TABLE, VERSION, []);
+  it('writes a well-formed item with an empty repositories array', async () => {
+    await writeCorpusManifest(TABLE, VERSION, []);
 
-		expect(writtenItem.pk).toBe(`corpus:${VERSION}`);
-		expect(writtenItem.sk).toBe('manifest');
-		expect(writtenItem.repositories).toEqual([]);
-	});
+    expect(writtenItem.pk).toBe(`corpus:${VERSION}`);
+    expect(writtenItem.sk).toBe('manifest');
+    expect(writtenItem.repositories).toEqual([]);
+  });
 
-	it('carries a numeric TTL approximately 7 days out', async () => {
-		const before = Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60;
+  it('carries a numeric TTL approximately 7 days out', async () => {
+    const before = Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60;
 
-		await writeCorpusManifest(TABLE, VERSION, []);
+    await writeCorpusManifest(TABLE, VERSION, []);
 
-		expect(typeof writtenItem.ttl).toBe('number');
-		// Allow a small window for test execution time rather than asserting an exact value.
-		expect(writtenItem.ttl).toBeGreaterThanOrEqual(before - 5);
-		expect(writtenItem.ttl).toBeLessThanOrEqual(before + 5);
-	});
+    expect(typeof writtenItem.ttl).toBe('number');
+    // Allow a small window for test execution time rather than asserting an exact value.
+    expect(writtenItem.ttl).toBeGreaterThanOrEqual(before - 5);
+    expect(writtenItem.ttl).toBeLessThanOrEqual(before + 5);
+  });
 });

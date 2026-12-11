@@ -74,7 +74,7 @@ describe('Cross-Era Instructions Consistency', () => {
 
       // If these are byte-identical, the carrier must be calling the source
       expect(carrier).toBe(source);
-      
+
       // Additional validation: they should be the same reference if no
       // intermediate transformation occurs
       expect(typeof carrier).toBe('string');
@@ -98,7 +98,7 @@ describe('Cross-Era Instructions Consistency', () => {
       //
       // The test currently validates only the legacy carrier, but the same
       // assertion will be added for discoverResult() once it exists.
-      
+
       const instructions = buildInstructions();
       const legacyInstructions = initializeResult('test-id-8').result.instructions;
 

@@ -35,14 +35,14 @@ let docClient = null;
  * const result = await getDocClient().send(new GetCommand(params));
  */
 function getDocClient() {
-	if (!docClient) {
-		// >! Wrap the RAW DynamoDBClient, then build the document client from the wrapped
-		// >! instance, mirroring cache-data's AWS.classes.js. Do NOT also wrap the document
-		// >! client — that risks duplicate subsegments (Requirement 3.3).
-		const client = captureClient(new DynamoDBClient({}));
-		docClient = DynamoDBDocumentClient.from(client);
-	}
-	return docClient;
+  if (!docClient) {
+    // >! Wrap the RAW DynamoDBClient, then build the document client from the wrapped
+    // >! instance, mirroring cache-data's AWS.classes.js. Do NOT also wrap the document
+    // >! client — that risks duplicate subsegments (Requirement 3.3).
+    const client = captureClient(new DynamoDBClient({}));
+    docClient = DynamoDBDocumentClient.from(client);
+  }
+  return docClient;
 }
 
 /**
@@ -52,7 +52,7 @@ function getDocClient() {
  * @returns {void}
  */
 function setDocClient(client) {
-	docClient = client;
+  docClient = client;
 }
 
 /**
@@ -65,16 +65,16 @@ function setDocClient(client) {
  * // voucher: { pk: 'VOUCHER#SUMMER2025', targetTier: 'paid', ... }
  */
 async function getVoucher(code) {
-	try {
-		const result = await getDocClient().send(new GetCommand({
-			TableName: Config.settings().usersTable,
-			Key: { pk: `VOUCHER#${code}` }
-		}));
-		return result.Item || null;
-	} catch (error) {
-		DebugAndLog.error(`getVoucher error: ${error.message}`, error.stack);
-		throw error;
-	}
+  try {
+    const result = await getDocClient().send(new GetCommand({
+      TableName: Config.settings().usersTable,
+      Key: { pk: `VOUCHER#${code}` }
+    }));
+    return result.Item || null;
+  } catch (error) {
+    DebugAndLog.error(`getVoucher error: ${error.message}`, error.stack);
+    throw error;
+  }
 }
 
 /**
@@ -87,19 +87,19 @@ async function getVoucher(code) {
  * // updated: { currentUses: 5, ... }
  */
 async function incrementVoucherUses(code) {
-	try {
-		const result = await getDocClient().send(new UpdateCommand({
-			TableName: Config.settings().usersTable,
-			Key: { pk: `VOUCHER#${code}` },
-			UpdateExpression: 'SET currentUses = currentUses + :inc',
-			ExpressionAttributeValues: { ':inc': 1 },
-			ReturnValues: 'ALL_NEW'
-		}));
-		return result.Attributes;
-	} catch (error) {
-		DebugAndLog.error(`incrementVoucherUses error: ${error.message}`, error.stack);
-		throw error;
-	}
+  try {
+    const result = await getDocClient().send(new UpdateCommand({
+      TableName: Config.settings().usersTable,
+      Key: { pk: `VOUCHER#${code}` },
+      UpdateExpression: 'SET currentUses = currentUses + :inc',
+      ExpressionAttributeValues: { ':inc': 1 },
+      ReturnValues: 'ALL_NEW'
+    }));
+    return result.Attributes;
+  } catch (error) {
+    DebugAndLog.error(`incrementVoucherUses error: ${error.message}`, error.stack);
+    throw error;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -113,23 +113,23 @@ async function incrementVoucherUses(code) {
  * @private
  */
 class TestHarness {
-	/**
+  /**
 	 * Get access to internal functions and clients for testing purposes.
 	 * WARNING: This method is for testing only and should never be used in production.
 	 *
 	 * @returns {{docClient: DynamoDBDocumentClient}} Object containing internal clients
 	 * @private
 	 */
-	static getInternals() {
-		return {
-			docClient: getDocClient()
-		};
-	}
+  static getInternals() {
+    return {
+      docClient: getDocClient()
+    };
+  }
 }
 
 module.exports = {
-	getVoucher,
-	incrementVoucherUses,
-	setDocClient,
-	TestHarness
+  getVoucher,
+  incrementVoucherUses,
+  setDocClient,
+  TestHarness
 };

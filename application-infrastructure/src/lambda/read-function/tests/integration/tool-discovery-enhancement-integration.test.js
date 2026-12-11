@@ -26,7 +26,7 @@ describe('Tool Discovery Enhancement Integration Tests', () => {
     } catch (e) {
       // Module may not exist yet - that's OK for this test scaffolding
     }
-    
+
     try {
       const catalogModule = await import('../../utils/tool-catalog.js');
       buildToolCatalog = catalogModule.buildToolCatalog;
@@ -38,7 +38,7 @@ describe('Tool Discovery Enhancement Integration Tests', () => {
   describe('R2.4 - Catalog Single Sourcing', () => {
     it('should return byte-identical tool arrays for tools/list and list_tools', async () => {
       const negotiatedRevision = '2024-11-05';
-      
+
       // Call the catalog helper directly if it exists
       if (buildToolCatalog) {
         const catalogTools = buildToolCatalog({ protocolVersion: negotiatedRevision });
@@ -100,7 +100,7 @@ describe('Tool Discovery Enhancement Integration Tests', () => {
   describe('R2.4 - Catalog Merge Helper', () => {
     it('should use the single buildToolCatalog helper', async () => {
       const negotiatedRevision = '2024-11-05';
-      
+
       if (buildToolCatalog) {
         const catalogTools = buildToolCatalog({ protocolVersion: negotiatedRevision });
         expect(catalogTools).toBeInstanceOf(Array);

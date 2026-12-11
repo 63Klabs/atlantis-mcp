@@ -45,60 +45,60 @@ const { USER_NOT_FOUND_STATUS } = require('../utils/status-codes');
  * // result: { apiKey: 'atl_a1b2c3...', message: 'API key regenerated successfully' }
  */
 async function regenerateKey(email, cognitoSub) {
-	// >! Look up existing user record by email using GSI
-	const existingRecords = await UserDao.queryByEmail(email);
+  // >! Look up existing user record by email using GSI
+  const existingRecords = await UserDao.queryByEmail(email);
 
-	if (!existingRecords || existingRecords.length === 0) {
-		const error = new Error('User not found');
-		error.statusCode = USER_NOT_FOUND_STATUS;
-		throw error;
-	}
+  if (!existingRecords || existingRecords.length === 0) {
+    const error = new Error('User not found');
+    error.statusCode = USER_NOT_FOUND_STATUS;
+    throw error;
+  }
 
-	// >! Use the first matching record (one key per user)
-	const existingRecord = existingRecords[0];
+  // >! Use the first matching record (one key per user)
+  const existingRecord = existingRecords[0];
 
-	// >! Retrieve hash salt from CachedSsmParameter
-	const salt = await Config.settings().ssm.apiKeyHashSalt.getValue();
+  // >! Retrieve hash salt from CachedSsmParameter
+  const salt = await Config.settings().ssm.apiKeyHashSalt.getValue();
 
-	// >! Generate new API key and compute scrypt hash
-	const rawKey = generateApiKey();
-	const newKeyHash = hashApiKey(rawKey, salt);
+  // >! Generate new API key and compute scrypt hash
+  const rawKey = generateApiKey();
+  const newKeyHash = hashApiKey(rawKey, salt);
 
-	// >! Compute TTL: 120 days from now in Unix epoch seconds
-	const now = new Date();
-	const ttl = Math.floor(now.getTime() / 1000) + (120 * 24 * 60 * 60);
+  // >! Compute TTL: 120 days from now in Unix epoch seconds
+  const now = new Date();
+  const ttl = Math.floor(now.getTime() / 1000) + (120 * 24 * 60 * 60);
 
-	// >! Delete old key record
-	await UserDao.deleteUserRecord(existingRecord.pk);
+  // >! Delete old key record
+  await UserDao.deleteUserRecord(existingRecord.pk);
 
-	// >! Create new key record preserving email, tier, cognitoSub, tierExpiresAt (fallback attributes below)
-	const newRecord = {
-		pk: `KEY#${newKeyHash}`,
-		email: existingRecord.email,
-		tier: existingRecord.tier,
-		cognitoSub: existingRecord.cognitoSub,
-		createdAt: now.toISOString(),
-		ttl,
-		tierExpiresAt: existingRecord.tierExpiresAt || null
-	};
-	// >! Carry the remembered lower tier (spec 0-0-7-lapsed-tier-downgrade): without it, regenerating
-	// >! a key would discard what the user held before a higher voucher. Written only when present.
-	if (existingRecord.fallbackTier !== undefined && existingRecord.fallbackTier !== null) {
-		newRecord.fallbackTier = existingRecord.fallbackTier;
-		newRecord.fallbackExpiresAt = existingRecord.fallbackExpiresAt ?? null;
-	}
-	await UserDao.putUserRecord(newRecord);
+  // >! Create new key record preserving email, tier, cognitoSub, tierExpiresAt (fallback attributes below)
+  const newRecord = {
+    pk: `KEY#${newKeyHash}`,
+    email: existingRecord.email,
+    tier: existingRecord.tier,
+    cognitoSub: existingRecord.cognitoSub,
+    createdAt: now.toISOString(),
+    ttl,
+    tierExpiresAt: existingRecord.tierExpiresAt || null
+  };
+  // >! Carry the remembered lower tier (spec 0-0-7-lapsed-tier-downgrade): without it, regenerating
+  // >! a key would discard what the user held before a higher voucher. Written only when present.
+  if (existingRecord.fallbackTier !== undefined && existingRecord.fallbackTier !== null) {
+    newRecord.fallbackTier = existingRecord.fallbackTier;
+    newRecord.fallbackExpiresAt = existingRecord.fallbackExpiresAt ?? null;
+  }
+  await UserDao.putUserRecord(newRecord);
 
-	// >! Update Cognito custom:api_key with new hash
-	await CognitoService.updateUserAttributes(cognitoSub, [
-		{ Name: 'custom:api_key', Value: newKeyHash }
-	]);
+  // >! Update Cognito custom:api_key with new hash
+  await CognitoService.updateUserAttributes(cognitoSub, [
+    { Name: 'custom:api_key', Value: newKeyHash }
+  ]);
 
-	// >! Return new raw key (shown to user once)
-	return {
-		apiKey: rawKey,
-		message: 'API key regenerated successfully'
-	};
+  // >! Return new raw key (shown to user once)
+  return {
+    apiKey: rawKey,
+    message: 'API key regenerated successfully'
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -112,7 +112,7 @@ async function regenerateKey(email, cognitoSub) {
  * @private
  */
 class TestHarness {
-	/**
+  /**
 	 * Get access to internal functions for testing purposes.
 	 * WARNING: This method is for testing only and should never be used in production.
 	 *
@@ -123,14 +123,14 @@ class TestHarness {
 	 * const { TestHarness } = require('../services/key-regenerate');
 	 * const { regenerateKey } = TestHarness.getInternals();
 	 */
-	static getInternals() {
-		return {
-			regenerateKey
-		};
-	}
+  static getInternals() {
+    return {
+      regenerateKey
+    };
+  }
 }
 
 module.exports = {
-	regenerateKey,
-	TestHarness
+  regenerateKey,
+  TestHarness
 };

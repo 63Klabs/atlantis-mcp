@@ -32,7 +32,7 @@ const { USER_NOT_FOUND_STATUS } = require('../utils/status-codes');
  */
 class VoucherRedeemController {
 
-	/**
+  /**
 	 * Handle POST /mcp/auth/voucher/redeem request.
 	 *
 	 * Validates the JWT from the Authorization header, parses the
@@ -55,67 +55,67 @@ class VoucherRedeemController {
 	 * // On 409: response status 409, body = { error: 'Your account changed while the voucher was being applied. Please try again.' }
 	 * // On 500: response status 500, body = { error: 'Internal server error' }
 	 */
-	static async post(props, response) {
-		const timer = new Timer('VoucherRedeemController.post', true);
-		try {
-			// >! Validate JWT — throws { statusCode: 401 } on failure
-			const userPoolId = await Config.settings().cognito.userPoolId.getValue();
-			const jwtPayload = await validateJwt(props, userPoolId);
+  static async post(props, response) {
+    const timer = new Timer('VoucherRedeemController.post', true);
+    try {
+      // >! Validate JWT — throws { statusCode: 401 } on failure
+      const userPoolId = await Config.settings().cognito.userPoolId.getValue();
+      const jwtPayload = await validateJwt(props, userPoolId);
 
-			// >! Parse voucher code from request body
-			// >! Check both bodyPayload (clientRequest.getProps() output) and body (raw event)
-			let voucherCode;
-			try {
-				const rawBody = props.bodyPayload || props.body;
-				const body = typeof rawBody === 'string'
-					? JSON.parse(rawBody || '{}')
-					: (rawBody || {});
-				voucherCode = body.code;
-			} catch (parseError) {
-				response.setStatusCode(400);
-				response.setBody({ error: 'Voucher code is required' });
-				return;
-			}
+      // >! Parse voucher code from request body
+      // >! Check both bodyPayload (clientRequest.getProps() output) and body (raw event)
+      let voucherCode;
+      try {
+        const rawBody = props.bodyPayload || props.body;
+        const body = typeof rawBody === 'string'
+          ? JSON.parse(rawBody || '{}')
+          : (rawBody || {});
+        voucherCode = body.code;
+      } catch (parseError) {
+        response.setStatusCode(400);
+        response.setBody({ error: 'Voucher code is required' });
+        return;
+      }
 
-			if (!voucherCode) {
-				response.setStatusCode(400);
-				response.setBody({ error: 'Voucher code is required' });
-				return;
-			}
+      if (!voucherCode) {
+        response.setStatusCode(400);
+        response.setBody({ error: 'Voucher code is required' });
+        return;
+      }
 
-			// >! Delegate to service layer for business logic
-			const result = await VoucherRedeemService.redeemVoucher(
-				voucherCode,
-				jwtPayload.email,
-				jwtPayload.sub
-			);
+      // >! Delegate to service layer for business logic
+      const result = await VoucherRedeemService.redeemVoucher(
+        voucherCode,
+        jwtPayload.email,
+        jwtPayload.sub
+      );
 
-			response.setStatusCode(200);
-			response.setBody(result);
-		} catch (error) {
-			if (error.statusCode === 401) {
-				response.setStatusCode(401);
-				response.setBody({ error: 'Unauthorized' });
-			} else if (error.statusCode === 400) {
-				response.setStatusCode(400);
-				response.setBody({ error: error.message });
-			} else if (error.statusCode === 409) {
-				// >! Expected outcome of a concurrent change to the user record: not logged as an error
-				response.setStatusCode(409);
-				response.setBody({ error: error.message });
-			} else if (error.statusCode === USER_NOT_FOUND_STATUS) {
-				response.setStatusCode(USER_NOT_FOUND_STATUS);
-				response.setBody({ error: 'User not found' });
-			} else {
-				// >! Log full error for debugging but return sanitized error to client
-				DebugAndLog.error(`VoucherRedeemController.post error: ${error.message}`, error.stack);
-				response.setStatusCode(500);
-				response.setBody({ error: 'Internal server error' });
-			}
-		} finally {
-			timer.stop();
-		}
-	}
+      response.setStatusCode(200);
+      response.setBody(result);
+    } catch (error) {
+      if (error.statusCode === 401) {
+        response.setStatusCode(401);
+        response.setBody({ error: 'Unauthorized' });
+      } else if (error.statusCode === 400) {
+        response.setStatusCode(400);
+        response.setBody({ error: error.message });
+      } else if (error.statusCode === 409) {
+        // >! Expected outcome of a concurrent change to the user record: not logged as an error
+        response.setStatusCode(409);
+        response.setBody({ error: error.message });
+      } else if (error.statusCode === USER_NOT_FOUND_STATUS) {
+        response.setStatusCode(USER_NOT_FOUND_STATUS);
+        response.setBody({ error: 'User not found' });
+      } else {
+        // >! Log full error for debugging but return sanitized error to client
+        DebugAndLog.error(`VoucherRedeemController.post error: ${error.message}`, error.stack);
+        response.setStatusCode(500);
+        response.setBody({ error: 'Internal server error' });
+      }
+    } finally {
+      timer.stop();
+    }
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -129,7 +129,7 @@ class VoucherRedeemController {
  * @private
  */
 class TestHarness {
-	/**
+  /**
 	 * Get access to internal classes for testing purposes.
 	 * WARNING: This method is for testing only and should never be used in production.
 	 *
@@ -140,11 +140,11 @@ class TestHarness {
 	 * const { TestHarness } = require('../controllers/voucher-redeem');
 	 * const { VoucherRedeemController } = TestHarness.getInternals();
 	 */
-	static getInternals() {
-		return {
-			VoucherRedeemController
-		};
-	}
+  static getInternals() {
+    return {
+      VoucherRedeemController
+    };
+  }
 }
 
 module.exports = VoucherRedeemController;

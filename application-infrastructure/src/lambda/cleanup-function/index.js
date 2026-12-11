@@ -39,7 +39,7 @@ let cachedUserPoolId = null;
  * resetCache();
  */
 function resetCache() {
-	cachedUserPoolId = null;
+  cachedUserPoolId = null;
 }
 
 /**
@@ -54,18 +54,18 @@ function resetCache() {
  * // Returns e.g. 'us-east-1_AbCdEfGhI'
  */
 async function getCachedUserPoolId() {
-	if (cachedUserPoolId) {
-		return cachedUserPoolId;
-	}
+  if (cachedUserPoolId) {
+    return cachedUserPoolId;
+  }
 
-	const paramName = process.env.PARAM_STORE_PATH + 'app-stack/Mcp_CognitoUserPoolId';
-	const result = await ssmClient.send(new GetParameterCommand({
-		Name: paramName,
-		WithDecryption: false
-	}));
+  const paramName = process.env.PARAM_STORE_PATH + 'app-stack/Mcp_CognitoUserPoolId';
+  const result = await ssmClient.send(new GetParameterCommand({
+    Name: paramName,
+    WithDecryption: false
+  }));
 
-	cachedUserPoolId = result.Parameter.Value;
-	return cachedUserPoolId;
+  cachedUserPoolId = result.Parameter.Value;
+  return cachedUserPoolId;
 }
 
 /* ------------------------------------------------------------------ */
@@ -93,17 +93,17 @@ async function getCachedUserPoolId() {
  * isTtlDeletion(record); // false (application deletion)
  */
 function isTtlDeletion(record) {
-	const isRemove = record.eventName === 'REMOVE';
-	const isTtlPrincipal = record.userIdentity?.principalId === 'dynamodb.amazonaws.com';
-	const result = isRemove && isTtlPrincipal;
+  const isRemove = record.eventName === 'REMOVE';
+  const isTtlPrincipal = record.userIdentity?.principalId === 'dynamodb.amazonaws.com';
+  const result = isRemove && isTtlPrincipal;
 
-	if (result) {
-		console.info('TTL deletion detected', { eventName: record.eventName, principalId: record.userIdentity?.principalId });
-	} else {
-		console.info('Record skipped (not TTL deletion)', { eventName: record.eventName, principalId: record.userIdentity?.principalId });
-	}
+  if (result) {
+    console.info('TTL deletion detected', { eventName: record.eventName, principalId: record.userIdentity?.principalId });
+  } else {
+    console.info('Record skipped (not TTL deletion)', { eventName: record.eventName, principalId: record.userIdentity?.principalId });
+  }
 
-	return result;
+  return result;
 }
 
 /**
@@ -138,20 +138,20 @@ function isTtlDeletion(record) {
  * isUserRecord(record); // false (non-user record)
  */
 function isUserRecord(record) {
-	const pk = record.dynamodb?.OldImage?.pk?.S;
-	const cognitoSub = record.dynamodb?.OldImage?.cognitoSub?.S;
+  const pk = record.dynamodb?.OldImage?.pk?.S;
+  const cognitoSub = record.dynamodb?.OldImage?.cognitoSub?.S;
 
-	if (!pk || !pk.startsWith('KEY#')) {
-		console.debug('Skipped non-user record', { pk: pk || '(missing)' });
-		return false;
-	}
+  if (!pk || !pk.startsWith('KEY#')) {
+    console.debug('Skipped non-user record', { pk: pk || '(missing)' });
+    return false;
+  }
 
-	if (!cognitoSub) {
-		console.warn('User record missing cognitoSub', { pk });
-		return false;
-	}
+  if (!cognitoSub) {
+    console.warn('User record missing cognitoSub', { pk });
+    return false;
+  }
 
-	return true;
+  return true;
 }
 
 /* ------------------------------------------------------------------ */
@@ -174,27 +174,27 @@ function isUserRecord(record) {
  * // result.success === true (user deleted or already gone)
  */
 async function deleteOrphanedUser(cognitoSub, userPoolId) {
-	try {
-		await cognitoClient.send(new AdminDeleteUserCommand({
-			UserPoolId: userPoolId,
-			Username: cognitoSub
-		}));
+  try {
+    await cognitoClient.send(new AdminDeleteUserCommand({
+      UserPoolId: userPoolId,
+      Username: cognitoSub
+    }));
 
-		console.info('Cognito user deleted successfully', { cognitoSub });
-		return { success: true };
-	} catch (error) {
-		if (error.name === 'UserNotFoundException') {
-			console.warn('Cognito user already deleted (UserNotFoundException)', { cognitoSub });
-			return { success: true };
-		}
+    console.info('Cognito user deleted successfully', { cognitoSub });
+    return { success: true };
+  } catch (error) {
+    if (error.name === 'UserNotFoundException') {
+      console.warn('Cognito user already deleted (UserNotFoundException)', { cognitoSub });
+      return { success: true };
+    }
 
-		console.error('Failed to delete Cognito user', {
-			cognitoSub,
-			errorName: error.name,
-			errorMessage: error.message
-		});
-		return { success: false };
-	}
+    console.error('Failed to delete Cognito user', {
+      cognitoSub,
+      errorName: error.name,
+      errorMessage: error.message
+    });
+    return { success: false };
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -233,75 +233,75 @@ async function deleteOrphanedUser(cognitoSub, userPoolId) {
  * // result = { batchItemFailures: [] } (all succeeded)
  */
 async function handler(event) {
-	const batchItemFailures = [];
-	const records = event?.Records;
+  const batchItemFailures = [];
+  const records = event?.Records;
 
-	if (!records || !Array.isArray(records) || records.length === 0) {
-		console.info('No records to process', { hasRecords: !!records, isArray: Array.isArray(records) });
-		return { batchItemFailures };
-	}
+  if (!records || !Array.isArray(records) || records.length === 0) {
+    console.info('No records to process', { hasRecords: !!records, isArray: Array.isArray(records) });
+    return { batchItemFailures };
+  }
 
-	// >! Retrieve User Pool ID from SSM before processing records
-	// >! If SSM fails, report ALL records as failed so they are retried
-	let userPoolId;
-	try {
-		userPoolId = await getCachedUserPoolId();
-	} catch (error) {
-		console.error('Failed to retrieve User Pool ID from SSM', {
-			errorName: error.name,
-			errorMessage: error.message
-		});
+  // >! Retrieve User Pool ID from SSM before processing records
+  // >! If SSM fails, report ALL records as failed so they are retried
+  let userPoolId;
+  try {
+    userPoolId = await getCachedUserPoolId();
+  } catch (error) {
+    console.error('Failed to retrieve User Pool ID from SSM', {
+      errorName: error.name,
+      errorMessage: error.message
+    });
 
-		for (const record of records) {
-			const sequenceNumber = record.dynamodb?.SequenceNumber;
-			if (sequenceNumber) {
-				batchItemFailures.push({ itemIdentifier: sequenceNumber });
-			}
-		}
+    for (const record of records) {
+      const sequenceNumber = record.dynamodb?.SequenceNumber;
+      if (sequenceNumber) {
+        batchItemFailures.push({ itemIdentifier: sequenceNumber });
+      }
+    }
 
-		return { batchItemFailures };
-	}
+    return { batchItemFailures };
+  }
 
-	for (const record of records) {
-		try {
-			// >! Guard against undefined/null records in the array
-			if (!record || typeof record !== 'object') {
-				continue;
-			}
+  for (const record of records) {
+    try {
+      // >! Guard against undefined/null records in the array
+      if (!record || typeof record !== 'object') {
+        continue;
+      }
 
-			if (!isTtlDeletion(record)) {
-				continue;
-			}
+      if (!isTtlDeletion(record)) {
+        continue;
+      }
 
-			if (!isUserRecord(record)) {
-				continue;
-			}
+      if (!isUserRecord(record)) {
+        continue;
+      }
 
-			const cognitoSub = record.dynamodb.OldImage.cognitoSub.S;
-			const result = await deleteOrphanedUser(cognitoSub, userPoolId);
+      const cognitoSub = record.dynamodb.OldImage.cognitoSub.S;
+      const result = await deleteOrphanedUser(cognitoSub, userPoolId);
 
-			if (!result.success) {
-				const sequenceNumber = record.dynamodb?.SequenceNumber;
-				if (sequenceNumber) {
-					batchItemFailures.push({ itemIdentifier: sequenceNumber });
-				}
-			}
-		} catch (error) {
-			// >! Catch unexpected errors to prevent unhandled exceptions
-			console.error('Unexpected error processing record', {
-				errorName: error.name,
-				errorMessage: error.message,
-				sequenceNumber: record?.dynamodb?.SequenceNumber
-			});
+      if (!result.success) {
+        const sequenceNumber = record.dynamodb?.SequenceNumber;
+        if (sequenceNumber) {
+          batchItemFailures.push({ itemIdentifier: sequenceNumber });
+        }
+      }
+    } catch (error) {
+      // >! Catch unexpected errors to prevent unhandled exceptions
+      console.error('Unexpected error processing record', {
+        errorName: error.name,
+        errorMessage: error.message,
+        sequenceNumber: record?.dynamodb?.SequenceNumber
+      });
 
-			const sequenceNumber = record?.dynamodb?.SequenceNumber;
-			if (sequenceNumber) {
-				batchItemFailures.push({ itemIdentifier: sequenceNumber });
-			}
-		}
-	}
+      const sequenceNumber = record?.dynamodb?.SequenceNumber;
+      if (sequenceNumber) {
+        batchItemFailures.push({ itemIdentifier: sequenceNumber });
+      }
+    }
+  }
 
-	return { batchItemFailures };
+  return { batchItemFailures };
 }
 
 /* ------------------------------------------------------------------ */
@@ -315,7 +315,7 @@ async function handler(event) {
  * @private
  */
 class TestHarness {
-	/**
+  /**
 	 * Get access to internal functions for testing purposes.
 	 * WARNING: This method is for testing only and should never be used in production.
 	 *
@@ -326,15 +326,15 @@ class TestHarness {
 	 * const { TestHarness } = require('./index');
 	 * const { isTtlDeletion, isUserRecord, getCachedUserPoolId, deleteOrphanedUser, resetCache } = TestHarness.getInternals();
 	 */
-	static getInternals() {
-		return {
-			isTtlDeletion,
-			isUserRecord,
-			getCachedUserPoolId,
-			deleteOrphanedUser,
-			resetCache
-		};
-	}
+  static getInternals() {
+    return {
+      isTtlDeletion,
+      isUserRecord,
+      getCachedUserPoolId,
+      deleteOrphanedUser,
+      resetCache
+    };
+  }
 }
 
 module.exports = { handler, TestHarness };

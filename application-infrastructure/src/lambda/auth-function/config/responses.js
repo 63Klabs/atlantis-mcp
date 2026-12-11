@@ -15,16 +15,16 @@
  * @type {Object}
  */
 const responses = {
-	settings: {
-		errorExpirationInSeconds: 0,
-		routeExpirationInSeconds: 0,
-		externalRequestHeadroomInMs: 8000,
-	},
-	jsonResponses: {},
-	htmlResponses: {},
-	xmlResponses: {},
-	rssResponses: {},
-	textResponses: {},
+  settings: {
+    errorExpirationInSeconds: 0,
+    routeExpirationInSeconds: 0,
+    externalRequestHeadroomInMs: 8000,
+  },
+  jsonResponses: {},
+  htmlResponses: {},
+  xmlResponses: {},
+  rssResponses: {},
+  textResponses: {},
 };
 
 module.exports = responses;

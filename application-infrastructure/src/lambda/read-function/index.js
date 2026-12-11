@@ -10,7 +10,7 @@
  *
  * The handler performs cold start initialization via Config.init() and delegates
  * request routing to the Routes module.
- * 
+ *
  * Uncaught errors are handled within try/catch/finally to provide logs and
  * error messages back to the client.
  *
@@ -38,16 +38,16 @@ Config.init(); // >! we will await completion in the handler
  *
  * This function is invoked by API Gateway for all incoming MCP requests.
  * It performs the following operations in order:
- * 
+ *
  * 1. Cold Start Initialization:
  *    - Waits for Config.promise() to ensure Config.init() completed
  *    - Calls Config.prime() to pre-populate caches
  *    - Logs cold start timing (only on first invocation)
- * 
+ *
  * 2. Request Parsing:
  *    - Creates a ClientRequest from the event and context
  *    - Creates a Response linked to the ClientRequest
- * 
+ *
  * 2a. Origin Protection (only when CACHE_DATA_INGRESS_SECRET_NAME is set):
  *    - Refuses a request cache-data did not verify as coming from the distribution
  *    - Returns 401 (Cache-Control: no-store) before auth, rate limiting, or routing
@@ -56,17 +56,17 @@ Config.init(); // >! we will await completion in the handler
  *    - Checks rate limits using Config.settings().rateLimits
  *    - Returns 429 Too Many Requests if limit exceeded
  *    - Adds rate limit headers to the Response
- * 
+ *
  * 4. Request Processing:
  *    - Delegates to Routes.process() for tool routing
  *    - Routes populates the shared Response instance
  *    - Calls response.finalize() once to produce the API Gateway response
- * 
+ *
  * 5. Error Handling:
  *    - Catches and logs all errors with context
  *    - Reuses existing Response if available, otherwise creates standalone
  *    - Returns sanitized error responses to clients
- * 
+ *
  * @async
  * @param {Object} event - API Gateway event object
  * @param {Object} event.body - Request body (JSON string)
@@ -94,7 +94,7 @@ Config.init(); // >! we will await completion in the handler
  *     identity: { sourceIp: '192.168.1.1' }
  *   }
  * };
- * 
+ *
  * const response = await handler(event, context);
  * // First invocation: Config.init() runs, cold start logged
  * // Returns: {
@@ -123,10 +123,10 @@ exports.handler = async (event, context) => {
     // >! Ensure Cold Start init is done and primed (all async complete) before continuing.
     // >! If this is a cold start, we may need to wait
     // >! If this is not a cold start then all promises will have already been resolved previously and we will move on
-		await Config.promise(); // >! makes sure general config init is complete
-		await Config.prime(); // >! makes sure all prime tasks (tasks that need to be completed AFTER init but BEFORE handler) are completed
-		// >! If the cold start init timer is running, stop it and log. This won't run again until next cold start
-		if (coldStartInitTimer.isRunning()) { DebugAndLog.log(coldStartInitTimer.stop(),"COLDSTART"); }
+    await Config.promise(); // >! makes sure general config init is complete
+    await Config.prime(); // >! makes sure all prime tasks (tasks that need to be completed AFTER init but BEFORE handler) are completed
+    // >! If the cold start init timer is running, stop it and log. This won't run again until next cold start
+    if (coldStartInitTimer.isRunning()) { DebugAndLog.log(coldStartInitTimer.stop(),"COLDSTART"); }
     // >! Now that we have verified that all cold start tasks have completed we can continue handling the request
 
     // >! Create ClientRequest and Response from event/context
@@ -202,7 +202,7 @@ exports.handler = async (event, context) => {
 
     // >! Return sanitized error response to client
     // >! Don't expose internal implementation details
-		DebugAndLog.error(`Unhandled Execution Error in Handler  Error: ${error.message}`, error.stack);
+    DebugAndLog.error(`Unhandled Execution Error in Handler  Error: ${error.message}`, error.stack);
 
     // >! Reuse existing Response if available (linked to ClientRequest for logging)
     // >! Otherwise create standalone Response for error
@@ -212,11 +212,11 @@ exports.handler = async (event, context) => {
       response.setStatusCode(500);
     }
     response.addHeader('X-Request-Id', requestId);
-		response.addHeader('X-MCP-Version', '1.0');
-		response.setBody({
-			message: 'Error initializing request - 1701-D',
+    response.addHeader('X-MCP-Version', '1.0');
+    response.setBody({
+      message: 'Error initializing request - 1701-D',
       requestId: requestId
-		});
+    });
     return response.finalize();
   }
 };

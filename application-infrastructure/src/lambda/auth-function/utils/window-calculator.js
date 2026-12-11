@@ -30,7 +30,7 @@ const crypto = require('crypto');
  * convertFromMinutesToMilli(5); // 300000
  */
 function convertFromMinutesToMilli(minutes) {
-	return minutes * 60 * 1000;
+  return minutes * 60 * 1000;
 }
 
 /**
@@ -46,7 +46,7 @@ function convertFromMinutesToMilli(minutes) {
  * convertFromMilliToMinutes(300001); // 6
  */
 function convertFromMilliToMinutes(milliSeconds) {
-	return Math.ceil(milliSeconds / (60 * 1000));
+  return Math.ceil(milliSeconds / (60 * 1000));
 }
 
 /* ------------------------------------------------------------------ */
@@ -69,12 +69,12 @@ function convertFromMilliToMinutes(milliSeconds) {
  * const resetMinutes = nextIntervalInMinutes(60); // next top-of-hour
  */
 function nextIntervalInMinutes(intervalInMinutes) {
-	let timestampInMinutes = convertFromMilliToMinutes(Date.now());
-	let date = new Date(convertFromMinutesToMilli(timestampInMinutes));
-	let coeff = convertFromMinutesToMilli(intervalInMinutes);
-	let rounded = new Date(Math.ceil(date.getTime() / coeff) * coeff);
-	let nextInMinutes = convertFromMilliToMinutes(rounded.getTime());
-	return nextInMinutes;
+  let timestampInMinutes = convertFromMilliToMinutes(Date.now());
+  let date = new Date(convertFromMinutesToMilli(timestampInMinutes));
+  let coeff = convertFromMinutesToMilli(intervalInMinutes);
+  let rounded = new Date(Math.ceil(date.getTime() / coeff) * coeff);
+  let nextInMinutes = convertFromMilliToMinutes(rounded.getTime());
+  return nextInMinutes;
 }
 
 /**
@@ -93,9 +93,9 @@ function nextIntervalInMinutes(intervalInMinutes) {
  * // resetTimeMinutes: end of current 60-minute window (next boundary)
  */
 function computeWindowBoundaries(windowInMinutes) {
-	const resetTimeMinutes = nextIntervalInMinutes(windowInMinutes);
-	const windowStartMinutes = resetTimeMinutes - windowInMinutes;
-	return { windowStartMinutes, resetTimeMinutes };
+  const resetTimeMinutes = nextIntervalInMinutes(windowInMinutes);
+  const windowStartMinutes = resetTimeMinutes - windowInMinutes;
+  return { windowStartMinutes, resetTimeMinutes };
 }
 
 /* ------------------------------------------------------------------ */
@@ -119,11 +119,11 @@ function computeWindowBoundaries(windowInMinutes) {
  * // pk: '3f2a...' (64 hex chars)
  */
 function computeSessionKey(cognitoSub, windowStartMinutes, salt) {
-	// >! Use crypto.createHash for SHA-256 — same algorithm as Read Lambda's hashClientIdentifier
-	return crypto
-		.createHash('sha256')
-		.update(`${cognitoSub}${windowStartMinutes}${salt}`)
-		.digest('hex');
+  // >! Use crypto.createHash for SHA-256 — same algorithm as Read Lambda's hashClientIdentifier
+  return crypto
+    .createHash('sha256')
+    .update(`${cognitoSub}${windowStartMinutes}${salt}`)
+    .digest('hex');
 }
 
 /* ------------------------------------------------------------------ */
@@ -137,7 +137,7 @@ function computeSessionKey(cognitoSub, windowStartMinutes, salt) {
  * @private
  */
 class TestHarness {
-	/**
+  /**
 	 * Get access to internal functions for testing purposes.
 	 * WARNING: This method is for testing only and should never be used in production.
 	 *
@@ -148,19 +148,19 @@ class TestHarness {
 	 * const { TestHarness } = require('../utils/window-calculator');
 	 * const { computeWindowBoundaries, computeSessionKey, nextIntervalInMinutes } = TestHarness.getInternals();
 	 */
-	static getInternals() {
-		return {
-			computeWindowBoundaries,
-			computeSessionKey,
-			nextIntervalInMinutes,
-			convertFromMinutesToMilli,
-			convertFromMilliToMinutes
-		};
-	}
+  static getInternals() {
+    return {
+      computeWindowBoundaries,
+      computeSessionKey,
+      nextIntervalInMinutes,
+      convertFromMinutesToMilli,
+      convertFromMilliToMinutes
+    };
+  }
 }
 
 module.exports = {
-	computeWindowBoundaries,
-	computeSessionKey,
-	TestHarness
+  computeWindowBoundaries,
+  computeSessionKey,
+  TestHarness
 };

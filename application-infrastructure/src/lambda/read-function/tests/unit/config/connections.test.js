@@ -28,19 +28,19 @@ process.env.PARAM_STORE_PATH = '/test/';
 const mockIsProduction = jest.fn().mockReturnValue(false);
 
 jest.mock('@63klabs/cache-data', () => ({
-	tools: {
-		DebugAndLog: {
-			isProduction: (...args) => mockIsProduction(...args),
-			log: jest.fn(),
-			error: jest.fn(),
-			warn: jest.fn(),
-			info: jest.fn(),
-			debug: jest.fn()
-		},
-		CachedSsmParameter: jest.fn().mockImplementation(() => ({
-			getValue: jest.fn().mockResolvedValue('mock-value')
-		}))
-	}
+  tools: {
+    DebugAndLog: {
+      isProduction: (...args) => mockIsProduction(...args),
+      log: jest.fn(),
+      error: jest.fn(),
+      warn: jest.fn(),
+      info: jest.fn(),
+      debug: jest.fn()
+    },
+    CachedSsmParameter: jest.fn().mockImplementation(() => ({
+      getValue: jest.fn().mockResolvedValue('mock-value')
+    }))
+  }
 }));
 
 /**
@@ -53,24 +53,24 @@ jest.mock('@63klabs/cache-data', () => ({
  * @returns {Array<Object>} The connections array for that environment
  */
 function loadConnectionsForEnv(isProd) {
-	mockIsProduction.mockReturnValue(isProd);
-	jest.resetModules();
-	jest.doMock('@63klabs/cache-data', () => ({
-		tools: {
-			DebugAndLog: {
-				isProduction: (...args) => mockIsProduction(...args),
-				log: jest.fn(),
-				error: jest.fn(),
-				warn: jest.fn(),
-				info: jest.fn(),
-				debug: jest.fn()
-			},
-			CachedSsmParameter: jest.fn().mockImplementation(() => ({
-				getValue: jest.fn().mockResolvedValue('mock-value')
-			}))
-		}
-	}));
-	return require('../../../config/connections');
+  mockIsProduction.mockReturnValue(isProd);
+  jest.resetModules();
+  jest.doMock('@63klabs/cache-data', () => ({
+    tools: {
+      DebugAndLog: {
+        isProduction: (...args) => mockIsProduction(...args),
+        log: jest.fn(),
+        error: jest.fn(),
+        warn: jest.fn(),
+        info: jest.fn(),
+        debug: jest.fn()
+      },
+      CachedSsmParameter: jest.fn().mockImplementation(() => ({
+        getValue: jest.fn().mockResolvedValue('mock-value')
+      }))
+    }
+  }));
+  return require('../../../config/connections');
 }
 
 /**
@@ -82,86 +82,86 @@ function loadConnectionsForEnv(isProd) {
  * @returns {Object|undefined} The cache profile object
  */
 function findCacheProfile(connections, connName, profileName) {
-	const conn = connections.find(c => c.name === connName);
-	if (!conn) return undefined;
-	return conn.cache.find(p => p.profile === profileName);
+  const conn = connections.find(c => c.name === connName);
+  if (!conn) return undefined;
+  return conn.cache.find(p => p.profile === profileName);
 }
 
 describe('config/connections - s3-agent-assets', () => {
 
-	let prodConnections;
-	let nonProdConnections;
+  let prodConnections;
+  let nonProdConnections;
 
-	beforeAll(() => {
-		nonProdConnections = loadConnectionsForEnv(false);
-		prodConnections = loadConnectionsForEnv(true);
-	});
+  beforeAll(() => {
+    nonProdConnections = loadConnectionsForEnv(false);
+    prodConnections = loadConnectionsForEnv(true);
+  });
 
-	afterAll(() => {
-		jest.resetModules();
-	});
+  afterAll(() => {
+    jest.resetModules();
+  });
 
-	describe('connection and cache profile shape (Req 8.1)', () => {
-		test('should have a connection named s3-agent-assets', () => {
-			const conn = nonProdConnections.find(c => c.name === 's3-agent-assets');
-			expect(conn).toBeDefined();
-		});
+  describe('connection and cache profile shape (Req 8.1)', () => {
+    test('should have a connection named s3-agent-assets', () => {
+      const conn = nonProdConnections.find(c => c.name === 's3-agent-assets');
+      expect(conn).toBeDefined();
+    });
 
-		test('should expose exactly an assets-list and an asset-detail cache profile', () => {
-			const conn = nonProdConnections.find(c => c.name === 's3-agent-assets');
-			const profileNames = conn.cache.map(p => p.profile);
-			expect(profileNames).toEqual(expect.arrayContaining(['assets-list', 'asset-detail']));
-			expect(profileNames.length).toBe(2);
-		});
+    test('should expose exactly an assets-list and an asset-detail cache profile', () => {
+      const conn = nonProdConnections.find(c => c.name === 's3-agent-assets');
+      const profileNames = conn.cache.map(p => p.profile);
+      expect(profileNames).toEqual(expect.arrayContaining(['assets-list', 'asset-detail']));
+      expect(profileNames.length).toBe(2);
+    });
 
-		test('assets-list defaultExpirationInSeconds should be a number', () => {
-			const profile = findCacheProfile(nonProdConnections, 's3-agent-assets', 'assets-list');
-			expect(profile).toBeDefined();
-			expect(typeof profile.defaultExpirationInSeconds).toBe('number');
-			expect(Number.isNaN(profile.defaultExpirationInSeconds)).toBe(false);
-		});
+    test('assets-list defaultExpirationInSeconds should be a number', () => {
+      const profile = findCacheProfile(nonProdConnections, 's3-agent-assets', 'assets-list');
+      expect(profile).toBeDefined();
+      expect(typeof profile.defaultExpirationInSeconds).toBe('number');
+      expect(Number.isNaN(profile.defaultExpirationInSeconds)).toBe(false);
+    });
 
-		test('asset-detail defaultExpirationInSeconds should be a number', () => {
-			const profile = findCacheProfile(nonProdConnections, 's3-agent-assets', 'asset-detail');
-			expect(profile).toBeDefined();
-			expect(typeof profile.defaultExpirationInSeconds).toBe('number');
-			expect(Number.isNaN(profile.defaultExpirationInSeconds)).toBe(false);
-		});
-	});
+    test('asset-detail defaultExpirationInSeconds should be a number', () => {
+      const profile = findCacheProfile(nonProdConnections, 's3-agent-assets', 'asset-detail');
+      expect(profile).toBeDefined();
+      expect(typeof profile.defaultExpirationInSeconds).toBe('number');
+      expect(Number.isNaN(profile.defaultExpirationInSeconds)).toBe(false);
+    });
+  });
 
-	describe('production TTLs are >= 3600 seconds (Req 8.4)', () => {
-		test('assets-list production TTL should be >= 3600', () => {
-			const profile = findCacheProfile(prodConnections, 's3-agent-assets', 'assets-list');
-			expect(profile.defaultExpirationInSeconds).toBeGreaterThanOrEqual(3600);
-		});
+  describe('production TTLs are >= 3600 seconds (Req 8.4)', () => {
+    test('assets-list production TTL should be >= 3600', () => {
+      const profile = findCacheProfile(prodConnections, 's3-agent-assets', 'assets-list');
+      expect(profile.defaultExpirationInSeconds).toBeGreaterThanOrEqual(3600);
+    });
 
-		test('asset-detail production TTL should be >= 3600', () => {
-			const profile = findCacheProfile(prodConnections, 's3-agent-assets', 'asset-detail');
-			expect(profile.defaultExpirationInSeconds).toBeGreaterThanOrEqual(3600);
-		});
-	});
+    test('asset-detail production TTL should be >= 3600', () => {
+      const profile = findCacheProfile(prodConnections, 's3-agent-assets', 'asset-detail');
+      expect(profile.defaultExpirationInSeconds).toBeGreaterThanOrEqual(3600);
+    });
+  });
 
-	describe('test TTLs are <= 300 seconds and below production TTLs (Req 8.5)', () => {
-		test('assets-list test TTL should be <= 300', () => {
-			const profile = findCacheProfile(nonProdConnections, 's3-agent-assets', 'assets-list');
-			expect(profile.defaultExpirationInSeconds).toBeLessThanOrEqual(300);
-		});
+  describe('test TTLs are <= 300 seconds and below production TTLs (Req 8.5)', () => {
+    test('assets-list test TTL should be <= 300', () => {
+      const profile = findCacheProfile(nonProdConnections, 's3-agent-assets', 'assets-list');
+      expect(profile.defaultExpirationInSeconds).toBeLessThanOrEqual(300);
+    });
 
-		test('asset-detail test TTL should be <= 300', () => {
-			const profile = findCacheProfile(nonProdConnections, 's3-agent-assets', 'asset-detail');
-			expect(profile.defaultExpirationInSeconds).toBeLessThanOrEqual(300);
-		});
+    test('asset-detail test TTL should be <= 300', () => {
+      const profile = findCacheProfile(nonProdConnections, 's3-agent-assets', 'asset-detail');
+      expect(profile.defaultExpirationInSeconds).toBeLessThanOrEqual(300);
+    });
 
-		test('assets-list test TTL should be strictly less than its production TTL', () => {
-			const testProfile = findCacheProfile(nonProdConnections, 's3-agent-assets', 'assets-list');
-			const prodProfile = findCacheProfile(prodConnections, 's3-agent-assets', 'assets-list');
-			expect(testProfile.defaultExpirationInSeconds).toBeLessThan(prodProfile.defaultExpirationInSeconds);
-		});
+    test('assets-list test TTL should be strictly less than its production TTL', () => {
+      const testProfile = findCacheProfile(nonProdConnections, 's3-agent-assets', 'assets-list');
+      const prodProfile = findCacheProfile(prodConnections, 's3-agent-assets', 'assets-list');
+      expect(testProfile.defaultExpirationInSeconds).toBeLessThan(prodProfile.defaultExpirationInSeconds);
+    });
 
-		test('asset-detail test TTL should be strictly less than its production TTL', () => {
-			const testProfile = findCacheProfile(nonProdConnections, 's3-agent-assets', 'asset-detail');
-			const prodProfile = findCacheProfile(prodConnections, 's3-agent-assets', 'asset-detail');
-			expect(testProfile.defaultExpirationInSeconds).toBeLessThan(prodProfile.defaultExpirationInSeconds);
-		});
-	});
+    test('asset-detail test TTL should be strictly less than its production TTL', () => {
+      const testProfile = findCacheProfile(nonProdConnections, 's3-agent-assets', 'asset-detail');
+      const prodProfile = findCacheProfile(prodConnections, 's3-agent-assets', 'asset-detail');
+      expect(testProfile.defaultExpirationInSeconds).toBeLessThan(prodProfile.defaultExpirationInSeconds);
+    });
+  });
 });

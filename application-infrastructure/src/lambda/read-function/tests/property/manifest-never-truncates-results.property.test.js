@@ -34,39 +34,39 @@
 const fc = require('fast-check');
 
 jest.mock('@63klabs/cache-data', () => ({
-	cache: {
-		CacheableDataAccess: {
-			getData: jest.fn()
-		}
-	},
-	tools: {
-		DebugAndLog: {
-			debug: jest.fn(),
-			info: jest.fn(),
-			warn: jest.fn(),
-			error: jest.fn()
-		},
-		ApiRequest: {
-			success: jest.fn(({ body }) => ({ getBody: (parse) => (parse ? body : JSON.stringify(body)), statusCode: 200 }))
-		}
-	}
+  cache: {
+    CacheableDataAccess: {
+      getData: jest.fn()
+    }
+  },
+  tools: {
+    DebugAndLog: {
+      debug: jest.fn(),
+      info: jest.fn(),
+      warn: jest.fn(),
+      error: jest.fn()
+    },
+    ApiRequest: {
+      success: jest.fn(({ body }) => ({ getBody: (parse) => (parse ? body : JSON.stringify(body)), statusCode: 200 }))
+    }
+  }
 }));
 
 jest.mock('../../config', () => ({
-	Config: {
-		getConnCacheProfile: jest.fn(),
-		settings: jest.fn()
-	}
+  Config: {
+    getConnCacheProfile: jest.fn(),
+    settings: jest.fn()
+  }
 }));
 
 jest.mock('../../models', () => ({
-	DocIndex: {
-		queryIndex: jest.fn()
-	},
-	Corpus: {
-		getCorpusManifest: jest.fn(),
-		MANIFEST_SOURCE: { INDEXER: 'indexer', DERIVED: 'derived', UNAVAILABLE: 'unavailable' }
-	}
+  DocIndex: {
+    queryIndex: jest.fn()
+  },
+  Corpus: {
+    getCorpusManifest: jest.fn(),
+    MANIFEST_SOURCE: { INDEXER: 'indexer', DERIVED: 'derived', UNAVAILABLE: 'unavailable' }
+  }
 }));
 
 const { cache: { CacheableDataAccess } } = require('@63klabs/cache-data');
@@ -82,17 +82,17 @@ const ContentSizer = require('../../utils/content-sizer');
  * @returns {{conn: Object, cacheProfile: Object}}
  */
 const createMockConnCacheProfile = () => ({
-	conn: { name: 'doc-index', host: [], path: '/docs', parameters: {}, cache: [] },
-	cacheProfile: {
-		profile: 'search',
-		overrideOriginHeaderExpiration: true,
-		defaultExpirationInSeconds: 3600,
-		expirationIsOnInterval: false,
-		headersToRetain: '',
-		hostId: 'doc-index',
-		pathId: 'search',
-		encrypt: false
-	}
+  conn: { name: 'doc-index', host: [], path: '/docs', parameters: {}, cache: [] },
+  cacheProfile: {
+    profile: 'search',
+    overrideOriginHeaderExpiration: true,
+    defaultExpirationInSeconds: 3600,
+    expirationIsOnInterval: false,
+    headersToRetain: '',
+    hostId: 'doc-index',
+    pathId: 'search',
+    encrypt: false
+  }
 });
 
 /**
@@ -103,24 +103,24 @@ const createMockConnCacheProfile = () => ({
  * @returns {Object} A settings object shaped like `config/settings.js`'s real output.
  */
 function makeSettings(corpusManifestMaxBytes) {
-	return {
-		github: { userOrgs: ['63klabs'] },
-		docIndexTable: 'test-doc-index-table',
-		documentation: {
-			ai: { enabled: false, minTier: 'paid', retrievalMode: 'semantic' },
-			corpusManifestMaxBytes
-		}
-	};
+  return {
+    github: { userOrgs: ['63klabs'] },
+    docIndexTable: 'test-doc-index-table',
+    documentation: {
+      ai: { enabled: false, minTier: 'paid', retrievalMode: 'semantic' },
+      corpusManifestMaxBytes
+    }
+  };
 }
 
 /** A single corpus-manifest repository entry, matching `models/corpus.js`'s shape. */
 const repoArb = fc.record({
-	name: fc.string({ minLength: 1, maxLength: 20 }),
-	owner: fc.string({ minLength: 1, maxLength: 15 }),
-	repositoryType: fc.constantFrom('package', 'documentation', 'mcp', 'app-starter', 'management', 'templates'),
-	namespace: fc.option(fc.string({ minLength: 1, maxLength: 8 }), { nil: null }),
-	sections: fc.integer({ min: 0, max: 999 }),
-	ref: fc.string({ minLength: 1, maxLength: 15 })
+  name: fc.string({ minLength: 1, maxLength: 20 }),
+  owner: fc.string({ minLength: 1, maxLength: 15 }),
+  repositoryType: fc.constantFrom('package', 'documentation', 'mcp', 'app-starter', 'management', 'templates'),
+  namespace: fc.option(fc.string({ minLength: 1, maxLength: 8 }), { nil: null }),
+  sections: fc.integer({ min: 0, max: 999 }),
+  ref: fc.string({ minLength: 1, maxLength: 15 })
 });
 
 /** Varying corpus sizes, from no indexed repositories up to a generously sized corpus. */
@@ -135,13 +135,13 @@ const reposArb = fc.array(repoArb, { minLength: 1, maxLength: 20 });
  * @returns {fc.Arbitrary<Object>}
  */
 function resultArb(maxExcerptLength) {
-	return fc.record({
-		title: fc.string({ maxLength: 40 }),
-		excerpt: fc.string({ maxLength: maxExcerptLength }),
-		filePath: fc.string({ maxLength: 60 }),
-		type: fc.constantFrom('documentation', 'template-pattern', 'code-example'),
-		subType: fc.constantFrom('guide', 'function', 'parameter')
-	});
+  return fc.record({
+    title: fc.string({ maxLength: 40 }),
+    excerpt: fc.string({ maxLength: maxExcerptLength }),
+    filePath: fc.string({ maxLength: 60 }),
+    type: fc.constantFrom('documentation', 'template-pattern', 'code-example'),
+    subType: fc.constantFrom('guide', 'function', 'parameter')
+  });
 }
 
 /**
@@ -154,18 +154,18 @@ function resultArb(maxExcerptLength) {
  * @returns {number} Byte length of the `full` tier block.
  */
 function fullBlockBytes(repos) {
-	const block = {
-		tier: 'full',
-		repositories: repos.map((r) => ({
-			name: r.name ?? null,
-			owner: r.owner ?? null,
-			repositoryType: r.repositoryType ?? null,
-			namespace: r.namespace ?? null,
-			sections: r.sections ?? null,
-			ref: r.ref ?? null
-		}))
-	};
-	return Buffer.byteLength(JSON.stringify(block), 'utf8');
+  const block = {
+    tier: 'full',
+    repositories: repos.map((r) => ({
+      name: r.name ?? null,
+      owner: r.owner ?? null,
+      repositoryType: r.repositoryType ?? null,
+      namespace: r.namespace ?? null,
+      sections: r.sections ?? null,
+      ref: r.ref ?? null
+    }))
+  };
+  return Buffer.byteLength(JSON.stringify(block), 'utf8');
 }
 
 /**
@@ -176,11 +176,11 @@ function fullBlockBytes(repos) {
  * @returns {number} Byte length of the `compact` tier block.
  */
 function compactBlockBytes(repos) {
-	const block = {
-		tier: 'compact',
-		repositories: repos.map((r) => ({ name: r.name ?? null, repositoryType: r.repositoryType ?? null }))
-	};
-	return Buffer.byteLength(JSON.stringify(block), 'utf8');
+  const block = {
+    tier: 'compact',
+    repositories: repos.map((r) => ({ name: r.name ?? null, repositoryType: r.repositoryType ?? null }))
+  };
+  return Buffer.byteLength(JSON.stringify(block), 'utf8');
 }
 
 /**
@@ -191,8 +191,8 @@ function compactBlockBytes(repos) {
  * @returns {number} Byte length of the `count` tier block.
  */
 function countBlockBytes(repos) {
-	const block = { tier: 'count', repositoryCount: repos.length, omitted: true };
-	return Buffer.byteLength(JSON.stringify(block), 'utf8');
+  const block = { tier: 'count', repositoryCount: repos.length, omitted: true };
+  return Buffer.byteLength(JSON.stringify(block), 'utf8');
 }
 
 /**
@@ -204,34 +204,34 @@ function countBlockBytes(repos) {
  * small corpora.
  */
 const scenarioArb = fc.tuple(reposArb, fc.constantFrom('full', 'compact', 'count')).map(([repos, desiredTier]) => {
-	const full = fullBlockBytes(repos);
-	const compact = compactBlockBytes(repos);
-	const count = countBlockBytes(repos);
+  const full = fullBlockBytes(repos);
+  const compact = compactBlockBytes(repos);
+  const count = countBlockBytes(repos);
 
-	let maxBytes;
-	if (desiredTier === 'full') {
-		maxBytes = full;
-	} else if (desiredTier === 'compact') {
-		maxBytes = Math.max(compact, Math.min(full - 1, compact + 8));
-	} else {
-		maxBytes = Math.max(count, Math.min(compact - 1, count + 8));
-	}
+  let maxBytes;
+  if (desiredTier === 'full') {
+    maxBytes = full;
+  } else if (desiredTier === 'compact') {
+    maxBytes = Math.max(compact, Math.min(full - 1, compact + 8));
+  } else {
+    maxBytes = Math.max(count, Math.min(compact - 1, count + 8));
+  }
 
-	return { repos, maxBytes };
+  return { repos, maxBytes };
 });
 
 describe('Feature: 0-0-7-tool-discovery-enhancement, Property 7: Manifest never truncates results', () => {
-	beforeEach(() => {
-		jest.clearAllMocks();
-		Config.getConnCacheProfile.mockImplementation(() => createMockConnCacheProfile());
-		CacheableDataAccess.getData.mockImplementation(async (profile, fetchFn, conn) => fetchFn(conn, {}));
-	});
+  beforeEach(() => {
+    jest.clearAllMocks();
+    Config.getConnCacheProfile.mockImplementation(() => createMockConnCacheProfile());
+    CacheableDataAccess.getData.mockImplementation(async (profile, fetchFn, conn) => fetchFn(conn, {}));
+  });
 
-	afterEach(() => {
-		jest.restoreAllMocks();
-	});
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
 
-	/**
+  /**
 	 * **Validates: Requirements 8.7, 8.8, 13.5**
 	 *
 	 * Across generated corpus sizes and a `corpusManifestMaxBytes` budget biased toward each
@@ -239,42 +239,42 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 7: Manifest never 
 	 * what the retrieval path produced, and whichever manifest tier is attached carries every
 	 * repository (degraded in SHAPE, never in repository count).
 	 */
-	test('results and totalResults are untouched by the manifest, for any corpus size and budget tier', async () => {
-		await fc.assert(
-			fc.asyncProperty(scenarioArb, fc.array(resultArb(200), { minLength: 0, maxLength: 15 }), async ({ repos, maxBytes }, results) => {
-				Config.settings.mockReturnValue(makeSettings(maxBytes));
-				Models.DocIndex.queryIndex.mockResolvedValue({
-					results, totalResults: results.length, query: 'q', suggestions: []
-				});
-				Models.Corpus.getCorpusManifest.mockResolvedValue({
-					repositories: repos, source: 'indexer', version: 'v1'
-				});
+  test('results and totalResults are untouched by the manifest, for any corpus size and budget tier', async () => {
+    await fc.assert(
+      fc.asyncProperty(scenarioArb, fc.array(resultArb(200), { minLength: 0, maxLength: 15 }), async ({ repos, maxBytes }, results) => {
+        Config.settings.mockReturnValue(makeSettings(maxBytes));
+        Models.DocIndex.queryIndex.mockResolvedValue({
+          results, totalResults: results.length, query: 'q', suggestions: []
+        });
+        Models.Corpus.getCorpusManifest.mockResolvedValue({
+          repositories: repos, source: 'indexer', version: 'v1'
+        });
 
-				const response = await Documentation.search({ query: 'q' });
+        const response = await Documentation.search({ query: 'q' });
 
-				// The manifest can never cause the caller's requested results to be reduced.
-				expect(response.results).toEqual(results);
-				expect(response.results.length).toBe(results.length);
-				expect(response.totalResults).toBe(results.length);
+        // The manifest can never cause the caller's requested results to be reduced.
+        expect(response.results).toEqual(results);
+        expect(response.results.length).toBe(results.length);
+        expect(response.totalResults).toBe(results.length);
 
-				if (response.indexedRepositories !== undefined) {
-					expect(['full', 'compact', 'count']).toContain(response.indexedRepositories.tier);
+        if (response.indexedRepositories !== undefined) {
+          expect(['full', 'compact', 'count']).toContain(response.indexedRepositories.tier);
 
-					if (response.indexedRepositories.tier === 'count') {
-						expect(response.indexedRepositories.repositories).toBeUndefined();
-						expect(response.indexedRepositories.repositoryCount).toBe(repos.length);
-						expect(response.indexedRepositories.omitted).toBe(true);
-					} else {
-						// `full`/`compact` degrade entry SHAPE, never the number of entries.
-						expect(response.indexedRepositories.repositories).toHaveLength(repos.length);
-					}
-				}
-			}),
-			{ numRuns: 60 }
-		);
-	});
+          if (response.indexedRepositories.tier === 'count') {
+            expect(response.indexedRepositories.repositories).toBeUndefined();
+            expect(response.indexedRepositories.repositoryCount).toBe(repos.length);
+            expect(response.indexedRepositories.omitted).toBe(true);
+          } else {
+            // `full`/`compact` degrade entry SHAPE, never the number of entries.
+            expect(response.indexedRepositories.repositories).toHaveLength(repos.length);
+          }
+        }
+      }),
+      { numRuns: 60 }
+    );
+  });
 
-	/**
+  /**
 	 * **Validates: Requirements 8.9, 13.5**
 	 *
 	 * For result sets large enough to approach or exceed the overall response size threshold
@@ -284,37 +284,37 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 7: Manifest never 
 	 * the leanest `count` tier could not bring the total under threshold, confirming the
 	 * manifest degrades/omits itself rather than ever truncating `results` to make room.
 	 */
-	test('response fits with the manifest degraded, or the manifest is omitted, under the response size threshold', async () => {
-		await fc.assert(
-			fc.asyncProperty(reposArb, fc.array(resultArb(2500), { minLength: 0, maxLength: 30 }), async (repos, results) => {
-				Config.settings.mockReturnValue(makeSettings(4096));
-				Models.DocIndex.queryIndex.mockResolvedValue({
-					results, totalResults: results.length, query: 'q', suggestions: []
-				});
-				Models.Corpus.getCorpusManifest.mockResolvedValue({
-					repositories: repos, source: 'indexer', version: 'v1'
-				});
+  test('response fits with the manifest degraded, or the manifest is omitted, under the response size threshold', async () => {
+    await fc.assert(
+      fc.asyncProperty(reposArb, fc.array(resultArb(2500), { minLength: 0, maxLength: 30 }), async (repos, results) => {
+        Config.settings.mockReturnValue(makeSettings(4096));
+        Models.DocIndex.queryIndex.mockResolvedValue({
+          results, totalResults: results.length, query: 'q', suggestions: []
+        });
+        Models.Corpus.getCorpusManifest.mockResolvedValue({
+          repositories: repos, source: 'indexer', version: 'v1'
+        });
 
-				const response = await Documentation.search({ query: 'q' });
+        const response = await Documentation.search({ query: 'q' });
 
-				// Never truncates results regardless of how the manifest resolves.
-				expect(response.results).toEqual(results);
-				expect(response.totalResults).toBe(results.length);
+        // Never truncates results regardless of how the manifest resolves.
+        expect(response.results).toEqual(results);
+        expect(response.totalResults).toBe(results.length);
 
-				const { indexedRepositories, ...rest } = response;
-				const restBytes = ContentSizer.measure(JSON.stringify(rest)).byteLength;
+        const { indexedRepositories, ...rest } = response;
+        const restBytes = ContentSizer.measure(JSON.stringify(rest)).byteLength;
 
-				if (indexedRepositories !== undefined) {
-					const manifestBytes = ContentSizer.measure(JSON.stringify(indexedRepositories)).byteLength;
-					expect(restBytes + manifestBytes).toBeLessThanOrEqual(ContentSizer.DEFAULT_SIZE_THRESHOLD);
-				} else {
-					// Omitted only because even the leanest (`count`) tier would still push the
-					// response over the hard cap -- never because `results` needed the room.
-					const countBytes = countBlockBytes(repos);
-					expect(restBytes + countBytes).toBeGreaterThan(ContentSizer.DEFAULT_SIZE_THRESHOLD);
-				}
-			}),
-			{ numRuns: 25 }
-		);
-	});
+        if (indexedRepositories !== undefined) {
+          const manifestBytes = ContentSizer.measure(JSON.stringify(indexedRepositories)).byteLength;
+          expect(restBytes + manifestBytes).toBeLessThanOrEqual(ContentSizer.DEFAULT_SIZE_THRESHOLD);
+        } else {
+          // Omitted only because even the leanest (`count`) tier would still push the
+          // response over the hard cap -- never because `results` needed the room.
+          const countBytes = countBlockBytes(repos);
+          expect(restBytes + countBytes).toBeGreaterThan(ContentSizer.DEFAULT_SIZE_THRESHOLD);
+        }
+      }),
+      { numRuns: 25 }
+    );
+  });
 });

@@ -1,6 +1,6 @@
 /**
  * S3 Integration Tests
- * 
+ *
  * Tests S3 bucket access, namespace indexing, template versioning,
  * and sidecar metadata handling with mocked AWS SDK calls.
  */
@@ -95,7 +95,7 @@ describe.skip('S3 Integration Tests', () => {
       };
 
       const result = await S3TemplatesDAO.list(connection);
-      
+
       // Should only have templates from allowed-bucket
       expect(result.templates.length).toBeGreaterThan(0);
       expect(result.errors).toBeDefined();
@@ -113,7 +113,7 @@ describe.skip('S3 Integration Tests', () => {
       });
 
       const namespaces = await S3TemplatesDAO.getIndexedNamespaces('test-bucket');
-      
+
       expect(namespaces).toEqual(['atlantis', 'finance', 'devops']);
     });
 
@@ -125,7 +125,7 @@ describe.skip('S3 Integration Tests', () => {
       });
 
       const namespaces = await S3TemplatesDAO.getIndexedNamespaces('test-bucket');
-      
+
       expect(namespaces).toEqual([]);
     });
 
@@ -138,7 +138,7 @@ describe.skip('S3 Integration Tests', () => {
       });
 
       const namespaces = await S3TemplatesDAO.getIndexedNamespaces('test-bucket');
-      
+
       expect(namespaces).toEqual(['atlantis']);
     });
 
@@ -151,7 +151,7 @@ describe.skip('S3 Integration Tests', () => {
       });
 
       const namespaces = await S3TemplatesDAO.getIndexedNamespaces('test-bucket');
-      
+
       expect(namespaces[0]).toBe('priority1');
       expect(namespaces[1]).toBe('priority2');
       expect(namespaces[2]).toBe('priority3');
@@ -198,7 +198,7 @@ Outputs:
       };
 
       const result = await S3TemplatesDAO.get(connection);
-      
+
       expect(result).toBeDefined();
       expect(result.version).toBe('v1.2.3/2024-01-15');
       expect(result.name).toBe('test-template');
@@ -232,7 +232,7 @@ AWSTemplateFormatVersion: '2010-09-09'`;
       };
 
       const result = await S3TemplatesDAO.get(connection);
-      
+
       expect(result).toBeNull();
     });
   });
@@ -272,7 +272,7 @@ Description: Test template`;
       };
 
       const result = await S3TemplatesDAO.get(connection);
-      
+
       expect(result).toBeDefined();
       expect(result.versionId).toBe('specific-version-id-123');
       expect(result.name).toBe('test-template');
@@ -322,7 +322,7 @@ Description: Test template`;
       };
 
       const result = await S3TemplatesDAO.listVersions(connection);
-      
+
       expect(result.versions).toBeDefined();
       expect(result.versions.length).toBe(3);
       expect(result.versions[0].versionId).toBe('version-3');
@@ -362,7 +362,7 @@ Description: Test template`;
       };
 
       const result = await S3TemplatesDAO.get(connection);
-      
+
       // Should return template because version matches (OR condition)
       expect(result).toBeDefined();
       expect(result.version).toBe('v1.2.3/2024-01-15');
@@ -403,7 +403,7 @@ Description: Test template`;
       };
 
       const result = await S3TemplatesDAO.get(connection);
-      
+
       // Should return template because versionId matches (OR condition)
       expect(result).toBeDefined();
       expect(result.versionId).toBe('matching-version-id');
@@ -444,7 +444,7 @@ Description: Test template`;
       };
 
       const result = await S3TemplatesDAO.get(connection);
-      
+
       expect(result).toBeDefined();
       expect(result.version).toBe('v1.2.3/2024-01-15');
       expect(result.versionId).toBe('matching-version-id');
@@ -481,7 +481,7 @@ Description: Test template`;
       };
 
       const result = await S3TemplatesDAO.get(connection);
-      
+
       expect(result).toBeNull();
     });
   });
@@ -534,7 +534,7 @@ Description: Test template`;
       };
 
       const result = await S3StartersDAO.get(connection);
-      
+
       expect(result).toBeDefined();
       expect(result.name).toBe('test-starter');
       expect(result.description).toBe('Test application starter');
@@ -583,7 +583,7 @@ Description: Test template`;
       };
 
       const result = await S3StartersDAO.get(connection);
-      
+
       expect(result).toBeDefined();
       expect(result.name).toBe('full-metadata-starter');
       expect(result.author).toBe('63Klabs Team');
@@ -624,7 +624,7 @@ Description: Test template`;
       };
 
       const result = await S3StartersDAO.get(connection);
-      
+
       expect(result).toBeDefined();
       expect(result.name).toBe('repo-name-match');
       // ZIP file name should match repository name from GitHub URL
@@ -661,7 +661,7 @@ Description: Test template`;
       };
 
       const result = await S3StartersDAO.list(connection);
-      
+
       // Should not include starter without sidecar metadata
       expect(result.starters).toBeDefined();
       expect(result.starters.find(s => s.name === 'no-metadata-starter')).toBeUndefined();
@@ -695,7 +695,7 @@ Description: Test template`;
       };
 
       await S3StartersDAO.list(connection);
-      
+
       // Should log warning about missing sidecar metadata
       expect(consoleWarnSpy).toHaveBeenCalledWith(
         expect.stringContaining('missing-metadata')
@@ -747,7 +747,7 @@ Description: Test template`;
       };
 
       const result = await S3StartersDAO.list(connection);
-      
+
       expect(result.starters).toBeDefined();
       expect(result.starters.find(s => s.name === 'valid-starter')).toBeDefined();
       expect(result.starters.find(s => s.name === 'invalid-starter')).toBeUndefined();
@@ -775,7 +775,7 @@ Description: Test template`;
       };
 
       const result = await S3StartersDAO.get(connection);
-      
+
       expect(result).toBeNull();
     });
   });

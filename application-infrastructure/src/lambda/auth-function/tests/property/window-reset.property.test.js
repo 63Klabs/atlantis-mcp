@@ -19,8 +19,8 @@ const fc = require('fast-check');
  * @returns {number} Window reset time in Unix epoch seconds
  */
 function computeWindowResetAt(windowStartMinutes, windowInMinutes) {
-	const resetTimeMinutes = windowStartMinutes + windowInMinutes;
-	return resetTimeMinutes * 60;
+  const resetTimeMinutes = windowStartMinutes + windowInMinutes;
+  return resetTimeMinutes * 60;
 }
 
 /**
@@ -28,49 +28,49 @@ function computeWindowResetAt(windowStartMinutes, windowInMinutes) {
  */
 describe('Property 3: Window reset time computation', () => {
 
-	it('windowResetAt equals (windowStartMinutes + windowInMinutes) * 60 for any inputs', () => {
-		fc.assert(
-			fc.property(
-				fc.constantFrom(60, 1440),
-				fc.nat(),
-				(windowInMinutes, windowStartMinutes) => {
-					const windowResetAt = computeWindowResetAt(windowStartMinutes, windowInMinutes);
-					const expected = (windowStartMinutes + windowInMinutes) * 60;
-					expect(windowResetAt).toBe(expected);
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+  it('windowResetAt equals (windowStartMinutes + windowInMinutes) * 60 for any inputs', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom(60, 1440),
+        fc.nat(),
+        (windowInMinutes, windowStartMinutes) => {
+          const windowResetAt = computeWindowResetAt(windowStartMinutes, windowInMinutes);
+          const expected = (windowStartMinutes + windowInMinutes) * 60;
+          expect(windowResetAt).toBe(expected);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 
-	it('windowResetAt is always strictly greater than windowStartMinutes * 60', () => {
-		fc.assert(
-			fc.property(
-				fc.constantFrom(60, 1440),
-				fc.nat(),
-				(windowInMinutes, windowStartMinutes) => {
-					const windowResetAt = computeWindowResetAt(windowStartMinutes, windowInMinutes);
-					const windowStartSeconds = windowStartMinutes * 60;
-					expect(windowResetAt).toBeGreaterThan(windowStartSeconds);
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+  it('windowResetAt is always strictly greater than windowStartMinutes * 60', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom(60, 1440),
+        fc.nat(),
+        (windowInMinutes, windowStartMinutes) => {
+          const windowResetAt = computeWindowResetAt(windowStartMinutes, windowInMinutes);
+          const windowStartSeconds = windowStartMinutes * 60;
+          expect(windowResetAt).toBeGreaterThan(windowStartSeconds);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 
-	it('windowResetAt minus windowStart in seconds equals windowInMinutes * 60', () => {
-		fc.assert(
-			fc.property(
-				fc.constantFrom(60, 1440),
-				fc.nat(),
-				(windowInMinutes, windowStartMinutes) => {
-					const windowResetAt = computeWindowResetAt(windowStartMinutes, windowInMinutes);
-					const windowStartSeconds = windowStartMinutes * 60;
-					const windowDurationSeconds = windowInMinutes * 60;
-					expect(windowResetAt - windowStartSeconds).toBe(windowDurationSeconds);
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+  it('windowResetAt minus windowStart in seconds equals windowInMinutes * 60', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom(60, 1440),
+        fc.nat(),
+        (windowInMinutes, windowStartMinutes) => {
+          const windowResetAt = computeWindowResetAt(windowStartMinutes, windowInMinutes);
+          const windowStartSeconds = windowStartMinutes * 60;
+          const windowDurationSeconds = windowInMinutes * 60;
+          expect(windowResetAt - windowStartSeconds).toBe(windowDurationSeconds);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 });

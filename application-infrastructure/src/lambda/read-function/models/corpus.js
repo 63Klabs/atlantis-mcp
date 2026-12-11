@@ -44,9 +44,9 @@ const { getDocClient, getActiveVersion, getMainIndex } = require('./doc-index');
  * @constant {{INDEXER: string, DERIVED: string, UNAVAILABLE: string}}
  */
 const MANIFEST_SOURCE = {
-	INDEXER: 'indexer',
-	DERIVED: 'derived',
-	UNAVAILABLE: 'unavailable'
+  INDEXER: 'indexer',
+  DERIVED: 'derived',
+  UNAVAILABLE: 'unavailable'
 };
 
 /**
@@ -62,27 +62,27 @@ const MANIFEST_SOURCE = {
  *   item is absent or unreadable
  */
 async function readIndexerManifestItem(tableName, version) {
-	const client = getDocClient();
-	// >! Lazily required to avoid a hard dependency on a specific DynamoDB command module
-	// >! shape beyond what doc-index.js already uses; GetCommand mirrors doc-index.js's
-	// >! getActiveVersion/getMainIndex pattern exactly.
-	const { GetCommand } = require('@aws-sdk/lib-dynamodb');
+  const client = getDocClient();
+  // >! Lazily required to avoid a hard dependency on a specific DynamoDB command module
+  // >! shape beyond what doc-index.js already uses; GetCommand mirrors doc-index.js's
+  // >! getActiveVersion/getMainIndex pattern exactly.
+  const { GetCommand } = require('@aws-sdk/lib-dynamodb');
 
-	try {
-		const result = await client.send(new GetCommand({
-			TableName: tableName,
-			Key: { pk: `corpus:${version}`, sk: 'manifest' }
-		}));
+  try {
+    const result = await client.send(new GetCommand({
+      TableName: tableName,
+      Key: { pk: `corpus:${version}`, sk: 'manifest' }
+    }));
 
-		if (result.Item && Array.isArray(result.Item.repositories)) {
-			return result.Item.repositories;
-		}
+    if (result.Item && Array.isArray(result.Item.repositories)) {
+      return result.Item.repositories;
+    }
 
-		return null;
-	} catch (error) {
-		DebugAndLog.warn(`Failed to read corpus manifest item for version ${version}: ${error.message}`);
-		return null;
-	}
+    return null;
+  } catch (error) {
+    DebugAndLog.warn(`Failed to read corpus manifest item for version ${version}: ${error.message}`);
+    return null;
+  }
 }
 
 /**
@@ -93,9 +93,9 @@ async function readIndexerManifestItem(tableName, version) {
  *   when absent so entries missing one or both fields still group together consistently
  */
 function repositoryGroupKey(entry) {
-	const owner = entry.owner || '';
-	const repository = entry.repository || '';
-	return `${owner}/${repository}`;
+  const owner = entry.owner || '';
+  const repository = entry.repository || '';
+  return `${owner}/${repository}`;
 }
 
 /**
@@ -114,31 +114,31 @@ function repositoryGroupKey(entry) {
  *   shaped `{ name, owner, repositoryType, resolution, namespace, sections, ref }`
  */
 function deriveManifestFromMainIndex(entries) {
-	const byRepository = new Map();
+  const byRepository = new Map();
 
-	for (const entry of entries) {
-		const key = repositoryGroupKey(entry);
-		let group = byRepository.get(key);
+  for (const entry of entries) {
+    const key = repositoryGroupKey(entry);
+    let group = byRepository.get(key);
 
-		if (!group) {
-			group = {
-				name: entry.repository || null,
-				owner: entry.owner || null,
-				// >! Not present on main-index entries (only on content metadata / the eventual
-				// >! indexer manifest item) — degrade gracefully rather than guessing.
-				repositoryType: null,
-				resolution: null,
-				namespace: null,
-				sections: 0,
-				ref: null
-			};
-			byRepository.set(key, group);
-		}
+    if (!group) {
+      group = {
+        name: entry.repository || null,
+        owner: entry.owner || null,
+        // >! Not present on main-index entries (only on content metadata / the eventual
+        // >! indexer manifest item) — degrade gracefully rather than guessing.
+        repositoryType: null,
+        resolution: null,
+        namespace: null,
+        sections: 0,
+        ref: null
+      };
+      byRepository.set(key, group);
+    }
 
-		group.sections += 1;
-	}
+    group.sections += 1;
+  }
 
-	return Array.from(byRepository.values());
+  return Array.from(byRepository.values());
 }
 
 /**
@@ -167,44 +167,44 @@ function deriveManifestFromMainIndex(entries) {
  * // manifest = { repositories: [{ name, owner, repositoryType, resolution, namespace, sections, ref }, ...], source: 'derived', version: '20250715T060000' }
  */
 async function getCorpusManifest(tableName) {
-	const version = await getActiveVersion(tableName);
+  const version = await getActiveVersion(tableName);
 
-	if (!version) {
-		DebugAndLog.warn('Corpus manifest unavailable: no active documentation index version');
-		return { repositories: null, source: MANIFEST_SOURCE.UNAVAILABLE, version: null };
-	}
+  if (!version) {
+    DebugAndLog.warn('Corpus manifest unavailable: no active documentation index version');
+    return { repositories: null, source: MANIFEST_SOURCE.UNAVAILABLE, version: null };
+  }
 
-	const indexerRepositories = await readIndexerManifestItem(tableName, version);
-	if (indexerRepositories !== null) {
-		return { repositories: indexerRepositories, source: MANIFEST_SOURCE.INDEXER, version };
-	}
+  const indexerRepositories = await readIndexerManifestItem(tableName, version);
+  if (indexerRepositories !== null) {
+    return { repositories: indexerRepositories, source: MANIFEST_SOURCE.INDEXER, version };
+  }
 
-	// >! Transitional fallback (design.md 9.2): the indexer item does not exist yet
-	// >! (rollout step 3 ships before task 18.2), or a partially written index omitted it.
-	let mainIndexEntries;
-	try {
-		mainIndexEntries = await getMainIndex(tableName, version);
-	} catch (error) {
-		// >! getMainIndex already degrades internally and returns [], but guard here too so a
-		// >! future change to its contract cannot turn into an uncaught rejection for this DAO.
-		DebugAndLog.warn(`Corpus manifest derivation failed reading main index for version ${version}: ${error.message}`);
-		mainIndexEntries = [];
-	}
+  // >! Transitional fallback (design.md 9.2): the indexer item does not exist yet
+  // >! (rollout step 3 ships before task 18.2), or a partially written index omitted it.
+  let mainIndexEntries;
+  try {
+    mainIndexEntries = await getMainIndex(tableName, version);
+  } catch (error) {
+    // >! getMainIndex already degrades internally and returns [], but guard here too so a
+    // >! future change to its contract cannot turn into an uncaught rejection for this DAO.
+    DebugAndLog.warn(`Corpus manifest derivation failed reading main index for version ${version}: ${error.message}`);
+    mainIndexEntries = [];
+  }
 
-	if (!Array.isArray(mainIndexEntries) || mainIndexEntries.length === 0) {
-		DebugAndLog.warn(`Corpus manifest unavailable: no indexer manifest item and no derivable main index for version ${version}`);
-		return { repositories: null, source: MANIFEST_SOURCE.UNAVAILABLE, version };
-	}
+  if (!Array.isArray(mainIndexEntries) || mainIndexEntries.length === 0) {
+    DebugAndLog.warn(`Corpus manifest unavailable: no indexer manifest item and no derivable main index for version ${version}`);
+    return { repositories: null, source: MANIFEST_SOURCE.UNAVAILABLE, version };
+  }
 
-	const derived = deriveManifestFromMainIndex(mainIndexEntries);
-	return { repositories: derived, source: MANIFEST_SOURCE.DERIVED, version };
+  const derived = deriveManifestFromMainIndex(mainIndexEntries);
+  return { repositories: derived, source: MANIFEST_SOURCE.DERIVED, version };
 }
 
 module.exports = {
-	getCorpusManifest,
-	MANIFEST_SOURCE,
-	// Exported for unit tests (task 11.2) — mirrors doc-index.js's TestHarness-style exposure
-	// of internal helpers without widening the module's public surface for normal callers.
-	deriveManifestFromMainIndex,
-	readIndexerManifestItem
+  getCorpusManifest,
+  MANIFEST_SOURCE,
+  // Exported for unit tests (task 11.2) — mirrors doc-index.js's TestHarness-style exposure
+  // of internal helpers without widening the module's public surface for normal callers.
+  deriveManifestFromMainIndex,
+  readIndexerManifestItem
 };

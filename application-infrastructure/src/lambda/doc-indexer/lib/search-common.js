@@ -41,10 +41,10 @@ const DEFAULT_SEARCH_COMMON_LAYER_PATH = '/opt/nodejs';
  * const { normalizeText } = loadLayerModule('normalize');
  */
 function loadLayerModule(name) {
-	// >! Layer path from a fixed env var with a safe default; `name` is a first-party
-	// >! constant (never user input), so this is not a dynamic-require injection risk.
-	const base = process.env.SEARCH_COMMON_LAYER_PATH || DEFAULT_SEARCH_COMMON_LAYER_PATH;
-	return require(`${base}/${name}`);
+  // >! Layer path from a fixed env var with a safe default; `name` is a first-party
+  // >! constant (never user input), so this is not a dynamic-require injection risk.
+  const base = process.env.SEARCH_COMMON_LAYER_PATH || DEFAULT_SEARCH_COMMON_LAYER_PATH;
+  return require(`${base}/${name}`);
 }
 
 /**

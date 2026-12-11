@@ -12,7 +12,7 @@ const path = require('path');
  * stub the layer.
  */
 if (!process.env.SEARCH_COMMON_LAYER_PATH) {
-	process.env.SEARCH_COMMON_LAYER_PATH = path.resolve(__dirname, '../layers/search-common/nodejs');
+  process.env.SEARCH_COMMON_LAYER_PATH = path.resolve(__dirname, '../layers/search-common/nodejs');
 }
 
 /**
@@ -21,14 +21,14 @@ if (!process.env.SEARCH_COMMON_LAYER_PATH) {
  * `/opt/nodejs` runtime mount path, which does not exist outside Lambda.
  */
 if (!process.env.TIER_COMMON_LAYER_PATH) {
-	process.env.TIER_COMMON_LAYER_PATH = path.resolve(__dirname, '../layers/tier-common/nodejs');
+  process.env.TIER_COMMON_LAYER_PATH = path.resolve(__dirname, '../layers/tier-common/nodejs');
 }
 
 if (!process.env.VERBOSE_TESTS) {
-	const noop = () => {};
-	jest.spyOn(console, 'log').mockImplementation(noop);
-	jest.spyOn(console, 'info').mockImplementation(noop);
-	jest.spyOn(console, 'warn').mockImplementation(noop);
-	jest.spyOn(console, 'error').mockImplementation(noop);
-	jest.spyOn(console, 'debug').mockImplementation(noop);
+  const noop = () => {};
+  jest.spyOn(console, 'log').mockImplementation(noop);
+  jest.spyOn(console, 'info').mockImplementation(noop);
+  jest.spyOn(console, 'warn').mockImplementation(noop);
+  jest.spyOn(console, 'error').mockImplementation(noop);
+  jest.spyOn(console, 'debug').mockImplementation(noop);
 }

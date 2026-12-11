@@ -358,7 +358,7 @@ describe('MCP Protocol Utilities', () => {
 
       expect(success.protocol).toBe('mcp');
       expect(error.protocol).toBe('mcp');
-      
+
       // getCapabilities() no longer returns protocol field (Requirements 3.1, 3.2, 3.3)
       // It returns era-neutral capability information instead
     });

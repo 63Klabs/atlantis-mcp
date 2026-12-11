@@ -10,7 +10,7 @@
  * - Service-level bucket filtering
  */
 
-// Mock dependencies before importing service  
+// Mock dependencies before importing service
 jest.mock('@63klabs/cache-data', () => ({
   cache: {
     CacheableDataAccess: {
@@ -147,7 +147,7 @@ describe('Templates Service', () => {
       console.log('Is mock function:', jest.isMockFunction(CacheableDataAccess.getData));
       expect(typeof CacheableDataAccess.getData).toBe('function');
       expect(typeof Models.S3Templates.list).toBe('function');
-      
+
       // Arrange
       const mockConn = {
         name: 's3-templates',

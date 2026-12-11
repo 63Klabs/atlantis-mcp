@@ -38,35 +38,35 @@ const { UNKNOWN_ROUTE_STATUS } = require('../utils/status-codes');
  * await Routes.process(clientRequest, response);
  */
 const process = async (clientRequest, response) => {
-	const props = clientRequest.getProps();
-	const method = (props.method || '').toUpperCase();
-	const path = props.path || '';
+  const props = clientRequest.getProps();
+  const method = (props.method || '').toUpperCase();
+  const path = props.path || '';
 
-	// >! Route: GET mcp/auth/profile
-	if (method === 'GET' && path.endsWith('mcp/auth/profile')) {
-		const ProfileController = require('../controllers/profile');
-		await ProfileController.get(props, response);
-		return;
-	}
+  // >! Route: GET mcp/auth/profile
+  if (method === 'GET' && path.endsWith('mcp/auth/profile')) {
+    const ProfileController = require('../controllers/profile');
+    await ProfileController.get(props, response);
+    return;
+  }
 
-	// >! Route: POST mcp/auth/key/regenerate
-	if (method === 'POST' && path.endsWith('mcp/auth/key/regenerate')) {
-		const KeyRegenerateController = require('../controllers/key-regenerate');
-		await KeyRegenerateController.post(props, response);
-		return;
-	}
+  // >! Route: POST mcp/auth/key/regenerate
+  if (method === 'POST' && path.endsWith('mcp/auth/key/regenerate')) {
+    const KeyRegenerateController = require('../controllers/key-regenerate');
+    await KeyRegenerateController.post(props, response);
+    return;
+  }
 
-	// >! Route: POST mcp/auth/voucher/redeem
-	if (method === 'POST' && path.endsWith('mcp/auth/voucher/redeem')) {
-		const VoucherRedeemController = require('../controllers/voucher-redeem');
-		await VoucherRedeemController.post(props, response);
-		return;
-	}
+  // >! Route: POST mcp/auth/voucher/redeem
+  if (method === 'POST' && path.endsWith('mcp/auth/voucher/redeem')) {
+    const VoucherRedeemController = require('../controllers/voucher-redeem');
+    await VoucherRedeemController.post(props, response);
+    return;
+  }
 
-	// >! No matching route — return 400
-	DebugAndLog.warn('No matching route', { method, path });
-	response.setStatusCode(UNKNOWN_ROUTE_STATUS);
-	response.setBody({ error: 'Not found' });
+  // >! No matching route — return 400
+  DebugAndLog.warn('No matching route', { method, path });
+  response.setStatusCode(UNKNOWN_ROUTE_STATUS);
+  response.setBody({ error: 'Not found' });
 };
 
 /* ------------------------------------------------------------------ */
@@ -80,7 +80,7 @@ const process = async (clientRequest, response) => {
  * @private
  */
 class TestHarness {
-	/**
+  /**
 	 * Get access to internal functions for testing purposes.
 	 * WARNING: This method is for testing only and should never be used in production.
 	 *
@@ -91,14 +91,14 @@ class TestHarness {
 	 * const { TestHarness } = require('../routes/index');
 	 * const { process } = TestHarness.getInternals();
 	 */
-	static getInternals() {
-		return {
-			process
-		};
-	}
+  static getInternals() {
+    return {
+      process
+    };
+  }
 }
 
 module.exports = {
-	process,
-	TestHarness
+  process,
+  TestHarness
 };

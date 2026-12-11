@@ -79,11 +79,11 @@ const GENERIC_TOOL_NAMES = ['list_agent_assets', 'get_agent_asset'];
  * @returns {Object} A fresh module instance
  */
 function loadIsolatedModule() {
-	let isolatedMod;
-	jest.isolateModules(() => {
-		isolatedMod = require(MODULE_PATH);
-	});
-	return isolatedMod;
+  let isolatedMod;
+  jest.isolateModules(() => {
+    isolatedMod = require(MODULE_PATH);
+  });
+  return isolatedMod;
 }
 
 /**
@@ -108,17 +108,17 @@ const suffixArb = fc.stringOf(fc.constantFrom(...SUFFIX_ALPHABET), { minLength: 
  * @returns {Object} A valid AgentAssetType registry entry
  */
 function buildSyntheticEntry(suffix, enabled) {
-	const entry = {
-		name: `synthetic-${suffix}`,
-		toolToken: `synthetic_${suffix}`,
-		folder: `synthetic_${suffix}`,
-		extensions: ['.md'],
-		description: `Synthetic test type ${suffix}`
-	};
-	if (enabled !== undefined) {
-		entry.enabled = enabled;
-	}
-	return entry;
+  const entry = {
+    name: `synthetic-${suffix}`,
+    toolToken: `synthetic_${suffix}`,
+    folder: `synthetic_${suffix}`,
+    extensions: ['.md'],
+    description: `Synthetic test type ${suffix}`
+  };
+  if (enabled !== undefined) {
+    entry.enabled = enabled;
+  }
+  return entry;
 }
 
 /**
@@ -129,23 +129,23 @@ function buildSyntheticEntry(suffix, enabled) {
  * deterministic and every entry remains individually valid.
  */
 const extraEntriesArb = fc
-	.array(fc.tuple(suffixArb, fc.option(fc.boolean(), { nil: undefined })), { minLength: 0, maxLength: 5 })
-	.map((tuples) => {
-		const seenNames = new Set();
-		const entries = [];
-		for (const [suffix, enabled] of tuples) {
-			const entry = buildSyntheticEntry(suffix, enabled);
-			if (seenNames.has(entry.name)) {
-				continue;
-			}
-			seenNames.add(entry.name);
-			entries.push(entry);
-		}
-		return entries;
-	});
+  .array(fc.tuple(suffixArb, fc.option(fc.boolean(), { nil: undefined })), { minLength: 0, maxLength: 5 })
+  .map((tuples) => {
+    const seenNames = new Set();
+    const entries = [];
+    for (const [suffix, enabled] of tuples) {
+      const entry = buildSyntheticEntry(suffix, enabled);
+      if (seenNames.has(entry.name)) {
+        continue;
+      }
+      seenNames.add(entry.name);
+      entries.push(entry);
+    }
+    return entries;
+  });
 
 describe('Feature: agent-asset-tools, Property 12: Registry-driven fixed tools and assetType enum', () => {
-	/**
+  /**
 	 * **Validates: Requirements 5.2, 5.4, 5.5, 6.1, 6.5**
 	 *
 	 * For any registry - the shipped entries plus any number of additional
@@ -157,79 +157,79 @@ describe('Feature: agent-asset-tools, Property 12: Registry-driven fixed tools a
 	 * method, and the `assetType` enum on both generic tools equals exactly
 	 * the current `getEnabledTypeNames()` output - no more, no less.
 	 */
-	test('generation always yields the fixed tool set and an assetType enum matching exactly the enabled names', () => {
-		fc.assert(
-			fc.property(extraEntriesArb, (extraEntries) => {
-				const isolatedMod = loadIsolatedModule();
+  test('generation always yields the fixed tool set and an assetType enum matching exactly the enabled names', () => {
+    fc.assert(
+      fc.property(extraEntriesArb, (extraEntries) => {
+        const isolatedMod = loadIsolatedModule();
 
-				const baseEnabledNames = isolatedMod.getEnabledTypeNames();
+        const baseEnabledNames = isolatedMod.getEnabledTypeNames();
 
-				for (const entry of extraEntries) {
-					isolatedMod.AGENT_ASSET_TYPES.push(entry);
-				}
+        for (const entry of extraEntries) {
+          isolatedMod.AGENT_ASSET_TYPES.push(entry);
+        }
 
-				const expectedEnabledNames = [
-					...baseEnabledNames,
-					...extraEntries.filter((entry) => entry.enabled !== false).map((entry) => entry.name)
-				];
+        const expectedEnabledNames = [
+          ...baseEnabledNames,
+          ...extraEntries.filter((entry) => entry.enabled !== false).map((entry) => entry.name)
+        ];
 
-				// --- getEnabledTypeNames() reflects the mutated registry exactly ---
-				expect(isolatedMod.getEnabledTypeNames()).toEqual(expectedEnabledNames);
+        // --- getEnabledTypeNames() reflects the mutated registry exactly ---
+        expect(isolatedMod.getEnabledTypeNames()).toEqual(expectedEnabledNames);
 
-				// --- generateToolDefinitions(): exactly the fixed tool set, each well-formed ---
-				const toolDefs = isolatedMod.generateToolDefinitions();
-				expect(toolDefs).toHaveLength(FIXED_TOOL_NAMES.length);
-				const toolDefNames = toolDefs.map((tool) => tool.name);
-				expect([...toolDefNames].sort()).toEqual([...FIXED_TOOL_NAMES].sort());
-				for (const tool of toolDefs) {
-					expect(typeof tool.description).toBe('string');
-					expect(tool.description.trim().length).toBeGreaterThan(0);
-					expect(tool.inputSchema).toBeTruthy();
-					expect(typeof tool.inputSchema).toBe('object');
-				}
+        // --- generateToolDefinitions(): exactly the fixed tool set, each well-formed ---
+        const toolDefs = isolatedMod.generateToolDefinitions();
+        expect(toolDefs).toHaveLength(FIXED_TOOL_NAMES.length);
+        const toolDefNames = toolDefs.map((tool) => tool.name);
+        expect([...toolDefNames].sort()).toEqual([...FIXED_TOOL_NAMES].sort());
+        for (const tool of toolDefs) {
+          expect(typeof tool.description).toBe('string');
+          expect(tool.description.trim().length).toBeGreaterThan(0);
+          expect(tool.inputSchema).toBeTruthy();
+          expect(typeof tool.inputSchema).toBe('object');
+        }
 
-				// --- generateSchemas(): a well-formed schema for each fixed tool, no more ---
-				const schemas = isolatedMod.generateSchemas();
-				expect([...Object.keys(schemas)].sort()).toEqual([...FIXED_TOOL_NAMES].sort());
-				for (const toolName of FIXED_TOOL_NAMES) {
-					const schema = schemas[toolName];
-					expect(schema.type).toBe('object');
-					expect(schema.properties).toBeTruthy();
-					expect(typeof schema.properties).toBe('object');
-				}
+        // --- generateSchemas(): a well-formed schema for each fixed tool, no more ---
+        const schemas = isolatedMod.generateSchemas();
+        expect([...Object.keys(schemas)].sort()).toEqual([...FIXED_TOOL_NAMES].sort());
+        for (const toolName of FIXED_TOOL_NAMES) {
+          const schema = schemas[toolName];
+          expect(schema.type).toBe('object');
+          expect(schema.properties).toBeTruthy();
+          expect(typeof schema.properties).toBe('object');
+        }
 
-				// --- generateExtendedDescriptions(): non-empty per fixed tool, no more ---
-				const extended = isolatedMod.generateExtendedDescriptions();
-				expect([...Object.keys(extended)].sort()).toEqual([...FIXED_TOOL_NAMES].sort());
-				for (const toolName of FIXED_TOOL_NAMES) {
-					expect(typeof extended[toolName]).toBe('string');
-					expect(extended[toolName].trim().length).toBeGreaterThan(0);
-				}
+        // --- generateExtendedDescriptions(): non-empty per fixed tool, no more ---
+        const extended = isolatedMod.generateExtendedDescriptions();
+        expect([...Object.keys(extended)].sort()).toEqual([...FIXED_TOOL_NAMES].sort());
+        for (const toolName of FIXED_TOOL_NAMES) {
+          expect(typeof extended[toolName]).toBe('string');
+          expect(extended[toolName].trim().length).toBeGreaterThan(0);
+        }
 
-				// --- getToolDispatch(controller): each fixed tool name -> the right method, no more ---
-				const mockController = {
-					list: () => 'list',
-					get: () => 'get',
-					listTypes: () => 'listTypes',
-					getChunk: () => 'getChunk'
-				};
-				const dispatch = isolatedMod.getToolDispatch(mockController);
-				expect([...Object.keys(dispatch)].sort()).toEqual([...FIXED_TOOL_NAMES].sort());
-				expect(dispatch.list_agent_assets).toBe(mockController.list);
-				expect(dispatch.get_agent_asset).toBe(mockController.get);
-				expect(dispatch.list_agent_asset_types).toBe(mockController.listTypes);
-				expect(dispatch.get_agent_asset_chunk).toBe(mockController.getChunk);
+        // --- getToolDispatch(controller): each fixed tool name -> the right method, no more ---
+        const mockController = {
+          list: () => 'list',
+          get: () => 'get',
+          listTypes: () => 'listTypes',
+          getChunk: () => 'getChunk'
+        };
+        const dispatch = isolatedMod.getToolDispatch(mockController);
+        expect([...Object.keys(dispatch)].sort()).toEqual([...FIXED_TOOL_NAMES].sort());
+        expect(dispatch.list_agent_assets).toBe(mockController.list);
+        expect(dispatch.get_agent_asset).toBe(mockController.get);
+        expect(dispatch.list_agent_asset_types).toBe(mockController.listTypes);
+        expect(dispatch.get_agent_asset_chunk).toBe(mockController.getChunk);
 
-				// --- assetType enum: exactly the enabled names, on both generic tools ---
-				for (const toolName of GENERIC_TOOL_NAMES) {
-					expect(schemas[toolName].properties.assetType.enum).toEqual(expectedEnabledNames);
-				}
-			}),
-			{ numRuns: 100 }
-		);
-	});
+        // --- assetType enum: exactly the enabled names, on both generic tools ---
+        for (const toolName of GENERIC_TOOL_NAMES) {
+          expect(schemas[toolName].properties.assetType.enum).toEqual(expectedEnabledNames);
+        }
+      }),
+      { numRuns: 100 }
+    );
+  });
 
-	/**
+  /**
 	 * **Validates: Requirements 5.2, 5.4, 5.5, 6.1, 6.5**
 	 *
 	 * Adding a single, freshly-enabled registry entry as the only source
@@ -239,62 +239,62 @@ describe('Feature: agent-asset-tools, Property 12: Registry-driven fixed tools a
 	 * unrelated `list_agent_asset_types` tool and the non-`assetType` parts
 	 * of the two generic tools' schemas - unaltered.
 	 */
-	test('enabling one additional entry adds exactly one accepted assetType value and creates no new tool', () => {
-		fc.assert(
-			fc.property(suffixArb, fc.constantFrom(true, undefined), (suffix, enabledFlag) => {
-				const isolatedMod = loadIsolatedModule();
+  test('enabling one additional entry adds exactly one accepted assetType value and creates no new tool', () => {
+    fc.assert(
+      fc.property(suffixArb, fc.constantFrom(true, undefined), (suffix, enabledFlag) => {
+        const isolatedMod = loadIsolatedModule();
 
-				const namesBefore = isolatedMod.getEnabledTypeNames();
-				const toolDefsBefore = isolatedMod.generateToolDefinitions();
-				const schemasBefore = isolatedMod.generateSchemas();
-				const listTypesDefBefore = toolDefsBefore.find((tool) => tool.name === 'list_agent_asset_types');
+        const namesBefore = isolatedMod.getEnabledTypeNames();
+        const toolDefsBefore = isolatedMod.generateToolDefinitions();
+        const schemasBefore = isolatedMod.generateSchemas();
+        const listTypesDefBefore = toolDefsBefore.find((tool) => tool.name === 'list_agent_asset_types');
 
-				const newEntry = buildSyntheticEntry(suffix, enabledFlag);
-				isolatedMod.AGENT_ASSET_TYPES.push(newEntry);
+        const newEntry = buildSyntheticEntry(suffix, enabledFlag);
+        isolatedMod.AGENT_ASSET_TYPES.push(newEntry);
 
-				const namesAfter = isolatedMod.getEnabledTypeNames();
-				const toolDefsAfter = isolatedMod.generateToolDefinitions();
-				const schemasAfter = isolatedMod.generateSchemas();
-				const listTypesDefAfter = toolDefsAfter.find((tool) => tool.name === 'list_agent_asset_types');
+        const namesAfter = isolatedMod.getEnabledTypeNames();
+        const toolDefsAfter = isolatedMod.generateToolDefinitions();
+        const schemasAfter = isolatedMod.generateSchemas();
+        const listTypesDefAfter = toolDefsAfter.find((tool) => tool.name === 'list_agent_asset_types');
 
-				// Exactly one accepted assetType value was added, additively (not a replacement).
-				expect(namesAfter).toHaveLength(namesBefore.length + 1);
-				expect(namesAfter).toEqual([...namesBefore, newEntry.name]);
+        // Exactly one accepted assetType value was added, additively (not a replacement).
+        expect(namesAfter).toHaveLength(namesBefore.length + 1);
+        expect(namesAfter).toEqual([...namesBefore, newEntry.name]);
 
-				// No new tool was created; the fixed tool set is unchanged.
-				expect(toolDefsAfter).toHaveLength(toolDefsBefore.length);
-				expect([...toolDefsAfter.map((tool) => tool.name)].sort()).toEqual(
-					[...toolDefsBefore.map((tool) => tool.name)].sort()
-				);
+        // No new tool was created; the fixed tool set is unchanged.
+        expect(toolDefsAfter).toHaveLength(toolDefsBefore.length);
+        expect([...toolDefsAfter.map((tool) => tool.name)].sort()).toEqual(
+          [...toolDefsBefore.map((tool) => tool.name)].sort()
+        );
 
-				// The unrelated list_agent_asset_types tool definition is byte-for-byte unchanged.
-				expect(listTypesDefAfter).toEqual(listTypesDefBefore);
+        // The unrelated list_agent_asset_types tool definition is byte-for-byte unchanged.
+        expect(listTypesDefAfter).toEqual(listTypesDefBefore);
 
-				// Every non-assetType part of the two generic tools' schemas is unchanged;
-				// only assetType.enum grows by exactly the new name.
-				for (const toolName of GENERIC_TOOL_NAMES) {
-					const before = schemasBefore[toolName];
-					const after = schemasAfter[toolName];
+        // Every non-assetType part of the two generic tools' schemas is unchanged;
+        // only assetType.enum grows by exactly the new name.
+        for (const toolName of GENERIC_TOOL_NAMES) {
+          const before = schemasBefore[toolName];
+          const after = schemasAfter[toolName];
 
-					expect(after.type).toBe(before.type);
-					expect(after.required).toEqual(before.required);
-					expect(after.additionalProperties).toBe(before.additionalProperties);
-					expect(Object.keys(after.properties).sort()).toEqual(Object.keys(before.properties).sort());
+          expect(after.type).toBe(before.type);
+          expect(after.required).toEqual(before.required);
+          expect(after.additionalProperties).toBe(before.additionalProperties);
+          expect(Object.keys(after.properties).sort()).toEqual(Object.keys(before.properties).sort());
 
-					for (const propName of Object.keys(before.properties)) {
-						if (propName === 'assetType') {
-							continue;
-						}
-						expect(after.properties[propName]).toEqual(before.properties[propName]);
-					}
+          for (const propName of Object.keys(before.properties)) {
+            if (propName === 'assetType') {
+              continue;
+            }
+            expect(after.properties[propName]).toEqual(before.properties[propName]);
+          }
 
-					expect(after.properties.assetType.type).toBe(before.properties.assetType.type);
-					expect(after.properties.assetType.description).toBe(before.properties.assetType.description);
-					expect(after.properties.assetType.enum).toHaveLength(before.properties.assetType.enum.length + 1);
-					expect(after.properties.assetType.enum).toEqual([...before.properties.assetType.enum, newEntry.name]);
-				}
-			}),
-			{ numRuns: 100 }
-		);
-	});
+          expect(after.properties.assetType.type).toBe(before.properties.assetType.type);
+          expect(after.properties.assetType.description).toBe(before.properties.assetType.description);
+          expect(after.properties.assetType.enum).toHaveLength(before.properties.assetType.enum.length + 1);
+          expect(after.properties.assetType.enum).toEqual([...before.properties.assetType.enum, newEntry.name]);
+        }
+      }),
+      { numRuns: 100 }
+    );
+  });
 });

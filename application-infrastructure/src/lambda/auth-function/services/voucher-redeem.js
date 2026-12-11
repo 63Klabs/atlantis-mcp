@@ -46,22 +46,22 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * if (error) throw error;
  */
 function validateVoucher(voucher, code) {
-	if (!voucher) {
-		return { statusCode: 400, message: 'Invalid voucher code' };
-	}
+  if (!voucher) {
+    return { statusCode: 400, message: 'Invalid voucher code' };
+  }
 
-	// >! Check if voucher has expired
-	const now = new Date();
-	if (new Date(voucher.expiresAt) < now) {
-		return { statusCode: 400, message: 'Voucher has expired' };
-	}
+  // >! Check if voucher has expired
+  const now = new Date();
+  if (new Date(voucher.expiresAt) < now) {
+    return { statusCode: 400, message: 'Voucher has expired' };
+  }
 
-	// >! Check if voucher has been fully redeemed (maxUses=0 means unlimited)
-	if (voucher.maxUses > 0 && voucher.currentUses >= voucher.maxUses) {
-		return { statusCode: 400, message: 'Voucher has been fully redeemed' };
-	}
+  // >! Check if voucher has been fully redeemed (maxUses=0 means unlimited)
+  if (voucher.maxUses > 0 && voucher.currentUses >= voucher.maxUses) {
+    return { statusCode: 400, message: 'Voucher has been fully redeemed' };
+  }
 
-	return null;
+  return null;
 }
 
 /**
@@ -99,72 +99,72 @@ function validateVoucher(voucher, code) {
  * // { outcome: 'apply', tier: 'private', tierExpiresAt: '2026-01-31T00:00:00.000Z', fallback: null }
  */
 function decideRedemption(userRecord, voucher, nowMs) {
-	// >! The layer's parser is the only reader of tierExpiresAt; no Date parsing of record values here
-	const current = TierCommon.resolveRecordTier(userRecord, nowMs);
-	let holding;
-	if (current.restoreTo) {
-		holding = {
-			tier: current.restoreTo.tier,
-			tierExpiresAt: current.restoreTo.tierExpiresAt,
-			state: current.restoreTo.state,
-			expiresAtMs: current.restoreTo.expiresAtMs,
-			viaRestore: true
-		};
-	} else if (current.state === EXPIRY_STATE.NONE || current.state === EXPIRY_STATE.ACTIVE) {
-		holding = {
-			tier: current.tier,
-			tierExpiresAt: userRecord.tierExpiresAt ?? null,
-			state: current.state,
-			expiresAtMs: current.expiresAtMs,
-			viaRestore: false
-		};
-	} else {
-		// lapsed without a valid Fallback, or malformed: counts as registered
-		holding = {
-			tier: 'registered',
-			tierExpiresAt: null,
-			state: EXPIRY_STATE.NONE,
-			expiresAtMs: null,
-			viaRestore: false
-		};
-	}
-	// >! An unknown stored tier ranks as registered, so a voucher replaces it
-	const holdingRank = TierCommon.tierRank(holding.tier) ?? TierCommon.TIER_RANK.registered;
-	// >! Allowlist: only paid and private may be granted; the message matches an unknown code
-	if (!PROMOTABLE_TIERS.includes(voucher.targetTier)) {
-		return { outcome: 'reject', message: 'Invalid voucher code' };
-	}
-	const targetRank = TierCommon.tierRank(voucher.targetTier);
-	const voucherEnd = nowMs + voucher.durationDays * DAY_MS;
-	if (targetRank > holdingRank) {
-		return {
-			outcome: 'apply',
-			tier: voucher.targetTier,
-			tierExpiresAt: new Date(voucherEnd).toISOString(),
-			fallback: holdingRank > TierCommon.TIER_RANK.registered
-				? { tier: holding.tier, tierExpiresAt: holding.tierExpiresAt }
-				: null
-		};
-	}
-	if (targetRank < holdingRank) {
-		return {
-			outcome: 'reject',
-			message: `Voucher not applied: your account already has the ${holding.tier} tier.`
-		};
-	}
-	if (holding.state === EXPIRY_STATE.NONE) {
-		return {
-			outcome: 'reject',
-			message: `Voucher not applied: your account already has the ${holding.tier} tier with no end date.`
-		};
-	}
-	// >! Same tier with an active end date: extend, never shorten
-	return {
-		outcome: 'extend',
-		tier: voucher.targetTier,
-		tierExpiresAt: new Date(Math.max(holding.expiresAtMs, voucherEnd)).toISOString(),
-		fallback: holding.viaRestore ? null : undefined
-	};
+  // >! The layer's parser is the only reader of tierExpiresAt; no Date parsing of record values here
+  const current = TierCommon.resolveRecordTier(userRecord, nowMs);
+  let holding;
+  if (current.restoreTo) {
+    holding = {
+      tier: current.restoreTo.tier,
+      tierExpiresAt: current.restoreTo.tierExpiresAt,
+      state: current.restoreTo.state,
+      expiresAtMs: current.restoreTo.expiresAtMs,
+      viaRestore: true
+    };
+  } else if (current.state === EXPIRY_STATE.NONE || current.state === EXPIRY_STATE.ACTIVE) {
+    holding = {
+      tier: current.tier,
+      tierExpiresAt: userRecord.tierExpiresAt ?? null,
+      state: current.state,
+      expiresAtMs: current.expiresAtMs,
+      viaRestore: false
+    };
+  } else {
+    // lapsed without a valid Fallback, or malformed: counts as registered
+    holding = {
+      tier: 'registered',
+      tierExpiresAt: null,
+      state: EXPIRY_STATE.NONE,
+      expiresAtMs: null,
+      viaRestore: false
+    };
+  }
+  // >! An unknown stored tier ranks as registered, so a voucher replaces it
+  const holdingRank = TierCommon.tierRank(holding.tier) ?? TierCommon.TIER_RANK.registered;
+  // >! Allowlist: only paid and private may be granted; the message matches an unknown code
+  if (!PROMOTABLE_TIERS.includes(voucher.targetTier)) {
+    return { outcome: 'reject', message: 'Invalid voucher code' };
+  }
+  const targetRank = TierCommon.tierRank(voucher.targetTier);
+  const voucherEnd = nowMs + voucher.durationDays * DAY_MS;
+  if (targetRank > holdingRank) {
+    return {
+      outcome: 'apply',
+      tier: voucher.targetTier,
+      tierExpiresAt: new Date(voucherEnd).toISOString(),
+      fallback: holdingRank > TierCommon.TIER_RANK.registered
+        ? { tier: holding.tier, tierExpiresAt: holding.tierExpiresAt }
+        : null
+    };
+  }
+  if (targetRank < holdingRank) {
+    return {
+      outcome: 'reject',
+      message: `Voucher not applied: your account already has the ${holding.tier} tier.`
+    };
+  }
+  if (holding.state === EXPIRY_STATE.NONE) {
+    return {
+      outcome: 'reject',
+      message: `Voucher not applied: your account already has the ${holding.tier} tier with no end date.`
+    };
+  }
+  // >! Same tier with an active end date: extend, never shorten
+  return {
+    outcome: 'extend',
+    tier: voucher.targetTier,
+    tierExpiresAt: new Date(Math.max(holding.expiresAtMs, voucherEnd)).toISOString(),
+    fallback: holding.viaRestore ? null : undefined
+  };
 }
 /**
  * Redeem a voucher for the given user.
@@ -191,65 +191,65 @@ function decideRedemption(userRecord, voucher, nowMs) {
  * // result: { tier: 'paid', tierExpiresAt: '2025-07-15T...', message: 'Voucher redeemed successfully' }
  */
 async function redeemVoucher(code, email, cognitoSub) {
-	// >! Look up voucher record by code
-	const voucher = await VoucherDao.getVoucher(code);
+  // >! Look up voucher record by code
+  const voucher = await VoucherDao.getVoucher(code);
 
-	// >! Validate voucher: exists, not expired, uses remaining
-	const voucherError = validateVoucher(voucher, code);
-	if (voucherError) {
-		const error = new Error(voucherError.message);
-		error.statusCode = voucherError.statusCode;
-		throw error;
-	}
+  // >! Validate voucher: exists, not expired, uses remaining
+  const voucherError = validateVoucher(voucher, code);
+  if (voucherError) {
+    const error = new Error(voucherError.message);
+    error.statusCode = voucherError.statusCode;
+    throw error;
+  }
 
-	// >! Look up user record by email using GSI
-	const existingRecords = await UserDao.queryByEmail(email);
+  // >! Look up user record by email using GSI
+  const existingRecords = await UserDao.queryByEmail(email);
 
-	if (!existingRecords || existingRecords.length === 0) {
-		const error = new Error('User not found');
-		error.statusCode = USER_NOT_FOUND_STATUS;
-		throw error;
-	}
+  if (!existingRecords || existingRecords.length === 0) {
+    const error = new Error('User not found');
+    error.statusCode = USER_NOT_FOUND_STATUS;
+    throw error;
+  }
 
-	const userRecord = existingRecords[0];
+  const userRecord = existingRecords[0];
 
-	// >! Apply the rule: never lowers a tier or shortens an end date
-	const nowMs = Date.now();
-	const decision = decideRedemption(userRecord, voucher, nowMs);
-	if (decision.outcome === 'reject') {
-		const error = new Error(decision.message);
-		error.statusCode = 400;
-		throw error;
-	}
-	const ttl = Math.floor(nowMs / 1000) + (120 * 24 * 60 * 60);
-	// >! Conditional write: succeeds only if tier and tierExpiresAt are unchanged since the read
-	try {
-		await UserDao.updateUserTier(userRecord.pk, decision.tier, decision.tierExpiresAt, ttl, {
-			expected: { tier: userRecord.tier, tierExpiresAt: userRecord.tierExpiresAt },
-			fallback: decision.fallback
-		});
-	} catch (writeError) {
-		if (writeError && writeError.name === 'ConditionalCheckFailedException') {
-			const conflict = new Error('Your account changed while the voucher was being applied. Please try again.');
-			conflict.statusCode = 409;
-			throw conflict;
-		}
-		throw writeError;
-	}
-	// >! Atomically increment voucher currentUses counter (only after a successful write)
-	await VoucherDao.incrementVoucherUses(code);
-	// >! Update Cognito custom:tier only when the stored tier changed
-	if (decision.tier !== userRecord.tier) {
-		await CognitoService.updateUserAttributes(cognitoSub, [
-			{ Name: 'custom:tier', Value: decision.tier }
-		]);
-	}
-	// >! Return the values written
-	return {
-		tier: decision.tier,
-		tierExpiresAt: decision.tierExpiresAt,
-		message: 'Voucher redeemed successfully'
-	};
+  // >! Apply the rule: never lowers a tier or shortens an end date
+  const nowMs = Date.now();
+  const decision = decideRedemption(userRecord, voucher, nowMs);
+  if (decision.outcome === 'reject') {
+    const error = new Error(decision.message);
+    error.statusCode = 400;
+    throw error;
+  }
+  const ttl = Math.floor(nowMs / 1000) + (120 * 24 * 60 * 60);
+  // >! Conditional write: succeeds only if tier and tierExpiresAt are unchanged since the read
+  try {
+    await UserDao.updateUserTier(userRecord.pk, decision.tier, decision.tierExpiresAt, ttl, {
+      expected: { tier: userRecord.tier, tierExpiresAt: userRecord.tierExpiresAt },
+      fallback: decision.fallback
+    });
+  } catch (writeError) {
+    if (writeError && writeError.name === 'ConditionalCheckFailedException') {
+      const conflict = new Error('Your account changed while the voucher was being applied. Please try again.');
+      conflict.statusCode = 409;
+      throw conflict;
+    }
+    throw writeError;
+  }
+  // >! Atomically increment voucher currentUses counter (only after a successful write)
+  await VoucherDao.incrementVoucherUses(code);
+  // >! Update Cognito custom:tier only when the stored tier changed
+  if (decision.tier !== userRecord.tier) {
+    await CognitoService.updateUserAttributes(cognitoSub, [
+      { Name: 'custom:tier', Value: decision.tier }
+    ]);
+  }
+  // >! Return the values written
+  return {
+    tier: decision.tier,
+    tierExpiresAt: decision.tierExpiresAt,
+    message: 'Voucher redeemed successfully'
+  };
 }
 /* ------------------------------------------------------------------ */
 /*  TestHarness (for testing private internals)                       */
@@ -262,7 +262,7 @@ async function redeemVoucher(code, email, cognitoSub) {
  * @private
  */
 class TestHarness {
-	/**
+  /**
 	 * Get access to internal functions for testing purposes.
 	 * WARNING: This method is for testing only and should never be used in production.
 	 *
@@ -273,17 +273,17 @@ class TestHarness {
 	 * const { TestHarness } = require('../services/voucher-redeem');
 	 * const { validateVoucher, redeemVoucher, decideRedemption } = TestHarness.getInternals();
 	 */
-	static getInternals() {
-		return {
-			validateVoucher,
-			redeemVoucher,
-			decideRedemption
-		};
-	}
+  static getInternals() {
+    return {
+      validateVoucher,
+      redeemVoucher,
+      decideRedemption
+    };
+  }
 }
 
 module.exports = {
-	redeemVoucher,
-	validateVoucher,
-	TestHarness
+  redeemVoucher,
+  validateVoucher,
+  TestHarness
 };

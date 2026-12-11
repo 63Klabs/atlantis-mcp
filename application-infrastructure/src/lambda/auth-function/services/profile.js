@@ -42,7 +42,7 @@ const { EXPIRY_STATE } = TierCommon;
  * computeEffectiveTier('paid', null);                        // 'paid' (no expiration)
  */
 function computeEffectiveTier(tier, tierExpiresAt, fallback) {
-	return TierCommon.computeEffectiveTier(tier, tierExpiresAt, undefined, fallback).tier;
+  return TierCommon.computeEffectiveTier(tier, tierExpiresAt, undefined, fallback).tier;
 }
 
 /**
@@ -79,70 +79,70 @@ function computeEffectiveTier(tier, tierExpiresAt, fallback) {
  * // profile: { email: 'user@example.com', tier: 'registered', ... }
  */
 async function getProfile(email, cognitoSub) {
-	// >! Look up user record by email using GSI
-	const existingRecords = await UserDao.queryByEmail(email);
+  // >! Look up user record by email using GSI
+  const existingRecords = await UserDao.queryByEmail(email);
 
-	if (!existingRecords || existingRecords.length === 0) {
-		const error = new Error('User not found');
-		error.statusCode = USER_NOT_FOUND_STATUS;
-		throw error;
-	}
+  if (!existingRecords || existingRecords.length === 0) {
+    const error = new Error('User not found');
+    error.statusCode = USER_NOT_FOUND_STATUS;
+    throw error;
+  }
 
-	// >! Use the first matching record (one key per user)
-	const userRecord = existingRecords[0];
+  // >! Use the first matching record (one key per user)
+  const userRecord = existingRecords[0];
 
-	// >! Compute effective tier accounting for expiration (one tier-common call, same rule as the Read function)
-	const resolution = TierCommon.resolveRecordTier(userRecord);
-	if (resolution.state === EXPIRY_STATE.MALFORMED) {
-		// >! Fail closed to registered. Log the tier and a truncated value only, never email, cognitoSub, or pk.
-		DebugAndLog.warn(`TIER_EXPIRY_MALFORMED ${JSON.stringify(
-			TierCommon.malformedExpiryLogFields(userRecord.tier, userRecord.tierExpiresAt))}`);
-	} else if (resolution.fallbackState === 'malformed') {
-		DebugAndLog.warn(`TIER_EXPIRY_MALFORMED ${JSON.stringify(
-			TierCommon.malformedExpiryLogFields(userRecord.fallbackTier, userRecord.fallbackExpiresAt, 'fallbackExpiresAt'))}`);
-	}
-	const effectiveTier = resolution.tier;
+  // >! Compute effective tier accounting for expiration (one tier-common call, same rule as the Read function)
+  const resolution = TierCommon.resolveRecordTier(userRecord);
+  if (resolution.state === EXPIRY_STATE.MALFORMED) {
+    // >! Fail closed to registered. Log the tier and a truncated value only, never email, cognitoSub, or pk.
+    DebugAndLog.warn(`TIER_EXPIRY_MALFORMED ${JSON.stringify(
+      TierCommon.malformedExpiryLogFields(userRecord.tier, userRecord.tierExpiresAt))}`);
+  } else if (resolution.fallbackState === 'malformed') {
+    DebugAndLog.warn(`TIER_EXPIRY_MALFORMED ${JSON.stringify(
+      TierCommon.malformedExpiryLogFields(userRecord.fallbackTier, userRecord.fallbackExpiresAt, 'fallbackExpiresAt'))}`);
+  }
+  const effectiveTier = resolution.tier;
 
-	// >! Get rate limit config for the effective tier from settings
-	const rateLimits = Config.settings().rateLimits;
-	const tierConfig = rateLimits[effectiveTier];
+  // >! Get rate limit config for the effective tier from settings
+  const rateLimits = Config.settings().rateLimits;
+  const tierConfig = rateLimits[effectiveTier];
 
-	// >! Retrieve session hash salt from CachedSsmParameter
-	const sessionSalt = await Config.settings().ssm.sessionHashSalt.getValue();
+  // >! Retrieve session hash salt from CachedSsmParameter
+  const sessionSalt = await Config.settings().ssm.sessionHashSalt.getValue();
 
-	// >! Compute window boundaries using the same algorithm as the Read Lambda
-	const { windowStartMinutes, resetTimeMinutes } = computeWindowBoundaries(tierConfig.windowInMinutes);
+  // >! Compute window boundaries using the same algorithm as the Read Lambda
+  const { windowStartMinutes, resetTimeMinutes } = computeWindowBoundaries(tierConfig.windowInMinutes);
 
-	// >! Compute session partition key using the same algorithm as the Read Lambda
-	const sessionPk = computeSessionKey(cognitoSub, windowStartMinutes, sessionSalt);
+  // >! Compute session partition key using the same algorithm as the Read Lambda
+  const sessionPk = computeSessionKey(cognitoSub, windowStartMinutes, sessionSalt);
 
-	// >! Query Sessions Table for current window record
-	const sessionRecord = await UserDao.getSessionRecord(sessionPk);
+  // >! Query Sessions Table for current window record
+  const sessionRecord = await UserDao.getSessionRecord(sessionPk);
 
-	// >! Compute remaining requests
-	let remaining;
-	if (sessionRecord) {
-		remaining = sessionRecord.remaining;
-	} else {
-		// >! No session record means user hasn't made requests in this window
-		remaining = tierConfig.limitPerWindow;
-	}
+  // >! Compute remaining requests
+  let remaining;
+  if (sessionRecord) {
+    remaining = sessionRecord.remaining;
+  } else {
+    // >! No session record means user hasn't made requests in this window
+    remaining = tierConfig.limitPerWindow;
+  }
 
-	const windowResetAt = resetTimeMinutes * 60;
+  const windowResetAt = resetTimeMinutes * 60;
 
-	// >! Return consolidated profile data object
-	return {
-		email: userRecord.email,
-		tier: effectiveTier,
-		tierExpiresAt: userRecord.tierExpiresAt || null,
-		createdAt: userRecord.createdAt,
-		rateLimits: {
-			limit: tierConfig.limitPerWindow,
-			remaining,
-			windowResetAt,
-			windowMinutes: tierConfig.windowInMinutes
-		}
-	};
+  // >! Return consolidated profile data object
+  return {
+    email: userRecord.email,
+    tier: effectiveTier,
+    tierExpiresAt: userRecord.tierExpiresAt || null,
+    createdAt: userRecord.createdAt,
+    rateLimits: {
+      limit: tierConfig.limitPerWindow,
+      remaining,
+      windowResetAt,
+      windowMinutes: tierConfig.windowInMinutes
+    }
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -156,7 +156,7 @@ async function getProfile(email, cognitoSub) {
  * @private
  */
 class TestHarness {
-	/**
+  /**
 	 * Get access to internal functions for testing purposes.
 	 * WARNING: This method is for testing only and should never be used in production.
 	 *
@@ -167,16 +167,16 @@ class TestHarness {
 	 * const { TestHarness } = require('../services/profile');
 	 * const { computeEffectiveTier } = TestHarness.getInternals();
 	 */
-	static getInternals() {
-		return {
-			computeEffectiveTier,
-			getProfile
-		};
-	}
+  static getInternals() {
+    return {
+      computeEffectiveTier,
+      getProfile
+    };
+  }
 }
 
 module.exports = {
-	getProfile,
-	computeEffectiveTier,
-	TestHarness
+  getProfile,
+  computeEffectiveTier,
+  TestHarness
 };

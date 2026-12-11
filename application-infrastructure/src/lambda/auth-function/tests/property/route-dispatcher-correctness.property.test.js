@@ -32,27 +32,27 @@ const mockKeyRegeneratePost = jest.fn();
 const mockVoucherRedeemPost = jest.fn();
 
 jest.mock('../../controllers/profile', () => ({
-	get: mockProfileGet
+  get: mockProfileGet
 }));
 
 jest.mock('../../controllers/key-regenerate', () => ({
-	post: mockKeyRegeneratePost
+  post: mockKeyRegeneratePost
 }));
 
 jest.mock('../../controllers/voucher-redeem', () => ({
-	post: mockVoucherRedeemPost
+  post: mockVoucherRedeemPost
 }));
 
 jest.mock('@63klabs/cache-data', () => ({
-	tools: {
-		DebugAndLog: {
-			warn: jest.fn(),
-			error: jest.fn(),
-			debug: jest.fn(),
-			log: jest.fn(),
-			info: jest.fn(),
-		}
-	}
+  tools: {
+    DebugAndLog: {
+      warn: jest.fn(),
+      error: jest.fn(),
+      debug: jest.fn(),
+      log: jest.fn(),
+      info: jest.fn(),
+    }
+  }
 }));
 
 const Routes = require('../../routes/index');
@@ -70,13 +70,13 @@ const { UNKNOWN_ROUTE_STATUS } = require('../../utils/status-codes');
  * @returns {Object} Mock clientRequest with getProps()
  */
 function createClientRequest(method, path) {
-	return {
-		getProps: () => ({
-			method,
-			path,
-			pathArray: path.split('/').filter(Boolean),
-		})
-	};
+  return {
+    getProps: () => ({
+      method,
+      path,
+      pathArray: path.split('/').filter(Boolean),
+    })
+  };
 }
 
 /**
@@ -85,13 +85,13 @@ function createClientRequest(method, path) {
  * @returns {Object} Mock response
  */
 function createResponse() {
-	const state = { statusCode: null, body: null };
-	return {
-		setStatusCode: jest.fn((code) => { state.statusCode = code; }),
-		setBody: jest.fn((body) => { state.body = body; }),
-		getStatusCode: () => state.statusCode,
-		getBody: () => state.body,
-	};
+  const state = { statusCode: null, body: null };
+  return {
+    setStatusCode: jest.fn((code) => { state.statusCode = code; }),
+    setBody: jest.fn((body) => { state.body = body; }),
+    getStatusCode: () => state.statusCode,
+    getBody: () => state.body,
+  };
 }
 
 /**
@@ -99,8 +99,8 @@ function createResponse() {
  * Generates strings like "", "/stage", "/api/v1", "/a/b/c".
  */
 const arbPathPrefix = fc.array(
-	fc.stringMatching(/^[a-zA-Z0-9_-]{1,10}$/),
-	{ minLength: 0, maxLength: 4 }
+  fc.stringMatching(/^[a-zA-Z0-9_-]{1,10}$/),
+  { minLength: 0, maxLength: 4 }
 ).map(segments => segments.length > 0 ? '/' + segments.join('/') : '');
 
 /* ------------------------------------------------------------------ */
@@ -108,9 +108,9 @@ const arbPathPrefix = fc.array(
 /* ------------------------------------------------------------------ */
 
 const ROUTE_DEFINITIONS = [
-	{ suffix: 'mcp/auth/profile', method: 'GET', controller: 'profile' },
-	{ suffix: 'mcp/auth/key/regenerate', method: 'POST', controller: 'keyRegenerate' },
-	{ suffix: 'mcp/auth/voucher/redeem', method: 'POST', controller: 'voucherRedeem' },
+  { suffix: 'mcp/auth/profile', method: 'GET', controller: 'profile' },
+  { suffix: 'mcp/auth/key/regenerate', method: 'POST', controller: 'keyRegenerate' },
+  { suffix: 'mcp/auth/voucher/redeem', method: 'POST', controller: 'voucherRedeem' },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -119,118 +119,118 @@ const ROUTE_DEFINITIONS = [
 
 describe('Feature: update-auth-function-to-use-cache-data', () => {
 
-	beforeEach(() => {
-		jest.clearAllMocks();
-	});
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
 
-	it('Property 2: Route dispatcher correctness — matching routes with any prefix', async () => {
-		await fc.assert(
-			fc.asyncProperty(
-				arbPathPrefix,
-				fc.constantFrom(...ROUTE_DEFINITIONS),
-				async (prefix, routeDef) => {
-					jest.clearAllMocks();
+  it('Property 2: Route dispatcher correctness — matching routes with any prefix', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        arbPathPrefix,
+        fc.constantFrom(...ROUTE_DEFINITIONS),
+        async (prefix, routeDef) => {
+          jest.clearAllMocks();
 
-					const path = prefix + '/' + routeDef.suffix;
-					const clientRequest = createClientRequest(routeDef.method, path);
-					const response = createResponse();
+          const path = prefix + '/' + routeDef.suffix;
+          const clientRequest = createClientRequest(routeDef.method, path);
+          const response = createResponse();
 
-					await Routes.process(clientRequest, response);
+          await Routes.process(clientRequest, response);
 
-					// The correct controller should have been called exactly once
-					if (routeDef.controller === 'profile') {
-						expect(mockProfileGet).toHaveBeenCalledTimes(1);
-						expect(mockKeyRegeneratePost).not.toHaveBeenCalled();
-						expect(mockVoucherRedeemPost).not.toHaveBeenCalled();
-					} else if (routeDef.controller === 'keyRegenerate') {
-						expect(mockKeyRegeneratePost).toHaveBeenCalledTimes(1);
-						expect(mockProfileGet).not.toHaveBeenCalled();
-						expect(mockVoucherRedeemPost).not.toHaveBeenCalled();
-					} else if (routeDef.controller === 'voucherRedeem') {
-						expect(mockVoucherRedeemPost).toHaveBeenCalledTimes(1);
-						expect(mockProfileGet).not.toHaveBeenCalled();
-						expect(mockKeyRegeneratePost).not.toHaveBeenCalled();
-					}
+          // The correct controller should have been called exactly once
+          if (routeDef.controller === 'profile') {
+            expect(mockProfileGet).toHaveBeenCalledTimes(1);
+            expect(mockKeyRegeneratePost).not.toHaveBeenCalled();
+            expect(mockVoucherRedeemPost).not.toHaveBeenCalled();
+          } else if (routeDef.controller === 'keyRegenerate') {
+            expect(mockKeyRegeneratePost).toHaveBeenCalledTimes(1);
+            expect(mockProfileGet).not.toHaveBeenCalled();
+            expect(mockVoucherRedeemPost).not.toHaveBeenCalled();
+          } else if (routeDef.controller === 'voucherRedeem') {
+            expect(mockVoucherRedeemPost).toHaveBeenCalledTimes(1);
+            expect(mockProfileGet).not.toHaveBeenCalled();
+            expect(mockKeyRegeneratePost).not.toHaveBeenCalled();
+          }
 
-					// 400 should NOT have been set
-					expect(response.setStatusCode).not.toHaveBeenCalledWith(UNKNOWN_ROUTE_STATUS);
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+          // 400 should NOT have been set
+          expect(response.setStatusCode).not.toHaveBeenCalledWith(UNKNOWN_ROUTE_STATUS);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 
-	it('Property 2: Route dispatcher correctness — wrong method returns 400', async () => {
-		// Build arbitraries that guarantee the method does NOT match the route
-		// and does not accidentally match a different route with the same suffix
-		const arbWrongMethodRoute = fc.constantFrom(...ROUTE_DEFINITIONS).chain(routeDef => {
-			// Only use methods that won't match ANY route with this suffix
-			const wrongMethods = ['PUT', 'DELETE', 'PATCH', 'OPTIONS', 'HEAD'];
-			return fc.constantFrom(...wrongMethods).map(method => ({ routeDef, method }));
-		});
+  it('Property 2: Route dispatcher correctness — wrong method returns 400', async () => {
+    // Build arbitraries that guarantee the method does NOT match the route
+    // and does not accidentally match a different route with the same suffix
+    const arbWrongMethodRoute = fc.constantFrom(...ROUTE_DEFINITIONS).chain(routeDef => {
+      // Only use methods that won't match ANY route with this suffix
+      const wrongMethods = ['PUT', 'DELETE', 'PATCH', 'OPTIONS', 'HEAD'];
+      return fc.constantFrom(...wrongMethods).map(method => ({ routeDef, method }));
+    });
 
-		await fc.assert(
-			fc.asyncProperty(
-				arbPathPrefix,
-				arbWrongMethodRoute,
-				async (prefix, { routeDef, method }) => {
-					jest.clearAllMocks();
+    await fc.assert(
+      fc.asyncProperty(
+        arbPathPrefix,
+        arbWrongMethodRoute,
+        async (prefix, { routeDef, method }) => {
+          jest.clearAllMocks();
 
-					const path = prefix + '/' + routeDef.suffix;
-					const clientRequest = createClientRequest(method, path);
-					const response = createResponse();
+          const path = prefix + '/' + routeDef.suffix;
+          const clientRequest = createClientRequest(method, path);
+          const response = createResponse();
 
-					await Routes.process(clientRequest, response);
+          await Routes.process(clientRequest, response);
 
-					// No controller should have been called
-					expect(mockProfileGet).not.toHaveBeenCalled();
-					expect(mockKeyRegeneratePost).not.toHaveBeenCalled();
-					expect(mockVoucherRedeemPost).not.toHaveBeenCalled();
+          // No controller should have been called
+          expect(mockProfileGet).not.toHaveBeenCalled();
+          expect(mockKeyRegeneratePost).not.toHaveBeenCalled();
+          expect(mockVoucherRedeemPost).not.toHaveBeenCalled();
 
-					// 400 should have been set
-					expect(response.setStatusCode).toHaveBeenCalledWith(UNKNOWN_ROUTE_STATUS);
-					expect(response.setBody).toHaveBeenCalledWith({ error: 'Not found' });
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+          // 400 should have been set
+          expect(response.setStatusCode).toHaveBeenCalledWith(UNKNOWN_ROUTE_STATUS);
+          expect(response.setBody).toHaveBeenCalledWith({ error: 'Not found' });
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 
-	it('Property 2: Route dispatcher correctness — non-matching paths return 400', async () => {
-		// Generate paths that do NOT end with any known route suffix
-		const arbNonMatchingPath = fc.stringMatching(/^\/[a-zA-Z0-9/_-]{1,40}$/).filter(path => {
-			return !path.endsWith('mcp/auth/profile')
+  it('Property 2: Route dispatcher correctness — non-matching paths return 400', async () => {
+    // Generate paths that do NOT end with any known route suffix
+    const arbNonMatchingPath = fc.stringMatching(/^\/[a-zA-Z0-9/_-]{1,40}$/).filter(path => {
+      return !path.endsWith('mcp/auth/profile')
 				&& !path.endsWith('mcp/auth/key/regenerate')
 				&& !path.endsWith('mcp/auth/voucher/redeem');
-		});
+    });
 
-		const arbMethod = fc.constantFrom(
-			'GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS', 'HEAD'
-		);
+    const arbMethod = fc.constantFrom(
+      'GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS', 'HEAD'
+    );
 
-		await fc.assert(
-			fc.asyncProperty(
-				arbNonMatchingPath,
-				arbMethod,
-				async (path, method) => {
-					jest.clearAllMocks();
+    await fc.assert(
+      fc.asyncProperty(
+        arbNonMatchingPath,
+        arbMethod,
+        async (path, method) => {
+          jest.clearAllMocks();
 
-					const clientRequest = createClientRequest(method, path);
-					const response = createResponse();
+          const clientRequest = createClientRequest(method, path);
+          const response = createResponse();
 
-					await Routes.process(clientRequest, response);
+          await Routes.process(clientRequest, response);
 
-					// No controller should have been called
-					expect(mockProfileGet).not.toHaveBeenCalled();
-					expect(mockKeyRegeneratePost).not.toHaveBeenCalled();
-					expect(mockVoucherRedeemPost).not.toHaveBeenCalled();
+          // No controller should have been called
+          expect(mockProfileGet).not.toHaveBeenCalled();
+          expect(mockKeyRegeneratePost).not.toHaveBeenCalled();
+          expect(mockVoucherRedeemPost).not.toHaveBeenCalled();
 
-					// 400 should have been set
-					expect(response.setStatusCode).toHaveBeenCalledWith(UNKNOWN_ROUTE_STATUS);
-					expect(response.setBody).toHaveBeenCalledWith({ error: 'Not found' });
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+          // 400 should have been set
+          expect(response.setStatusCode).toHaveBeenCalledWith(UNKNOWN_ROUTE_STATUS);
+          expect(response.setBody).toHaveBeenCalledWith({ error: 'Not found' });
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 });

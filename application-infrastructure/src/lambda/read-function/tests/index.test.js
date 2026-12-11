@@ -13,11 +13,11 @@ console.log('tools.AWS.INFO', tools.AWS.INFO);
 
 /* ****************************************************************************
  * Basic Tests
- * 
+ *
  * Note: This file previously tested deleted modules (config/validations.js,
  * utils/index.js, views/example.view.js). Those tests have been removed
  * as the code has been reorganized into the lambda/read/ structure.
- * 
+ *
  * New tests for the reorganized code are in the unit/ and integration/ directories.
  */
 

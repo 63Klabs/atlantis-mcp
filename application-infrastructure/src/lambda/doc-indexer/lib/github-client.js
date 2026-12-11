@@ -46,8 +46,8 @@ const requestCache = new Map();
  * @type {{remaining: number|null, reset: number|null}}
  */
 const rateLimitState = {
-	remaining: null,
-	reset: null
+  remaining: null,
+  reset: null
 };
 
 /**
@@ -57,7 +57,7 @@ const rateLimitState = {
  * @returns {Promise<void>}
  */
 function sleep(ms) {
-	return new Promise((resolve) => setTimeout(resolve, ms));
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**
@@ -65,15 +65,15 @@ function sleep(ms) {
  * or in tests.
  */
 function clearCache() {
-	requestCache.clear();
+  requestCache.clear();
 }
 
 /**
  * Reset the tracked rate-limit state. Useful in tests.
  */
 function resetRateLimitState() {
-	rateLimitState.remaining = null;
-	rateLimitState.reset = null;
+  rateLimitState.remaining = null;
+  rateLimitState.reset = null;
 }
 
 /**
@@ -82,7 +82,7 @@ function resetRateLimitState() {
  * @returns {{remaining: number|null, reset: number|null}}
  */
 function getRateLimitState() {
-	return { ...rateLimitState };
+  return { ...rateLimitState };
 }
 
 /**
@@ -91,12 +91,12 @@ function getRateLimitState() {
  * @param {Object} headers - HTTP response headers (lowercased keys)
  */
 function updateRateLimitFromHeaders(headers) {
-	if (headers['x-ratelimit-remaining'] !== undefined) {
-		rateLimitState.remaining = parseInt(headers['x-ratelimit-remaining'], 10);
-	}
-	if (headers['x-ratelimit-reset'] !== undefined) {
-		rateLimitState.reset = parseInt(headers['x-ratelimit-reset'], 10);
-	}
+  if (headers['x-ratelimit-remaining'] !== undefined) {
+    rateLimitState.remaining = parseInt(headers['x-ratelimit-remaining'], 10);
+  }
+  if (headers['x-ratelimit-reset'] !== undefined) {
+    rateLimitState.reset = parseInt(headers['x-ratelimit-reset'], 10);
+  }
 }
 
 /**
@@ -106,13 +106,13 @@ function updateRateLimitFromHeaders(headers) {
  * @returns {Promise<void>}
  */
 async function waitForRateLimitReset() {
-	if (rateLimitState.remaining !== null && rateLimitState.remaining <= 0 && rateLimitState.reset !== null) {
-		const nowSeconds = Math.floor(Date.now() / 1000);
-		const waitSeconds = rateLimitState.reset - nowSeconds;
-		if (waitSeconds > 0) {
-			await sleep(waitSeconds * 1000);
-		}
-	}
+  if (rateLimitState.remaining !== null && rateLimitState.remaining <= 0 && rateLimitState.reset !== null) {
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const waitSeconds = rateLimitState.reset - nowSeconds;
+    if (waitSeconds > 0) {
+      await sleep(waitSeconds * 1000);
+    }
+  }
 }
 
 /**
@@ -128,60 +128,60 @@ async function waitForRateLimitReset() {
  * @throws {Error} When request fails after retries or on non-retryable errors
  */
 async function githubRequest(path, token, options = {}) {
-	const { skipCache = false, rawBuffer = false } = options;
-	const cacheKey = path;
+  const { skipCache = false, rawBuffer = false } = options;
+  const cacheKey = path;
 
-	if (!skipCache && requestCache.has(cacheKey)) {
-		return requestCache.get(cacheKey);
-	}
+  if (!skipCache && requestCache.has(cacheKey)) {
+    return requestCache.get(cacheKey);
+  }
 
-	await waitForRateLimitReset();
+  await waitForRateLimitReset();
 
-	let lastError = null;
+  let lastError = null;
 
-	for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-		if (attempt > 0) {
-			const delay = BASE_BACKOFF_MS * Math.pow(2, attempt - 1);
-			await sleep(delay);
-		}
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    if (attempt > 0) {
+      const delay = BASE_BACKOFF_MS * Math.pow(2, attempt - 1);
+      await sleep(delay);
+    }
 
-		try {
-			const result = await makeHttpsRequest(path, token, rawBuffer);
-			updateRateLimitFromHeaders(result.headers);
+    try {
+      const result = await makeHttpsRequest(path, token, rawBuffer);
+      updateRateLimitFromHeaders(result.headers);
 
-			if (result.statusCode === 200) {
-				const data = rawBuffer ? result.body : JSON.parse(result.body);
-				if (!skipCache) {
-					requestCache.set(cacheKey, data);
-				}
-				return data;
-			}
+      if (result.statusCode === 200) {
+        const data = rawBuffer ? result.body : JSON.parse(result.body);
+        if (!skipCache) {
+          requestCache.set(cacheKey, data);
+        }
+        return data;
+      }
 
-			if (result.statusCode === 404) {
-				return null;
-			}
+      if (result.statusCode === 404) {
+        return null;
+      }
 
-			if (result.statusCode === 403) {
-				lastError = new Error(`GitHub API rate limit exceeded (attempt ${attempt + 1}/${MAX_RETRIES + 1})`);
-				updateRateLimitFromHeaders(result.headers);
-				if (attempt < MAX_RETRIES) {
-					continue;
-				}
-				throw lastError;
-			}
+      if (result.statusCode === 403) {
+        lastError = new Error(`GitHub API rate limit exceeded (attempt ${attempt + 1}/${MAX_RETRIES + 1})`);
+        updateRateLimitFromHeaders(result.headers);
+        if (attempt < MAX_RETRIES) {
+          continue;
+        }
+        throw lastError;
+      }
 
-			throw new Error(`GitHub API error: ${result.statusCode} ${result.body.toString().substring(0, 200)}`);
-		} catch (err) {
-			if (err === lastError && attempt >= MAX_RETRIES) {
-				throw err;
-			}
-			if (err !== lastError) {
-				throw err;
-			}
-		}
-	}
+      throw new Error(`GitHub API error: ${result.statusCode} ${result.body.toString().substring(0, 200)}`);
+    } catch (err) {
+      if (err === lastError && attempt >= MAX_RETRIES) {
+        throw err;
+      }
+      if (err !== lastError) {
+        throw err;
+      }
+    }
+  }
 
-	throw lastError || new Error('GitHub API request failed after retries');
+  throw lastError || new Error('GitHub API request failed after retries');
 }
 
 /**
@@ -193,53 +193,53 @@ async function githubRequest(path, token, options = {}) {
  * @returns {Promise<{statusCode: number, headers: Object, body: string|Buffer}>}
  */
 function makeHttpsRequest(urlPath, token, rawBuffer = false) {
-	return new Promise((resolve, reject) => {
-		const isFullUrl = urlPath.startsWith('https://');
-		let requestOptions;
+  return new Promise((resolve, reject) => {
+    const isFullUrl = urlPath.startsWith('https://');
+    let requestOptions;
 
-		if (isFullUrl) {
-			const url = new URL(urlPath);
-			requestOptions = {
-				hostname: url.hostname,
-				path: url.pathname + url.search,
-				method: 'GET',
-				headers: {
-					'User-Agent': 'atlantis-doc-indexer',
-					'Accept': 'application/vnd.github+json',
-					'Authorization': `Bearer ${token}`,
-					'X-GitHub-Api-Version': '2022-11-28'
-				}
-			};
-		} else {
-			requestOptions = {
-				hostname: GITHUB_API_HOST,
-				path: urlPath,
-				method: 'GET',
-				headers: {
-					'User-Agent': 'atlantis-doc-indexer',
-					'Accept': 'application/vnd.github+json',
-					'Authorization': `Bearer ${token}`,
-					'X-GitHub-Api-Version': '2022-11-28'
-				}
-			};
-		}
+    if (isFullUrl) {
+      const url = new URL(urlPath);
+      requestOptions = {
+        hostname: url.hostname,
+        path: url.pathname + url.search,
+        method: 'GET',
+        headers: {
+          'User-Agent': 'atlantis-doc-indexer',
+          'Accept': 'application/vnd.github+json',
+          'Authorization': `Bearer ${token}`,
+          'X-GitHub-Api-Version': '2022-11-28'
+        }
+      };
+    } else {
+      requestOptions = {
+        hostname: GITHUB_API_HOST,
+        path: urlPath,
+        method: 'GET',
+        headers: {
+          'User-Agent': 'atlantis-doc-indexer',
+          'Accept': 'application/vnd.github+json',
+          'Authorization': `Bearer ${token}`,
+          'X-GitHub-Api-Version': '2022-11-28'
+        }
+      };
+    }
 
-		const req = https.request(requestOptions, (res) => {
-			const chunks = [];
-			res.on('data', (chunk) => chunks.push(chunk));
-			res.on('end', () => {
-				const buffer = Buffer.concat(chunks);
-				resolve({
-					statusCode: res.statusCode,
-					headers: res.headers,
-					body: rawBuffer ? buffer : buffer.toString('utf8')
-				});
-			});
-		});
+    const req = https.request(requestOptions, (res) => {
+      const chunks = [];
+      res.on('data', (chunk) => chunks.push(chunk));
+      res.on('end', () => {
+        const buffer = Buffer.concat(chunks);
+        resolve({
+          statusCode: res.statusCode,
+          headers: res.headers,
+          body: rawBuffer ? buffer : buffer.toString('utf8')
+        });
+      });
+    });
 
-		req.on('error', reject);
-		req.end();
-	});
+    req.on('error', reject);
+    req.end();
+  });
 }
 
 /**
@@ -254,26 +254,26 @@ function makeHttpsRequest(urlPath, token, rawBuffer = false) {
  * // [{ name: 'cache-data', defaultBranch: 'main', owner: '63klabs' }, ...]
  */
 async function listRepositories(org, token) {
-	const data = await githubRequest(`/orgs/${encodeURIComponent(org)}/repos?per_page=100&type=public`, token);
+  const data = await githubRequest(`/orgs/${encodeURIComponent(org)}/repos?per_page=100&type=public`, token);
 
-	if (!data) {
-		// Try as user if org endpoint returns 404
-		const userData = await githubRequest(`/users/${encodeURIComponent(org)}/repos?per_page=100&type=public`, token);
-		if (!userData) {
-			return [];
-		}
-		return userData.map((repo) => ({
-			name: repo.name,
-			defaultBranch: repo.default_branch || 'main',
-			owner: org
-		}));
-	}
+  if (!data) {
+    // Try as user if org endpoint returns 404
+    const userData = await githubRequest(`/users/${encodeURIComponent(org)}/repos?per_page=100&type=public`, token);
+    if (!userData) {
+      return [];
+    }
+    return userData.map((repo) => ({
+      name: repo.name,
+      defaultBranch: repo.default_branch || 'main',
+      owner: org
+    }));
+  }
 
-	return data.map((repo) => ({
-		name: repo.name,
-		defaultBranch: repo.default_branch || 'main',
-		owner: org
-	}));
+  return data.map((repo) => ({
+    name: repo.name,
+    defaultBranch: repo.default_branch || 'main',
+    owner: org
+  }));
 }
 
 /**
@@ -288,19 +288,19 @@ async function listRepositories(org, token) {
  * // { tagName: 'v1.3.6', zipUrl: 'https://api.github.com/repos/...' } or null
  */
 async function getLatestRelease(owner, repo, token) {
-	const data = await githubRequest(
-		`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/releases/latest`,
-		token
-	);
+  const data = await githubRequest(
+    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/releases/latest`,
+    token
+  );
 
-	if (!data || data.draft || data.prerelease) {
-		return null;
-	}
+  if (!data || data.draft || data.prerelease) {
+    return null;
+  }
 
-	return {
-		tagName: data.tag_name,
-		zipUrl: data.zipball_url
-	};
+  return {
+    tagName: data.tag_name,
+    zipUrl: data.zipball_url
+  };
 }
 
 /**
@@ -314,7 +314,7 @@ async function getLatestRelease(owner, repo, token) {
  * const buffer = await downloadArchive('https://api.github.com/repos/63klabs/cache-data/zipball/v1.3.6', token);
  */
 async function downloadArchive(url, token) {
-	return downloadWithRedirects(url, token, 5);
+  return downloadWithRedirects(url, token, 5);
 }
 
 /**
@@ -327,26 +327,26 @@ async function downloadArchive(url, token) {
  * @throws {Error} When download fails or too many redirects
  */
 async function downloadWithRedirects(url, token, maxRedirects) {
-	if (maxRedirects <= 0) {
-		throw new Error('Too many redirects while downloading archive');
-	}
+  if (maxRedirects <= 0) {
+    throw new Error('Too many redirects while downloading archive');
+  }
 
-	const result = await makeHttpsRequest(url, token, true);
-	updateRateLimitFromHeaders(result.headers);
+  const result = await makeHttpsRequest(url, token, true);
+  updateRateLimitFromHeaders(result.headers);
 
-	if (result.statusCode === 302 || result.statusCode === 301) {
-		const location = result.headers.location;
-		if (!location) {
-			throw new Error('Redirect without Location header');
-		}
-		return downloadWithRedirects(location, token, maxRedirects - 1);
-	}
+  if (result.statusCode === 302 || result.statusCode === 301) {
+    const location = result.headers.location;
+    if (!location) {
+      throw new Error('Redirect without Location header');
+    }
+    return downloadWithRedirects(location, token, maxRedirects - 1);
+  }
 
-	if (result.statusCode === 200) {
-		return result.body;
-	}
+  if (result.statusCode === 200) {
+    return result.body;
+  }
 
-	throw new Error(`Archive download failed: ${result.statusCode}`);
+  throw new Error(`Archive download failed: ${result.statusCode}`);
 }
 
 /**
@@ -368,13 +368,13 @@ async function downloadWithRedirects(url, token, maxRedirects) {
  * // "https://github.com/63klabs/cache-data/blob/v1.3.6/README.md"
  */
 function buildGithubUrl({ owner, repo, ref, filePath } = {}) {
-	if (!owner || !repo || !ref || !filePath) {
-		return null;
-	}
-	if (typeof owner !== 'string' || typeof repo !== 'string' || typeof ref !== 'string' || typeof filePath !== 'string') {
-		return null;
-	}
-	return `https://github.com/${owner}/${repo}/blob/${ref}/${filePath}`;
+  if (!owner || !repo || !ref || !filePath) {
+    return null;
+  }
+  if (typeof owner !== 'string' || typeof repo !== 'string' || typeof ref !== 'string' || typeof filePath !== 'string') {
+    return null;
+  }
+  return `https://github.com/${owner}/${repo}/blob/${ref}/${filePath}`;
 }
 
 /**
@@ -386,17 +386,17 @@ function buildGithubUrl({ owner, repo, ref, filePath } = {}) {
  * @returns {string|null} Normalized string value, or `null` when absent/empty
  */
 function normalizePropertyValue(value) {
-	if (typeof value === 'string') {
-		const trimmed = value.trim();
-		return trimmed.length > 0 ? trimmed : null;
-	}
-	if (Array.isArray(value) && value.length > 0) {
-		const first = value[0];
-		if (typeof first === 'string' && first.trim().length > 0) {
-			return first.trim();
-		}
-	}
-	return null;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  if (Array.isArray(value) && value.length > 0) {
+    const first = value[0];
+    if (typeof first === 'string' && first.trim().length > 0) {
+      return first.trim();
+    }
+  }
+  return null;
 }
 
 /**
@@ -440,79 +440,79 @@ function normalizePropertyValue(value) {
  * // { repositoryType: 'package', namespace: null, resolution: 'resolved' }
  */
 async function getRepositoryProperties(owner, repo, token, options = {}) {
-	const repositoryTypeProperty = options.repositoryTypeProperty || REPOSITORY_TYPE_PROPERTY;
-	const namespaceProperty = options.namespaceProperty || NAMESPACE_PROPERTY;
+  const repositoryTypeProperty = options.repositoryTypeProperty || REPOSITORY_TYPE_PROPERTY;
+  const namespaceProperty = options.namespaceProperty || NAMESPACE_PROPERTY;
 
-	try {
-		const data = await githubRequest(
-			`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/properties/values`,
-			token
-		);
+  try {
+    const data = await githubRequest(
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/properties/values`,
+      token
+    );
 
-		// githubRequest returns `null` for a 404. A 404 on this endpoint means the
-		// repository could not be read (not found/inaccessible) rather than "no custom
-		// properties configured" — GitHub returns 200 with an empty array for that case.
-		// So a non-array response here is a failed fetch, not a confirmed absence.
-		if (!Array.isArray(data)) {
-			console.warn(JSON.stringify({
-				level: 'WARN',
-				event: 'repo_properties_failed',
-				owner,
-				repo,
-				error: 'properties/values did not return an array (404 or unexpected response)'
-			}));
-			return { repositoryType: null, namespace: null, resolution: 'fetch-failed' };
-		}
+    // githubRequest returns `null` for a 404. A 404 on this endpoint means the
+    // repository could not be read (not found/inaccessible) rather than "no custom
+    // properties configured" — GitHub returns 200 with an empty array for that case.
+    // So a non-array response here is a failed fetch, not a confirmed absence.
+    if (!Array.isArray(data)) {
+      console.warn(JSON.stringify({
+        level: 'WARN',
+        event: 'repo_properties_failed',
+        owner,
+        repo,
+        error: 'properties/values did not return an array (404 or unexpected response)'
+      }));
+      return { repositoryType: null, namespace: null, resolution: 'fetch-failed' };
+    }
 
-		let repositoryType = null;
-		let namespace = null;
+    let repositoryType = null;
+    let namespace = null;
 
-		for (const prop of data) {
-			if (!prop || typeof prop.property_name !== 'string') {
-				continue;
-			}
-			if (prop.property_name === repositoryTypeProperty) {
-				repositoryType = normalizePropertyValue(prop.value);
-			} else if (prop.property_name === namespaceProperty) {
-				namespace = normalizePropertyValue(prop.value);
-			}
-		}
+    for (const prop of data) {
+      if (!prop || typeof prop.property_name !== 'string') {
+        continue;
+      }
+      if (prop.property_name === repositoryTypeProperty) {
+        repositoryType = normalizePropertyValue(prop.value);
+      } else if (prop.property_name === namespaceProperty) {
+        namespace = normalizePropertyValue(prop.value);
+      }
+    }
 
-		const resolution = repositoryType !== null ? 'resolved' : 'absent';
+    const resolution = repositoryType !== null ? 'resolved' : 'absent';
 
-		return { repositoryType, namespace, resolution };
-	} catch (err) {
-		// >! Best-effort: a custom-property failure must never fail the build. Log the
-		// >! owner/repo and error message only — never the token.
-		console.warn(JSON.stringify({
-			level: 'WARN',
-			event: 'repo_properties_failed',
-			owner,
-			repo,
-			error: err.message
-		}));
-		return { repositoryType: null, namespace: null, resolution: 'fetch-failed' };
-	}
+    return { repositoryType, namespace, resolution };
+  } catch (err) {
+    // >! Best-effort: a custom-property failure must never fail the build. Log the
+    // >! owner/repo and error message only — never the token.
+    console.warn(JSON.stringify({
+      level: 'WARN',
+      event: 'repo_properties_failed',
+      owner,
+      repo,
+      error: err.message
+    }));
+    return { repositoryType: null, namespace: null, resolution: 'fetch-failed' };
+  }
 }
 
 module.exports = {
-	listRepositories,
-	getLatestRelease,
-	downloadArchive,
-	getRepositoryProperties,
-	buildGithubUrl,
-	clearCache,
-	resetRateLimitState,
-	getRateLimitState,
-	// Exposed for testing
-	githubRequest,
-	updateRateLimitFromHeaders,
-	waitForRateLimitReset,
-	sleep,
-	makeHttpsRequest,
-	normalizePropertyValue,
-	REPOSITORY_TYPE_PROPERTY,
-	NAMESPACE_PROPERTY,
-	MAX_RETRIES,
-	BASE_BACKOFF_MS
+  listRepositories,
+  getLatestRelease,
+  downloadArchive,
+  getRepositoryProperties,
+  buildGithubUrl,
+  clearCache,
+  resetRateLimitState,
+  getRateLimitState,
+  // Exposed for testing
+  githubRequest,
+  updateRateLimitFromHeaders,
+  waitForRateLimitReset,
+  sleep,
+  makeHttpsRequest,
+  normalizePropertyValue,
+  REPOSITORY_TYPE_PROPERTY,
+  NAMESPACE_PROPERTY,
+  MAX_RETRIES,
+  BASE_BACKOFF_MS
 };

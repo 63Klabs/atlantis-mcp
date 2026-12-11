@@ -9,9 +9,9 @@ const { SearchCommon } = require('../search-common');
  * @type {Array<string>}
  */
 const CFN_TAGS = [
-	'Ref', 'Sub', 'If', 'GetAtt', 'Join', 'Select', 'Split',
-	'FindInMap', 'ImportValue', 'GetAZs', 'Condition', 'Equals',
-	'And', 'Or', 'Not', 'Base64', 'Cidr', 'Transform'
+  'Ref', 'Sub', 'If', 'GetAtt', 'Join', 'Select', 'Split',
+  'FindInMap', 'ImportValue', 'GetAZs', 'Condition', 'Equals',
+  'And', 'Or', 'Not', 'Base64', 'Cidr', 'Transform'
 ];
 
 /**
@@ -20,22 +20,22 @@ const CFN_TAGS = [
  * @type {yaml.Schema}
  */
 const CFN_SCHEMA = yaml.DEFAULT_SCHEMA.extend(
-	CFN_TAGS.map(tag => new yaml.Type(`!${tag}`, {
-		kind: 'scalar',
-		construct: data => data,
-		represent: data => data
-	})).concat(
-		CFN_TAGS.map(tag => new yaml.Type(`!${tag}`, {
-			kind: 'sequence',
-			construct: data => data,
-			represent: data => data
-		})),
-		CFN_TAGS.map(tag => new yaml.Type(`!${tag}`, {
-			kind: 'mapping',
-			construct: data => data,
-			represent: data => data
-		}))
-	)
+  CFN_TAGS.map(tag => new yaml.Type(`!${tag}`, {
+    kind: 'scalar',
+    construct: data => data,
+    represent: data => data
+  })).concat(
+    CFN_TAGS.map(tag => new yaml.Type(`!${tag}`, {
+      kind: 'sequence',
+      construct: data => data,
+      represent: data => data
+    })),
+    CFN_TAGS.map(tag => new yaml.Type(`!${tag}`, {
+      kind: 'mapping',
+      construct: data => data,
+      represent: data => data
+    }))
+  )
 );
 
 /**
@@ -49,8 +49,8 @@ const MAX_EXCERPT_LENGTH = 200;
  * @type {Array<string>}
  */
 const PARAM_PROPERTIES = [
-	'Type', 'Description', 'Default', 'AllowedValues', 'AllowedPattern',
-	'MinLength', 'MaxLength', 'MinValue', 'MaxValue', 'ConstraintDescription'
+  'Type', 'Description', 'Default', 'AllowedValues', 'AllowedPattern',
+  'MinLength', 'MaxLength', 'MinValue', 'MaxValue', 'ConstraintDescription'
 ];
 
 /**
@@ -67,7 +67,7 @@ const PARAM_PROPERTIES = [
  * // ["stack", "prefix", "name"]
  */
 function extractKeywords(text) {
-	return SearchCommon.normalizeText(text);
+  return SearchCommon.normalizeText(text);
 }
 
 /**
@@ -81,11 +81,11 @@ function extractKeywords(text) {
  * // { Parameters: { Prefix: { Type: 'String' } } }
  */
 function parseTemplate(content) {
-	try {
-		return yaml.load(content, { schema: CFN_SCHEMA });
-	} catch (err) {
-		return null;
-	}
+  try {
+    return yaml.load(content, { schema: CFN_SCHEMA });
+  } catch (err) {
+    return null;
+  }
 }
 
 /**
@@ -100,18 +100,18 @@ function parseTemplate(content) {
  * // 'Parameter: Prefix\nType: String\nDescription: Stack prefix'
  */
 function buildContent(paramName, paramDef) {
-	const parts = [`Parameter: ${paramName}`];
+  const parts = [`Parameter: ${paramName}`];
 
-	for (const prop of PARAM_PROPERTIES) {
-		if (paramDef[prop] !== undefined && paramDef[prop] !== null) {
-			const value = Array.isArray(paramDef[prop])
-				? paramDef[prop].join(', ')
-				: String(paramDef[prop]);
-			parts.push(`${prop}: ${value}`);
-		}
-	}
+  for (const prop of PARAM_PROPERTIES) {
+    if (paramDef[prop] !== undefined && paramDef[prop] !== null) {
+      const value = Array.isArray(paramDef[prop])
+        ? paramDef[prop].join(', ')
+        : String(paramDef[prop]);
+      parts.push(`${prop}: ${value}`);
+    }
+  }
 
-	return parts.join('\n');
+  return parts.join('\n');
 }
 
 /**
@@ -134,8 +134,8 @@ const NESTED_MODULE_PATTERN = /templates\/v2\/modules\/([^/]+)\/[^/]+\.ya?ml$/;
  * // null
  */
 function extractSubcategory(filePath) {
-	const match = filePath.match(NESTED_MODULE_PATTERN);
-	return match ? match[1] : null;
+  const match = filePath.match(NESTED_MODULE_PATTERN);
+  return match ? match[1] : null;
 }
 
 /**
@@ -168,72 +168,72 @@ function extractSubcategory(filePath) {
  * // }]
  */
 function extract(content, filePath, context) {
-	if (!content || typeof content !== 'string') {
-		return [];
-	}
+  if (!content || typeof content !== 'string') {
+    return [];
+  }
 
-	const template = parseTemplate(content);
+  const template = parseTemplate(content);
 
-	if (!template || typeof template !== 'object' || !template.Parameters) {
-		return [];
-	}
+  if (!template || typeof template !== 'object' || !template.Parameters) {
+    return [];
+  }
 
-	const parameters = template.Parameters;
-	const entries = [];
+  const parameters = template.Parameters;
+  const entries = [];
 
-	// Detect subcategory from file path for nested module templates
-	const subcategory = extractSubcategory(filePath);
+  // Detect subcategory from file path for nested module templates
+  const subcategory = extractSubcategory(filePath);
 
-	// Extract subcategory-derived keyword tokens (split on hyphens)
-	const subcategoryKeywords = subcategory
-		? extractKeywords(subcategory.replace(/-/g, ' '))
-		: [];
+  // Extract subcategory-derived keyword tokens (split on hyphens)
+  const subcategoryKeywords = subcategory
+    ? extractKeywords(subcategory.replace(/-/g, ' '))
+    : [];
 
-	for (const [paramName, paramDef] of Object.entries(parameters)) {
-		if (!paramDef || typeof paramDef !== 'object') {
-			continue;
-		}
+  for (const [paramName, paramDef] of Object.entries(parameters)) {
+    if (!paramDef || typeof paramDef !== 'object') {
+      continue;
+    }
 
-		const contentPath = `${context.org}/${context.repo}/${filePath}/Parameters/${paramName}`;
-		const fullContent = buildContent(paramName, paramDef);
-		const excerpt = fullContent.substring(0, MAX_EXCERPT_LENGTH);
+    const contentPath = `${context.org}/${context.repo}/${filePath}/Parameters/${paramName}`;
+    const fullContent = buildContent(paramName, paramDef);
+    const excerpt = fullContent.substring(0, MAX_EXCERPT_LENGTH);
 
-		// Extract keywords from parameter name (split on camelCase boundaries)
-		const nameKeywords = extractKeywords(
-			paramName.replace(/([A-Z])/g, ' $1')
-		);
+    // Extract keywords from parameter name (split on camelCase boundaries)
+    const nameKeywords = extractKeywords(
+      paramName.replace(/([A-Z])/g, ' $1')
+    );
 
-		// Extract keywords from description if present
-		const descKeywords = paramDef.Description
-			? extractKeywords(String(paramDef.Description))
-			: [];
+    // Extract keywords from description if present
+    const descKeywords = paramDef.Description
+      ? extractKeywords(String(paramDef.Description))
+      : [];
 
-		// Merge parameter keywords with subcategory-derived keywords
-		const keywords = [...new Set([...nameKeywords, ...descKeywords, ...subcategoryKeywords])];
+    // Merge parameter keywords with subcategory-derived keywords
+    const keywords = [...new Set([...nameKeywords, ...descKeywords, ...subcategoryKeywords])];
 
-		if (keywords.length === 0) {
-			keywords.push(paramName.toLowerCase());
-		}
+    if (keywords.length === 0) {
+      keywords.push(paramName.toLowerCase());
+    }
 
-		entries.push({
-			contentPath,
-			title: paramName,
-			excerpt,
-			content: fullContent,
-			type: 'template-pattern',
-			subType: 'parameter',
-			keywords
-		});
-	}
+    entries.push({
+      contentPath,
+      title: paramName,
+      excerpt,
+      content: fullContent,
+      type: 'template-pattern',
+      subType: 'parameter',
+      keywords
+    });
+  }
 
-	return entries;
+  return entries;
 }
 
 module.exports = {
-	extract,
-	extractKeywords,
-	extractSubcategory,
-	parseTemplate,
-	buildContent,
-	CFN_SCHEMA
+  extract,
+  extractKeywords,
+  extractSubcategory,
+  parseTemplate,
+  buildContent,
+  CFN_SCHEMA
 };

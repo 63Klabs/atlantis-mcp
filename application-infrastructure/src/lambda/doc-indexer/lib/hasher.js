@@ -15,11 +15,11 @@ const crypto = require('crypto');
  * console.log(hash.length); // 16
  */
 function hashContentPath(contentPath) {
-	return crypto
-		.createHash('sha256')
-		.update(contentPath)
-		.digest('hex')
-		.substring(0, 16);
+  return crypto
+    .createHash('sha256')
+    .update(contentPath)
+    .digest('hex')
+    .substring(0, 16);
 }
 
 module.exports = { hashContentPath };

@@ -21,49 +21,49 @@ const { hashApiKey } = require('../../utils/api-key');
  */
 describe('Property 1: Bug Condition - scrypt Replaces HMAC-SHA256', () => {
 
-	it('hashApiKey output differs from HMAC-SHA256 for any (rawKey, salt) pair', () => {
-		fc.assert(
-			fc.property(
-				fc.string({ minLength: 1, maxLength: 100 }),
-				fc.string({ minLength: 1, maxLength: 100 }),
-				(rawKey, salt) => {
-					const hmacResult = crypto.createHmac('sha256', salt).update(rawKey).digest('hex');
-					const hashResult = hashApiKey(rawKey, salt);
+  it('hashApiKey output differs from HMAC-SHA256 for any (rawKey, salt) pair', () => {
+    fc.assert(
+      fc.property(
+        fc.string({ minLength: 1, maxLength: 100 }),
+        fc.string({ minLength: 1, maxLength: 100 }),
+        (rawKey, salt) => {
+          const hmacResult = crypto.createHmac('sha256', salt).update(rawKey).digest('hex');
+          const hashResult = hashApiKey(rawKey, salt);
 
-					// Expected behavior: scrypt output differs from HMAC-SHA256
-					expect(hashResult).not.toBe(hmacResult);
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+          // Expected behavior: scrypt output differs from HMAC-SHA256
+          expect(hashResult).not.toBe(hmacResult);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 
-	it('hashApiKey output is a 64-character lowercase hex string', () => {
-		fc.assert(
-			fc.property(
-				fc.string({ minLength: 1, maxLength: 100 }),
-				fc.string({ minLength: 1, maxLength: 100 }),
-				(rawKey, salt) => {
-					const hashResult = hashApiKey(rawKey, salt);
-					expect(hashResult).toMatch(/^[0-9a-f]{64}$/);
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+  it('hashApiKey output is a 64-character lowercase hex string', () => {
+    fc.assert(
+      fc.property(
+        fc.string({ minLength: 1, maxLength: 100 }),
+        fc.string({ minLength: 1, maxLength: 100 }),
+        (rawKey, salt) => {
+          const hashResult = hashApiKey(rawKey, salt);
+          expect(hashResult).toMatch(/^[0-9a-f]{64}$/);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 
-	it('hashApiKey is deterministic (same inputs produce same output)', () => {
-		fc.assert(
-			fc.property(
-				fc.string({ minLength: 1, maxLength: 100 }),
-				fc.string({ minLength: 1, maxLength: 100 }),
-				(rawKey, salt) => {
-					const hash1 = hashApiKey(rawKey, salt);
-					const hash2 = hashApiKey(rawKey, salt);
-					expect(hash1).toBe(hash2);
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+  it('hashApiKey is deterministic (same inputs produce same output)', () => {
+    fc.assert(
+      fc.property(
+        fc.string({ minLength: 1, maxLength: 100 }),
+        fc.string({ minLength: 1, maxLength: 100 }),
+        (rawKey, salt) => {
+          const hash1 = hashApiKey(rawKey, salt);
+          const hash2 = hashApiKey(rawKey, salt);
+          expect(hash1).toBe(hash2);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 });

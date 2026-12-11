@@ -31,11 +31,11 @@ const ALLOWED_REFERRERS = ['*'];
 const EXCLUDE_PARAMS_WITH_NO_VALIDATION_MATCH = false;
 
 module.exports = {
-	referrers: ALLOWED_REFERRERS,
-	parameters: {
-		excludeParamsWithNoValidationMatch: EXCLUDE_PARAMS_WITH_NO_VALIDATION_MATCH,
-		pathParameters: {},
-		queryStringParameters: {},
-		bodyParameters: {},
-	},
+  referrers: ALLOWED_REFERRERS,
+  parameters: {
+    excludeParamsWithNoValidationMatch: EXCLUDE_PARAMS_WITH_NO_VALIDATION_MATCH,
+    pathParameters: {},
+    queryStringParameters: {},
+    bodyParameters: {},
+  },
 };

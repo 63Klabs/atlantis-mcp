@@ -5,32 +5,32 @@ const { hashContentPath } = require('./hasher');
 const { isIndexable } = require('./file-filter');
 const { extractArchive } = require('./archive-processor');
 const {
-	listRepositories,
-	getLatestRelease,
-	downloadArchive,
-	getRepositoryProperties,
-	buildGithubUrl
+  listRepositories,
+  getLatestRelease,
+  downloadArchive,
+  getRepositoryProperties,
+  buildGithubUrl
 } = require('./github-client');
 const markdownExtractor = require('./extractors/markdown');
 const jsdocExtractor = require('./extractors/jsdoc');
 const pythonExtractor = require('./extractors/python');
 const cfnExtractor = require('./extractors/cloudformation');
 const {
-	writeContentEntries,
-	writeDocumentEntries,
-	writeSearchKeywords,
-	writeMainIndex,
-	writeCorpusManifest,
-	updateVersionPointer,
-	setTtlOnPreviousVersion,
-	computeTtl,
-	SEVEN_DAYS_SECONDS
+  writeContentEntries,
+  writeDocumentEntries,
+  writeSearchKeywords,
+  writeMainIndex,
+  writeCorpusManifest,
+  updateVersionPointer,
+  setTtlOnPreviousVersion,
+  computeTtl,
+  SEVEN_DAYS_SECONDS
 } = require('./dynamo-writer');
 const { loadDocAiSettings } = require('./settings');
 const {
-	buildEmbeddingInput,
-	computeEmbeddingInputHash,
-	shouldReuseEmbedding
+  buildEmbeddingInput,
+  computeEmbeddingInputHash,
+  shouldReuseEmbedding
 } = require('./embedding-input');
 
 /**
@@ -38,9 +38,9 @@ const {
  * @type {Object.<string, number>}
  */
 const TYPE_WEIGHTS = {
-	'documentation': 1.0,
-	'template-pattern': 0.9,
-	'code-example': 0.8
+  'documentation': 1.0,
+  'template-pattern': 0.9,
+  'code-example': 0.8
 };
 
 /**
@@ -56,11 +56,11 @@ const TYPE_WEIGHTS = {
  * @type {Object.<string, number>}
  */
 const SCORE_WEIGHTS = {
-	titleMatch: 10,
-	excerptMatch: 5,
-	repositoryNameMatch: 4,
-	keywordMatch: 3,
-	pathMatch: 1
+  titleMatch: 10,
+  excerptMatch: 5,
+  repositoryNameMatch: 4,
+  keywordMatch: 3,
+  pathMatch: 1
 };
 
 /**
@@ -81,12 +81,12 @@ const SCORE_WEIGHTS = {
  * @type {Object.<string, number>}
  */
 const REPOSITORY_TYPE_WEIGHTS = {
-	'package': 1.1,
-	'documentation': 1.1,
-	'templates': 1.0,
-	'app-starter': 1.0,
-	'mcp': 0.95,
-	'management': 0.95
+  'package': 1.1,
+  'documentation': 1.1,
+  'templates': 1.0,
+  'app-starter': 1.0,
+  'mcp': 0.95,
+  'management': 0.95
 };
 
 /**
@@ -109,13 +109,13 @@ const NEUTRAL_REPOSITORY_TYPE_WEIGHT = 1.0;
  * // ['63klabs', 'acme-corp', 'test-org']
  */
 function parseOrgs(envValue) {
-	if (!envValue || typeof envValue !== 'string') {
-		return [];
-	}
-	return envValue
-		.split(',')
-		.map(s => s.trim())
-		.filter(s => s.length > 0);
+  if (!envValue || typeof envValue !== 'string') {
+    return [];
+  }
+  return envValue
+    .split(',')
+    .map(s => s.trim())
+    .filter(s => s.length > 0);
 }
 
 /**
@@ -126,9 +126,9 @@ function parseOrgs(envValue) {
  * generateVersion(); // "20250715T060000"
  */
 function generateVersion() {
-	const now = new Date();
-	const pad = (n) => String(n).padStart(2, '0');
-	return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}T${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}T${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
 }
 
 /**
@@ -140,46 +140,46 @@ function generateVersion() {
  * @throws {Error} When the token is not configured or retrieval fails
  */
 async function getGitHubToken(paramStorePath) {
-	const paramName = `${paramStorePath}GitHubToken`;
-	const sessionToken = process.env.AWS_SESSION_TOKEN;
-	console.log(paramName);
+  const paramName = `${paramStorePath}GitHubToken`;
+  const sessionToken = process.env.AWS_SESSION_TOKEN;
+  console.log(paramName);
 
-	return new Promise((resolve, reject) => {
-		const options = {
-			hostname: 'localhost',
-			port: 2773,
-			path: `/systemsmanager/parameters/get?name=${encodeURIComponent(paramName)}&withDecryption=true`,
-			method: 'GET',
-			headers: {
-				'X-Aws-Parameters-Secrets-Token': sessionToken
-			}
-		};
+  return new Promise((resolve, reject) => {
+    const options = {
+      hostname: 'localhost',
+      port: 2773,
+      path: `/systemsmanager/parameters/get?name=${encodeURIComponent(paramName)}&withDecryption=true`,
+      method: 'GET',
+      headers: {
+        'X-Aws-Parameters-Secrets-Token': sessionToken
+      }
+    };
 
-		const req = http.request(options, (res) => {
-			const chunks = [];
-			res.on('data', (chunk) => chunks.push(chunk));
-			res.on('end', () => {
-				try {
-					const body = Buffer.concat(chunks).toString('utf8');
-					const data = JSON.parse(body);
-					const value = data.Parameter && data.Parameter.Value;
-					if (!value) {
-						reject(new Error('GitHub token is not configured or is blank'));
-						return;
-					}
-					resolve(value);
-				} catch (err) {
-					reject(new Error(`Failed to parse SSM response: ${err.message}`));
-				}
-			});
-		});
+    const req = http.request(options, (res) => {
+      const chunks = [];
+      res.on('data', (chunk) => chunks.push(chunk));
+      res.on('end', () => {
+        try {
+          const body = Buffer.concat(chunks).toString('utf8');
+          const data = JSON.parse(body);
+          const value = data.Parameter && data.Parameter.Value;
+          if (!value) {
+            reject(new Error('GitHub token is not configured or is blank'));
+            return;
+          }
+          resolve(value);
+        } catch (err) {
+          reject(new Error(`Failed to parse SSM response: ${err.message}`));
+        }
+      });
+    });
 
-		req.on('error', (err) => {
-			reject(new Error(`Failed to retrieve GitHub token from SSM: ${err.message}`));
-		});
+    req.on('error', (err) => {
+      reject(new Error(`Failed to retrieve GitHub token from SSM: ${err.message}`));
+    });
 
-		req.end();
-	});
+    req.end();
+  });
 }
 
 /**
@@ -189,22 +189,22 @@ async function getGitHubToken(paramStorePath) {
  * @returns {{extract: function}|null} Extractor module or null
  */
 function getExtractor(filePath) {
-	const ext = filePath.split('.').pop().toLowerCase();
-	const baseName = filePath.split('/').pop().toLowerCase();
+  const ext = filePath.split('.').pop().toLowerCase();
+  const baseName = filePath.split('/').pop().toLowerCase();
 
-	if (filePath.endsWith('.md')) {
-		return markdownExtractor;
-	}
-	if (filePath.endsWith('.js') || filePath.endsWith('.jsx')) {
-		return jsdocExtractor;
-	}
-	if (filePath.endsWith('.py')) {
-		return pythonExtractor;
-	}
-	if ((filePath.endsWith('.yml') || filePath.endsWith('.yaml')) && baseName.startsWith('template')) {
-		return cfnExtractor;
-	}
-	return null;
+  if (filePath.endsWith('.md')) {
+    return markdownExtractor;
+  }
+  if (filePath.endsWith('.js') || filePath.endsWith('.jsx')) {
+    return jsdocExtractor;
+  }
+  if (filePath.endsWith('.py')) {
+    return pythonExtractor;
+  }
+  if ((filePath.endsWith('.yml') || filePath.endsWith('.yaml')) && baseName.startsWith('template')) {
+    return cfnExtractor;
+  }
+  return null;
 }
 
 /**
@@ -225,26 +225,26 @@ function getExtractor(filePath) {
  * @returns {number} Relevance score
  */
 function computeRelevanceScore(keyword, entry) {
-	let score = 0;
-	const lowerKeyword = keyword.toLowerCase();
+  let score = 0;
+  const lowerKeyword = keyword.toLowerCase();
 
-	if (entry.title && entry.title.toLowerCase().includes(lowerKeyword)) {
-		score += SCORE_WEIGHTS.titleMatch;
-	}
-	if (entry.excerpt && entry.excerpt.toLowerCase().includes(lowerKeyword)) {
-		score += SCORE_WEIGHTS.excerptMatch;
-	}
-	if (entry.repository && entry.repository.toLowerCase().includes(lowerKeyword)) {
-		score += SCORE_WEIGHTS.repositoryNameMatch;
-	}
-	if (entry.keywords && entry.keywords.some(k => k.toLowerCase() === lowerKeyword)) {
-		score += SCORE_WEIGHTS.keywordMatch;
-	}
-	if (entry.contentPath && entry.contentPath.toLowerCase().includes(lowerKeyword)) {
-		score += SCORE_WEIGHTS.pathMatch;
-	}
+  if (entry.title && entry.title.toLowerCase().includes(lowerKeyword)) {
+    score += SCORE_WEIGHTS.titleMatch;
+  }
+  if (entry.excerpt && entry.excerpt.toLowerCase().includes(lowerKeyword)) {
+    score += SCORE_WEIGHTS.excerptMatch;
+  }
+  if (entry.repository && entry.repository.toLowerCase().includes(lowerKeyword)) {
+    score += SCORE_WEIGHTS.repositoryNameMatch;
+  }
+  if (entry.keywords && entry.keywords.some(k => k.toLowerCase() === lowerKeyword)) {
+    score += SCORE_WEIGHTS.keywordMatch;
+  }
+  if (entry.contentPath && entry.contentPath.toLowerCase().includes(lowerKeyword)) {
+    score += SCORE_WEIGHTS.pathMatch;
+  }
 
-	return score;
+  return score;
 }
 
 /**
@@ -268,30 +268,30 @@ function computeRelevanceScore(keyword, entry) {
  * @returns {Array<{hash: string, keyword: string, relevanceScore: number, typeWeight: number, type: (string|null), subType: (string|null)}>}
  */
 function buildKeywordEntries(entries) {
-	const keywordEntries = [];
+  const keywordEntries = [];
 
-	for (const entry of entries) {
-		const typeWeight = TYPE_WEIGHTS[entry.type] || 0.8;
-		const repositoryTypeWeight = REPOSITORY_TYPE_WEIGHTS[entry.repositoryType] || NEUTRAL_REPOSITORY_TYPE_WEIGHT;
-		// Deduplicate keywords per entry to avoid duplicate pk/sk in DynamoDB batch writes
-		const uniqueKeywords = [...new Set(entry.keywords.map(k => k.toLowerCase()))];
+  for (const entry of entries) {
+    const typeWeight = TYPE_WEIGHTS[entry.type] || 0.8;
+    const repositoryTypeWeight = REPOSITORY_TYPE_WEIGHTS[entry.repositoryType] || NEUTRAL_REPOSITORY_TYPE_WEIGHT;
+    // Deduplicate keywords per entry to avoid duplicate pk/sk in DynamoDB batch writes
+    const uniqueKeywords = [...new Set(entry.keywords.map(k => k.toLowerCase()))];
 
-		for (const keyword of uniqueKeywords) {
-			const baseScore = computeRelevanceScore(keyword, entry);
-			const relevanceScore = Math.round(baseScore * typeWeight * repositoryTypeWeight);
+    for (const keyword of uniqueKeywords) {
+      const baseScore = computeRelevanceScore(keyword, entry);
+      const relevanceScore = Math.round(baseScore * typeWeight * repositoryTypeWeight);
 
-			keywordEntries.push({
-				hash: entry.hash,
-				keyword,
-				relevanceScore,
-				typeWeight,
-				type: entry.type ?? null,
-				subType: entry.subType ?? null
-			});
-		}
-	}
+      keywordEntries.push({
+        hash: entry.hash,
+        keyword,
+        relevanceScore,
+        typeWeight,
+        type: entry.type ?? null,
+        subType: entry.subType ?? null
+      });
+    }
+  }
 
-	return keywordEntries;
+  return keywordEntries;
 }
 
 /**
@@ -343,18 +343,18 @@ function buildKeywordEntries(entries) {
  * // 'package' (carried forward) or 'absent' (no prior entry — fail open)
  */
 async function resolveEffectiveRepositoryType({ repositoryType, resolution, tableName, previousVersion, owner, repoName }) {
-	if (resolution === 'absent') {
-		return 'absent';
-	}
+  if (resolution === 'absent') {
+    return 'absent';
+  }
 
-	if (resolution === 'fetch-failed') {
-		const priorType = await lookupPriorRepositoryType(tableName, previousVersion, owner, repoName);
-		return priorType !== null ? priorType : 'absent';
-	}
+  if (resolution === 'fetch-failed') {
+    const priorType = await lookupPriorRepositoryType(tableName, previousVersion, owner, repoName);
+    return priorType !== null ? priorType : 'absent';
+  }
 
-	// resolution === 'resolved', or any unrecognized/omitted value — treated as 'resolved'
-	// for backward compatibility with callers that predate the three-state resolution.
-	return repositoryType;
+  // resolution === 'resolved', or any unrecognized/omitted value — treated as 'resolved'
+  // for backward compatibility with callers that predate the three-state resolution.
+  return repositoryType;
 }
 
 /**
@@ -390,65 +390,65 @@ async function resolveEffectiveRepositoryType({ repositoryType, resolution, tabl
  * // 'package' or null
  */
 async function lookupPriorRepositoryType(tableName, previousVersion, owner, repoName) {
-	if (!previousVersion || !tableName) {
-		return null;
-	}
+  if (!previousVersion || !tableName) {
+    return null;
+  }
 
-	try {
-		const { getDocClient } = require('./dynamo-writer');
-		const { GetCommand } = require('@aws-sdk/lib-dynamodb');
-		const client = getDocClient();
+  try {
+    const { getDocClient } = require('./dynamo-writer');
+    const { GetCommand } = require('@aws-sdk/lib-dynamodb');
+    const client = getDocClient();
 
-		const manifestResult = await client.send(new GetCommand({
-			TableName: tableName,
-			Key: { pk: `mainindex:${previousVersion}`, sk: 'entries' }
-		}));
+    const manifestResult = await client.send(new GetCommand({
+      TableName: tableName,
+      Key: { pk: `mainindex:${previousVersion}`, sk: 'entries' }
+    }));
 
-		if (!manifestResult.Item) {
-			return null;
-		}
+    if (!manifestResult.Item) {
+      return null;
+    }
 
-		const manifest = manifestResult.Item;
-		const findMatch = (entries) => {
-			if (!Array.isArray(entries)) {
-				return null;
-			}
-			const match = entries.find((e) => e && e.owner === owner && e.repository === repoName);
-			return match ? (match.repositoryType ?? null) : null;
-		};
+    const manifest = manifestResult.Item;
+    const findMatch = (entries) => {
+      if (!Array.isArray(entries)) {
+        return null;
+      }
+      const match = entries.find((e) => e && e.owner === owner && e.repository === repoName);
+      return match ? (match.repositoryType ?? null) : null;
+    };
 
-		// Legacy/small format: entries stored directly on the manifest item.
-		if (Array.isArray(manifest.entries)) {
-			return findMatch(manifest.entries);
-		}
+    // Legacy/small format: entries stored directly on the manifest item.
+    if (Array.isArray(manifest.entries)) {
+      return findMatch(manifest.entries);
+    }
 
-		// Chunked format: fetch each chunk until a match is found.
-		const totalChunks = manifest.totalChunks || 0;
-		for (let i = 0; i < totalChunks; i++) {
-			const chunkResult = await client.send(new GetCommand({
-				TableName: tableName,
-				Key: { pk: `mainindex:${previousVersion}`, sk: `entries:${i}` }
-			}));
-			const found = chunkResult.Item ? findMatch(chunkResult.Item.entries) : null;
-			if (found !== null) {
-				return found;
-			}
-		}
+    // Chunked format: fetch each chunk until a match is found.
+    const totalChunks = manifest.totalChunks || 0;
+    for (let i = 0; i < totalChunks; i++) {
+      const chunkResult = await client.send(new GetCommand({
+        TableName: tableName,
+        Key: { pk: `mainindex:${previousVersion}`, sk: `entries:${i}` }
+      }));
+      const found = chunkResult.Item ? findMatch(chunkResult.Item.entries) : null;
+      if (found !== null) {
+        return found;
+      }
+    }
 
-		return null;
-	} catch (err) {
-		// >! Non-fatal: carry-forward is best-effort. Log and resolve to "no prior entry"
-		// >! so the caller fails open to 'absent' rather than failing the build.
-		console.warn(JSON.stringify({
-			level: 'WARN',
-			event: 'prior_repository_type_lookup_failed',
-			previousVersion,
-			owner,
-			repo: repoName,
-			error: err.message
-		}));
-		return null;
-	}
+    return null;
+  } catch (err) {
+    // >! Non-fatal: carry-forward is best-effort. Log and resolve to "no prior entry"
+    // >! so the caller fails open to 'absent' rather than failing the build.
+    console.warn(JSON.stringify({
+      level: 'WARN',
+      event: 'prior_repository_type_lookup_failed',
+      previousVersion,
+      owner,
+      repo: repoName,
+      error: err.message
+    }));
+    return null;
+  }
 }
 
 /**
@@ -487,110 +487,110 @@ async function lookupPriorRepositoryType(tableName, previousVersion, owner, repo
  * @returns {Promise<Array<Object>>} Extracted content entries with hash and file-level metadata
  */
 async function processRepository(repo, token, options = {}) {
-	const { tableName, previousVersion, onRepositoryProcessed } = options;
-	const release = await getLatestRelease(repo.owner, repo.name, token);
+  const { tableName, previousVersion, onRepositoryProcessed } = options;
+  const release = await getLatestRelease(repo.owner, repo.name, token);
 
-	let archiveUrl;
-	let ref;
-	if (release) {
-		archiveUrl = release.zipUrl;
-		// Ref actually indexed: the release tag when the release archive was downloaded.
-		ref = release.tagName;
-	} else {
-		archiveUrl = `https://api.github.com/repos/${repo.owner}/${repo.name}/zipball/${repo.defaultBranch}`;
-		// Otherwise the default branch that was archived.
-		ref = repo.defaultBranch;
-	}
+  let archiveUrl;
+  let ref;
+  if (release) {
+    archiveUrl = release.zipUrl;
+    // Ref actually indexed: the release tag when the release archive was downloaded.
+    ref = release.tagName;
+  } else {
+    archiveUrl = `https://api.github.com/repos/${repo.owner}/${repo.name}/zipball/${repo.defaultBranch}`;
+    // Otherwise the default branch that was archived.
+    ref = repo.defaultBranch;
+  }
 
-	// Repository classification (best-effort; never throws, never fails the build).
-	// `resolution` ('resolved' | 'absent' | 'fetch-failed') drives the three-branch
-	// carry-forward resolution below (design 10.3, Requirements 9.6, 9.7) BEFORE
-	// `isIndexable` is ever called — `isIndexable` has no notion of `resolution`.
-	const { repositoryType: rawRepositoryType, namespace, resolution } = await getRepositoryProperties(repo.owner, repo.name, token);
-	const repositoryType = await resolveEffectiveRepositoryType({
-		repositoryType: rawRepositoryType,
-		resolution,
-		tableName,
-		previousVersion,
-		owner: repo.owner,
-		repoName: repo.name
-	});
+  // Repository classification (best-effort; never throws, never fails the build).
+  // `resolution` ('resolved' | 'absent' | 'fetch-failed') drives the three-branch
+  // carry-forward resolution below (design 10.3, Requirements 9.6, 9.7) BEFORE
+  // `isIndexable` is ever called — `isIndexable` has no notion of `resolution`.
+  const { repositoryType: rawRepositoryType, namespace, resolution } = await getRepositoryProperties(repo.owner, repo.name, token);
+  const repositoryType = await resolveEffectiveRepositoryType({
+    repositoryType: rawRepositoryType,
+    resolution,
+    tableName,
+    previousVersion,
+    owner: repo.owner,
+    repoName: repo.name
+  });
 
-	const buffer = await downloadArchive(archiveUrl, token);
-	const files = extractArchive(buffer);
-	const entries = [];
+  const buffer = await downloadArchive(archiveUrl, token);
+  const files = extractArchive(buffer);
+  const entries = [];
 
-	for (const file of files) {
-		if (!isIndexable(file.path, repositoryType)) {
-			continue;
-		}
+  for (const file of files) {
+    if (!isIndexable(file.path, repositoryType)) {
+      continue;
+    }
 
-		const extractor = getExtractor(file.path);
-		if (!extractor) {
-			continue;
-		}
+    const extractor = getExtractor(file.path);
+    if (!extractor) {
+      continue;
+    }
 
-		try {
-			const extracted = extractor.extract(file.content, file.path, {
-				org: repo.owner,
-				repo: repo.name
-			});
+    try {
+      const extracted = extractor.extract(file.content, file.path, {
+        org: repo.owner,
+        repo: repo.name
+      });
 
-			// File-level values shared by every section entry from this file.
-			const documentPath = `${repo.owner}/${repo.name}/${file.path}`;
-			const documentHash = hashContentPath(documentPath);
-			const githubUrl = buildGithubUrl({
-				owner: repo.owner,
-				repo: repo.name,
-				ref,
-				filePath: file.path
-			});
+      // File-level values shared by every section entry from this file.
+      const documentPath = `${repo.owner}/${repo.name}/${file.path}`;
+      const documentHash = hashContentPath(documentPath);
+      const githubUrl = buildGithubUrl({
+        owner: repo.owner,
+        repo: repo.name,
+        ref,
+        filePath: file.path
+      });
 
-			for (const entry of extracted) {
-				entries.push({
-					...entry,
-					hash: hashContentPath(entry.contentPath),
-					documentPath,
-					documentHash,
-					githubUrl,
-					repositoryType,
-					namespace,
-					ref,
-					// Full raw file body retained so task 1.5 writes it once per file.
-					fileContent: file.content,
-					repository: repo.name,
-					owner: repo.owner
-				});
-			}
-		} catch (err) {
-			console.warn(JSON.stringify({
-				level: 'WARN',
-				event: 'extractor_error',
-				org: repo.owner,
-				repo: repo.name,
-				file: file.path,
-				error: err.message
-			}));
-		}
-	}
+      for (const entry of extracted) {
+        entries.push({
+          ...entry,
+          hash: hashContentPath(entry.contentPath),
+          documentPath,
+          documentHash,
+          githubUrl,
+          repositoryType,
+          namespace,
+          ref,
+          // Full raw file body retained so task 1.5 writes it once per file.
+          fileContent: file.content,
+          repository: repo.name,
+          owner: repo.owner
+        });
+      }
+    } catch (err) {
+      console.warn(JSON.stringify({
+        level: 'WARN',
+        event: 'extractor_error',
+        org: repo.owner,
+        repo: repo.name,
+        file: file.path,
+        error: err.message
+      }));
+    }
+  }
 
-	// Repository-level manifest entry for the corpus manifest (spec 0-0-7, task 18.2).
-	// `sections` is the entry count actually indexed for this repository, matching the
-	// `sections` field documented in design.md section 9.1 — not the number of files
-	// discovered, so an excluded file never inflates the reported count.
-	if (typeof onRepositoryProcessed === 'function') {
-		onRepositoryProcessed({
-			name: repo.name,
-			owner: repo.owner,
-			repositoryType,
-			resolution,
-			namespace,
-			sections: entries.length,
-			ref
-		});
-	}
+  // Repository-level manifest entry for the corpus manifest (spec 0-0-7, task 18.2).
+  // `sections` is the entry count actually indexed for this repository, matching the
+  // `sections` field documented in design.md section 9.1 — not the number of files
+  // discovered, so an excluded file never inflates the reported count.
+  if (typeof onRepositoryProcessed === 'function') {
+    onRepositoryProcessed({
+      name: repo.name,
+      owner: repo.owner,
+      repositoryType,
+      resolution,
+      namespace,
+      sections: entries.length,
+      ref
+    });
+  }
 
-	return entries;
+  return entries;
 }
 
 /**
@@ -607,10 +607,10 @@ async function processRepository(repo, token, options = {}) {
  * const { EmbeddingProvider } = loadLayerModule('embedding-provider');
  */
 function loadLayerModule(name) {
-	// >! Layer path from a fixed env var with a safe default; `name` is a first-party
-	// >! constant (never user input), so this is not a dynamic-require injection risk.
-	const base = process.env.DOC_AI_LAYER_PATH || '/opt/nodejs';
-	return require(`${base}/${name}`);
+  // >! Layer path from a fixed env var with a safe default; `name` is a first-party
+  // >! constant (never user input), so this is not a dynamic-require injection risk.
+  const base = process.env.DOC_AI_LAYER_PATH || '/opt/nodejs';
+  return require(`${base}/${name}`);
 }
 
 /**
@@ -631,39 +631,39 @@ function loadLayerModule(name) {
  * const record = prior.get(entry.hash); // maybe { embeddingInputHash, model, dims, vector }
  */
 async function loadPriorEmbeddings(vectorStore, previousVersion) {
-	const map = new Map();
-	// No previous version (first build) or a store that cannot enumerate -> nothing to reuse.
-	if (!previousVersion || !vectorStore || typeof vectorStore.getVersionVectors !== 'function') {
-		return map;
-	}
+  const map = new Map();
+  // No previous version (first build) or a store that cannot enumerate -> nothing to reuse.
+  if (!previousVersion || !vectorStore || typeof vectorStore.getVersionVectors !== 'function') {
+    return map;
+  }
 
-	try {
-		const records = await vectorStore.getVersionVectors(previousVersion);
-		for (const record of records) {
-			if (!record || typeof record.hash !== 'string' || record.hash.length === 0) {
-				continue;
-			}
-			const metadata = (record.metadata && typeof record.metadata === 'object') ? record.metadata : {};
-			map.set(record.hash, {
-				embeddingInputHash: metadata.embeddingInputHash,
-				model: metadata.model,
-				dims: metadata.dims,
-				vector: record.vector
-			});
-		}
-	} catch (err) {
-		// >! Non-fatal: log and return an empty map so all entries are (re)embedded rather
-		// >! than failing the build (a rebuilt index is better than none).
-		console.warn(JSON.stringify({
-			level: 'WARN',
-			event: 'prior_embeddings_load_failed',
-			previousVersion,
-			error: err.message
-		}));
-		return new Map();
-	}
+  try {
+    const records = await vectorStore.getVersionVectors(previousVersion);
+    for (const record of records) {
+      if (!record || typeof record.hash !== 'string' || record.hash.length === 0) {
+        continue;
+      }
+      const metadata = (record.metadata && typeof record.metadata === 'object') ? record.metadata : {};
+      map.set(record.hash, {
+        embeddingInputHash: metadata.embeddingInputHash,
+        model: metadata.model,
+        dims: metadata.dims,
+        vector: record.vector
+      });
+    }
+  } catch (err) {
+    // >! Non-fatal: log and return an empty map so all entries are (re)embedded rather
+    // >! than failing the build (a rebuilt index is better than none).
+    console.warn(JSON.stringify({
+      level: 'WARN',
+      event: 'prior_embeddings_load_failed',
+      previousVersion,
+      error: err.message
+    }));
+    return new Map();
+  }
 
-	return map;
+  return map;
 }
 
 /**
@@ -700,191 +700,191 @@ async function loadPriorEmbeddings(vectorStore, previousVersion) {
  * });
  */
 async function runEmbeddingPhase({
-	version,
-	previousVersion,
-	entries,
-	docAi,
-	embeddingProvider,
-	vectorStore,
-	priorEmbeddings
+  version,
+  previousVersion,
+  entries,
+  docAi,
+  embeddingProvider,
+  vectorStore,
+  priorEmbeddings
 }) {
-	const model = docAi.embedding.model;
-	const dimensions = docAi.embedding.dimensions;
-	const entryList = Array.isArray(entries) ? entries : [];
+  const model = docAi.embedding.model;
+  const dimensions = docAi.embedding.dimensions;
+  const entryList = Array.isArray(entries) ? entries : [];
 
-	// Resolve the provider + store. Tests inject them; in Lambda they are constructed from
-	// the doc-ai-common layer. A require/construct failure must NOT fail the build — log
-	// and skip the phase (design "Error Handling": partial index is better than none).
-	let provider = embeddingProvider || null;
-	let store = vectorStore || null;
-	if (!provider || !store) {
-		try {
-			if (!provider) {
-				const { EmbeddingProvider } = loadLayerModule('embedding-provider');
-				provider = new EmbeddingProvider({
-					model: docAi.embedding.model,
-					dimensions: docAi.embedding.dimensions,
-					maxInputTokens: docAi.embedding.maxInputTokens,
-					// >! Optional cross-region pin (Requirement 10.1). Read defensively: this
-					// >! settings field may be absent until the settings module adds it, and an
-					// >! empty/unset value cleanly falls back to the deployment region (identical
-					// >! to prior behavior).
-					region: docAi.embedding.region ?? ''
-				});
-			}
-			if (!store) {
-				// S3 Vectors is the sole backend (spec 0-0-6, Requirement 7); the factory needs
-				// only the embedding dimensions and the vector bucket/index location.
-				const { createVectorStore } = loadLayerModule('vector-store');
-				store = createVectorStore({
-					dimensions: docAi.embedding.dimensions,
-					s3Vectors: docAi.s3Vectors
-				});
-			}
-		} catch (err) {
-			// >! Layer unavailable or store misconfigured: skip embeddings without failing
-			// >! the build. The keyword index is unaffected.
-			console.error(JSON.stringify({
-				level: 'ERROR',
-				event: 'embedding_phase_init_failed',
-				version,
-				error: err.message
-			}));
-			// >! Phase could not run: report nothing upserted so build() writes the version
-			// >! pointer with its keyword-only shape (no embedding metadata recorded).
-			return { ran: true, upserted: false, total: entryList.length, reused: 0, embedded: 0, skipped: 0, model, dimensions };
-		}
-	}
+  // Resolve the provider + store. Tests inject them; in Lambda they are constructed from
+  // the doc-ai-common layer. A require/construct failure must NOT fail the build — log
+  // and skip the phase (design "Error Handling": partial index is better than none).
+  let provider = embeddingProvider || null;
+  let store = vectorStore || null;
+  if (!provider || !store) {
+    try {
+      if (!provider) {
+        const { EmbeddingProvider } = loadLayerModule('embedding-provider');
+        provider = new EmbeddingProvider({
+          model: docAi.embedding.model,
+          dimensions: docAi.embedding.dimensions,
+          maxInputTokens: docAi.embedding.maxInputTokens,
+          // >! Optional cross-region pin (Requirement 10.1). Read defensively: this
+          // >! settings field may be absent until the settings module adds it, and an
+          // >! empty/unset value cleanly falls back to the deployment region (identical
+          // >! to prior behavior).
+          region: docAi.embedding.region ?? ''
+        });
+      }
+      if (!store) {
+        // S3 Vectors is the sole backend (spec 0-0-6, Requirement 7); the factory needs
+        // only the embedding dimensions and the vector bucket/index location.
+        const { createVectorStore } = loadLayerModule('vector-store');
+        store = createVectorStore({
+          dimensions: docAi.embedding.dimensions,
+          s3Vectors: docAi.s3Vectors
+        });
+      }
+    } catch (err) {
+      // >! Layer unavailable or store misconfigured: skip embeddings without failing
+      // >! the build. The keyword index is unaffected.
+      console.error(JSON.stringify({
+        level: 'ERROR',
+        event: 'embedding_phase_init_failed',
+        version,
+        error: err.message
+      }));
+      // >! Phase could not run: report nothing upserted so build() writes the version
+      // >! pointer with its keyword-only shape (no embedding metadata recorded).
+      return { ran: true, upserted: false, total: entryList.length, reused: 0, embedded: 0, skipped: 0, model, dimensions };
+    }
+  }
 
-	// Prior-version embeddings for incremental reuse (empty map on first build / any error).
-	const prior = priorEmbeddings || await loadPriorEmbeddings(store, previousVersion);
+  // Prior-version embeddings for incremental reuse (empty map on first build / any error).
+  const prior = priorEmbeddings || await loadPriorEmbeddings(store, previousVersion);
 
-	let reused = 0;
-	let embedded = 0;
-	let skipped = 0;
-	const vectorRecords = [];
+  let reused = 0;
+  let embedded = 0;
+  let skipped = 0;
+  const vectorRecords = [];
 
-	for (const entry of entryList) {
-		const embeddingInput = buildEmbeddingInput(entry);
-		if (embeddingInput.length === 0) {
-			// No embeddable text (no title/excerpt/content) — skip without calling Bedrock.
-			skipped++;
-			continue;
-		}
-		const embeddingInputHash = computeEmbeddingInputHash(embeddingInput);
+  for (const entry of entryList) {
+    const embeddingInput = buildEmbeddingInput(entry);
+    if (embeddingInput.length === 0) {
+      // No embeddable text (no title/excerpt/content) — skip without calling Bedrock.
+      skipped++;
+      continue;
+    }
+    const embeddingInputHash = computeEmbeddingInputHash(embeddingInput);
 
-		let vector;
-		const priorRecord = prior.get(entry.hash);
-		if (shouldReuseEmbedding(priorRecord, { embeddingInputHash, model, dimensions })) {
-			// >! Reuse the unchanged prior embedding — no Bedrock call (Requirement 6.2).
-			vector = priorRecord.vector;
-			reused++;
-		} else {
-			try {
-				vector = await provider.embed(embeddingInput);
-				embedded++;
-			} catch (err) {
-				// >! Per-entry embedding failure is logged and skipped (partial index is
-				// >! better than none); it never fails the build. No input text is logged,
-				// >! only the content hash + error code.
-				console.warn(JSON.stringify({
-					level: 'WARN',
-					event: 'embedding_entry_skipped',
-					version,
-					hash: entry.hash,
-					code: (err && err.code) ? err.code : 'EMBEDDING_ERROR',
-					error: err ? err.message : 'unknown'
-				}));
-				// >! A model-not-available classification is a configuration problem
-				// >! (wrong model id or a region without access), not routine degrade
-				// >! noise. Emit ONE additional ERROR-level line — carrying the model id
-				// >! and the region that was targeted (DocAiEmbeddingRegion when set,
-				// >! otherwise the deployment region) — so it is loud and searchable
-				// >! (Requirement 10.5). No input text is logged. This does not change the
-				// >! degrade behavior: the entry is still skipped below.
-				const isModelUnavailable = (err && err.code === 'MODEL_NOT_AVAILABLE')
+    let vector;
+    const priorRecord = prior.get(entry.hash);
+    if (shouldReuseEmbedding(priorRecord, { embeddingInputHash, model, dimensions })) {
+      // >! Reuse the unchanged prior embedding — no Bedrock call (Requirement 6.2).
+      vector = priorRecord.vector;
+      reused++;
+    } else {
+      try {
+        vector = await provider.embed(embeddingInput);
+        embedded++;
+      } catch (err) {
+        // >! Per-entry embedding failure is logged and skipped (partial index is
+        // >! better than none); it never fails the build. No input text is logged,
+        // >! only the content hash + error code.
+        console.warn(JSON.stringify({
+          level: 'WARN',
+          event: 'embedding_entry_skipped',
+          version,
+          hash: entry.hash,
+          code: (err && err.code) ? err.code : 'EMBEDDING_ERROR',
+          error: err ? err.message : 'unknown'
+        }));
+        // >! A model-not-available classification is a configuration problem
+        // >! (wrong model id or a region without access), not routine degrade
+        // >! noise. Emit ONE additional ERROR-level line — carrying the model id
+        // >! and the region that was targeted (DocAiEmbeddingRegion when set,
+        // >! otherwise the deployment region) — so it is loud and searchable
+        // >! (Requirement 10.5). No input text is logged. This does not change the
+        // >! degrade behavior: the entry is still skipped below.
+        const isModelUnavailable = (err && err.code === 'MODEL_NOT_AVAILABLE')
 					|| (err && err.cause && err.cause.code === 'MODEL_NOT_AVAILABLE');
-				if (isModelUnavailable) {
-					console.error(JSON.stringify({
-						level: 'ERROR',
-						event: 'doc_ai_bedrock_model_unavailable',
-						version,
-						model,
-						region: docAi.embedding.region || process.env.AWS_REGION || ''
-					}));
-				}
-				skipped++;
-				continue;
-			}
-		}
+        if (isModelUnavailable) {
+          console.error(JSON.stringify({
+            level: 'ERROR',
+            event: 'doc_ai_bedrock_model_unavailable',
+            version,
+            model,
+            region: docAi.embedding.region || process.env.AWS_REGION || ''
+          }));
+        }
+        skipped++;
+        continue;
+      }
+    }
 
-		vectorRecords.push({
-			hash: entry.hash,
-			vector,
-			metadata: {
-				type: entry.type,
-				subType: entry.subType,
-				repository: entry.repository,
-				owner: entry.owner,
-				// >! spec 0-0-7-tool-discovery-enhancement, Requirement 10.1: persist the
-				// >! EFFECTIVE repositoryType (post carry-forward resolution, see
-				// >! resolveEffectiveRepositoryType) and namespace in vector-store metadata so
-				// >! the semantic retrieval path can filter on the same fields as the keyword
-				// >! path. `repositoryType`/`namespace` are declared FILTERABLE (not in
-				// >! template.yml's NonFilterableMetadataKeys), unlike `repository`, which
-				// >! stays non-filterable and is narrowed only at the result-mapping stage.
-				repositoryType: entry.repositoryType,
-				namespace: entry.namespace,
-				embeddingInputHash,
-				model,
-				dims: dimensions
-			}
-		});
-	}
+    vectorRecords.push({
+      hash: entry.hash,
+      vector,
+      metadata: {
+        type: entry.type,
+        subType: entry.subType,
+        repository: entry.repository,
+        owner: entry.owner,
+        // >! spec 0-0-7-tool-discovery-enhancement, Requirement 10.1: persist the
+        // >! EFFECTIVE repositoryType (post carry-forward resolution, see
+        // >! resolveEffectiveRepositoryType) and namespace in vector-store metadata so
+        // >! the semantic retrieval path can filter on the same fields as the keyword
+        // >! path. `repositoryType`/`namespace` are declared FILTERABLE (not in
+        // >! template.yml's NonFilterableMetadataKeys), unlike `repository`, which
+        // >! stays non-filterable and is narrowed only at the result-mapping stage.
+        repositoryType: entry.repositoryType,
+        namespace: entry.namespace,
+        embeddingInputHash,
+        model,
+        dims: dimensions
+      }
+    });
+  }
 
-	// Upsert all vectors for this version. A store failure is logged and swallowed so the
-	// already-written keyword index still succeeds (graceful degradation).
-	let upsertSucceeded = false;
-	try {
-		await store.upsertVectors(version, vectorRecords);
-		upsertSucceeded = true;
-	} catch (err) {
-		console.error(JSON.stringify({
-			level: 'ERROR',
-			event: 'embedding_upsert_failed',
-			version,
-			error: err ? err.message : 'unknown'
-		}));
-	}
+  // Upsert all vectors for this version. A store failure is logged and swallowed so the
+  // already-written keyword index still succeeds (graceful degradation).
+  let upsertSucceeded = false;
+  try {
+    await store.upsertVectors(version, vectorRecords);
+    upsertSucceeded = true;
+  } catch (err) {
+    console.error(JSON.stringify({
+      level: 'ERROR',
+      event: 'embedding_upsert_failed',
+      version,
+      error: err ? err.message : 'unknown'
+    }));
+  }
 
-	// >! Report the version as "upserted" only when the store write succeeded AND at least
-	// >! one vector record was produced. build() records the embedding model/dimensions on
-	// >! version:pointer/active only when this is true, so the query path (task 6.2) never
-	// >! attempts semantic retrieval against a version that has no vectors — it falls back
-	// >! to keyword instead (Req 2.5).
-	const upserted = upsertSucceeded && vectorRecords.length > 0;
+  // >! Report the version as "upserted" only when the store write succeeded AND at least
+  // >! one vector record was produced. build() records the embedding model/dimensions on
+  // >! version:pointer/active only when this is true, so the query path (task 6.2) never
+  // >! attempts semantic retrieval against a version that has no vectors — it falls back
+  // >! to keyword instead (Req 2.5).
+  const upserted = upsertSucceeded && vectorRecords.length > 0;
 
-	console.log(JSON.stringify({
-		level: 'INFO',
-		event: 'embedding_phase_complete',
-		version,
-		total: entryList.length,
-		reused,
-		embedded,
-		skipped,
-		upserted
-	}));
+  console.log(JSON.stringify({
+    level: 'INFO',
+    event: 'embedding_phase_complete',
+    version,
+    total: entryList.length,
+    reused,
+    embedded,
+    skipped,
+    upserted
+  }));
 
-	return {
-		ran: true,
-		upserted,
-		total: entryList.length,
-		reused,
-		embedded,
-		skipped,
-		model,
-		dimensions
-	};
+  return {
+    ran: true,
+    upserted,
+    total: entryList.length,
+    reused,
+    embedded,
+    skipped,
+    model,
+    dimensions
+  };
 }
 
 /**
@@ -917,266 +917,266 @@ async function runEmbeddingPhase({
  * @throws {Error} When the build fails critically (token missing, DynamoDB write error)
  */
 async function build(options = {}) {
-	const startTime = Date.now();
-	const version = generateVersion();
+  const startTime = Date.now();
+  const version = generateVersion();
 
-	const orgsEnv = options.orgsEnv || process.env.ATLANTIS_GITHUB_USER_ORGS || '';
-	const tableName = options.tableName || process.env.DOC_INDEX_TABLE || '';
-	const paramStorePath = options.paramStorePath || process.env.PARAM_STORE_PATH || '';
+  const orgsEnv = options.orgsEnv || process.env.ATLANTIS_GITHUB_USER_ORGS || '';
+  const tableName = options.tableName || process.env.DOC_INDEX_TABLE || '';
+  const paramStorePath = options.paramStorePath || process.env.PARAM_STORE_PATH || '';
 
-	const orgs = parseOrgs(orgsEnv);
+  const orgs = parseOrgs(orgsEnv);
 
-	console.log(JSON.stringify({
-		level: 'INFO',
-		event: 'index_build_start',
-		version,
-		orgs
-	}));
+  console.log(JSON.stringify({
+    level: 'INFO',
+    event: 'index_build_start',
+    version,
+    orgs
+  }));
 
-	if (orgs.length === 0) {
-		throw new Error('No GitHub organizations/users configured in ATLANTIS_GITHUB_USER_ORGS');
-	}
+  if (orgs.length === 0) {
+    throw new Error('No GitHub organizations/users configured in ATLANTIS_GITHUB_USER_ORGS');
+  }
 
-	// Retrieve GitHub token
-	let token;
-	if (options.tokenProvider) {
-		token = await options.tokenProvider();
-	} else {
-		token = await getGitHubToken(paramStorePath);
-	}
+  // Retrieve GitHub token
+  let token;
+  if (options.tokenProvider) {
+    token = await options.tokenProvider();
+  } else {
+    token = await getGitHubToken(paramStorePath);
+  }
 
-	if (!token) {
-		throw new Error('GitHub token is not configured or is blank');
-	}
+  if (!token) {
+    throw new Error('GitHub token is not configured or is blank');
+  }
 
-	// Resolve the previous (currently active) index version BEFORE processing any
-	// repository. This used to happen only after the repo loop (for the version-pointer
-	// write), but `fetch-failed` carry-forward (design 10.3, Requirements 9.6, 9.7) needs
-	// it available DURING `processRepository` so a transiently-failed classification can
-	// be resolved against the prior build's main index. Best-effort: any failure (or no
-	// previous version — first build) leaves `previousVersion` `null`, which both this
-	// lookup and the carry-forward lookup already treat as "nothing to carry forward".
-	let previousVersion = null;
-	try {
-		const { getDocClient } = require('./dynamo-writer');
-		const { GetCommand } = require('@aws-sdk/lib-dynamodb');
-		const client = getDocClient();
-		const pointerResult = await client.send(new GetCommand({
-			TableName: tableName,
-			Key: { pk: 'version:pointer', sk: 'active' }
-		}));
-		if (pointerResult.Item) {
-			previousVersion = pointerResult.Item.version || null;
-		}
-	} catch (err) {
-		// No previous version — first build (or a transient read failure; either way,
-		// proceed with previousVersion = null rather than failing the build).
-	}
+  // Resolve the previous (currently active) index version BEFORE processing any
+  // repository. This used to happen only after the repo loop (for the version-pointer
+  // write), but `fetch-failed` carry-forward (design 10.3, Requirements 9.6, 9.7) needs
+  // it available DURING `processRepository` so a transiently-failed classification can
+  // be resolved against the prior build's main index. Best-effort: any failure (or no
+  // previous version — first build) leaves `previousVersion` `null`, which both this
+  // lookup and the carry-forward lookup already treat as "nothing to carry forward".
+  let previousVersion = null;
+  try {
+    const { getDocClient } = require('./dynamo-writer');
+    const { GetCommand } = require('@aws-sdk/lib-dynamodb');
+    const client = getDocClient();
+    const pointerResult = await client.send(new GetCommand({
+      TableName: tableName,
+      Key: { pk: 'version:pointer', sk: 'active' }
+    }));
+    if (pointerResult.Item) {
+      previousVersion = pointerResult.Item.version || null;
+    }
+  } catch (err) {
+    // No previous version — first build (or a transient read failure; either way,
+    // proceed with previousVersion = null rather than failing the build).
+  }
 
-	const allEntries = [];
-	// Per-repository manifest entries, collected via `onRepositoryProcessed` as each
-	// repository finishes (spec 0-0-7, task 18.2) and written as the single
-	// `corpus:{version}`/`manifest` item once the repo loop completes.
-	const corpusRepositories = [];
-	let totalRepos = 0;
+  const allEntries = [];
+  // Per-repository manifest entries, collected via `onRepositoryProcessed` as each
+  // repository finishes (spec 0-0-7, task 18.2) and written as the single
+  // `corpus:{version}`/`manifest` item once the repo loop completes.
+  const corpusRepositories = [];
+  let totalRepos = 0;
 
-	// Process each org/user
-	for (const org of orgs) {
-		let repos;
-		try {
-			repos = await listRepositories(org, token);
-			console.log(JSON.stringify({
-				level: 'INFO',
-				event: 'repos_discovered',
-				org,
-				repoCount: repos.length
-			}));
-		} catch (err) {
-			console.warn(JSON.stringify({
-				level: 'WARN',
-				event: 'org_failed',
-				org,
-				error: err.message
-			}));
-			continue;
-		}
+  // Process each org/user
+  for (const org of orgs) {
+    let repos;
+    try {
+      repos = await listRepositories(org, token);
+      console.log(JSON.stringify({
+        level: 'INFO',
+        event: 'repos_discovered',
+        org,
+        repoCount: repos.length
+      }));
+    } catch (err) {
+      console.warn(JSON.stringify({
+        level: 'WARN',
+        event: 'org_failed',
+        org,
+        error: err.message
+      }));
+      continue;
+    }
 
-		for (const repo of repos) {
-			try {
-				const entries = await processRepository(repo, token, {
-					tableName,
-					previousVersion,
-					onRepositoryProcessed: (manifestEntry) => corpusRepositories.push(manifestEntry)
-				});
-				allEntries.push(...entries);
-				totalRepos++;
+    for (const repo of repos) {
+      try {
+        const entries = await processRepository(repo, token, {
+          tableName,
+          previousVersion,
+          onRepositoryProcessed: (manifestEntry) => corpusRepositories.push(manifestEntry)
+        });
+        allEntries.push(...entries);
+        totalRepos++;
 
-				console.log(JSON.stringify({
-					level: 'INFO',
-					event: 'repo_indexed',
-					org,
-					repo: repo.name,
-					entryCount: entries.length
-				}));
-			} catch (err) {
-				console.warn(JSON.stringify({
-					level: 'WARN',
-					event: 'repo_skipped',
-					org,
-					repo: repo.name,
-					error: err.message
-				}));
-			}
-		}
-	}
+        console.log(JSON.stringify({
+          level: 'INFO',
+          event: 'repo_indexed',
+          org,
+          repo: repo.name,
+          entryCount: entries.length
+        }));
+      } catch (err) {
+        console.warn(JSON.stringify({
+          level: 'WARN',
+          event: 'repo_skipped',
+          org,
+          repo: repo.name,
+          error: err.message
+        }));
+      }
+    }
+  }
 
-	console.log(JSON.stringify({
-		level: 'INFO',
-		event: 'entries_indexed',
-		version,
-		totalEntries: allEntries.length,
-		duration: Date.now() - startTime
-	}));
+  console.log(JSON.stringify({
+    level: 'INFO',
+    event: 'entries_indexed',
+    version,
+    totalEntries: allEntries.length,
+    duration: Date.now() - startTime
+  }));
 
-	// Deduplicate entries by hash — keep first occurrence to avoid overwriting content
-	const seenHashes = new Set();
-	const uniqueEntries = [];
-	for (const entry of allEntries) {
-		if (!seenHashes.has(entry.hash)) {
-			seenHashes.add(entry.hash);
-			uniqueEntries.push(entry);
-		}
-	}
+  // Deduplicate entries by hash — keep first occurrence to avoid overwriting content
+  const seenHashes = new Set();
+  const uniqueEntries = [];
+  for (const entry of allEntries) {
+    if (!seenHashes.has(entry.hash)) {
+      seenHashes.add(entry.hash);
+      uniqueEntries.push(entry);
+    }
+  }
 
-	// Write to DynamoDB
-	await writeContentEntries(tableName, version, uniqueEntries);
+  // Write to DynamoDB
+  await writeContentEntries(tableName, version, uniqueEntries);
 
-	// One version-less `document:{fileHash}` item per source file (spec 0-0-6, task 1.5).
-	// Section entries no longer carry their own body item; the raw file text is stored once
-	// here (de-duplicated by documentHash) with a refreshed 7-day TTL each build.
-	await writeDocumentEntries(tableName, version, uniqueEntries);
+  // One version-less `document:{fileHash}` item per source file (spec 0-0-6, task 1.5).
+  // Section entries no longer carry their own body item; the raw file text is stored once
+  // here (de-duplicated by documentHash) with a refreshed 7-day TTL each build.
+  await writeDocumentEntries(tableName, version, uniqueEntries);
 
-	const keywordEntries = buildKeywordEntries(uniqueEntries);
-	await writeSearchKeywords(tableName, version, keywordEntries);
+  const keywordEntries = buildKeywordEntries(uniqueEntries);
+  await writeSearchKeywords(tableName, version, keywordEntries);
 
-	// Build and write main index
-	// `repositoryType` is included here (in addition to the existing fields) so a LATER
-	// build's `fetch-failed` carry-forward lookup (see `lookupPriorRepositoryType` above)
-	// has a classification to read back from THIS version's main index — it was previously
-	// omitted from this mapping, which meant there was no persisted classification data
-	// for a future carry-forward lookup to find (design 9.2's transitional-derivation note
-	// in `models/corpus.js` observes the same gap on the read side).
-	const now = new Date().toISOString();
-	const indexEntries = uniqueEntries.map(entry => ({
-		hash: entry.hash,
-		path: entry.contentPath,
-		type: entry.type,
-		subType: entry.subType,
-		title: entry.title,
-		repository: entry.repository,
-		owner: entry.owner,
-		repositoryType: entry.repositoryType ?? null,
-		keywords: entry.keywords,
-		lastIndexed: now
-	}));
+  // Build and write main index
+  // `repositoryType` is included here (in addition to the existing fields) so a LATER
+  // build's `fetch-failed` carry-forward lookup (see `lookupPriorRepositoryType` above)
+  // has a classification to read back from THIS version's main index — it was previously
+  // omitted from this mapping, which meant there was no persisted classification data
+  // for a future carry-forward lookup to find (design 9.2's transitional-derivation note
+  // in `models/corpus.js` observes the same gap on the read side).
+  const now = new Date().toISOString();
+  const indexEntries = uniqueEntries.map(entry => ({
+    hash: entry.hash,
+    path: entry.contentPath,
+    type: entry.type,
+    subType: entry.subType,
+    title: entry.title,
+    repository: entry.repository,
+    owner: entry.owner,
+    repositoryType: entry.repositoryType ?? null,
+    keywords: entry.keywords,
+    lastIndexed: now
+  }));
 
-	await writeMainIndex(tableName, version, indexEntries);
+  await writeMainIndex(tableName, version, indexEntries);
 
-	// Corpus manifest (spec 0-0-7, task 18.2, Requirements 8.3, 8.5): one item per build,
-	// written once per-repository processing completes rather than once per repository, so
-	// it reflects the final set of repositories actually processed in this build. This is
-	// the Read Function's `models/corpus.js` source of truth for `indexedRepositories`
-	// (design.md section 9.1) and the carry-forward source for a future build's
-	// `fetch-failed` resolution (design.md section 10.3).
-	await writeCorpusManifest(tableName, version, corpusRepositories);
+  // Corpus manifest (spec 0-0-7, task 18.2, Requirements 8.3, 8.5): one item per build,
+  // written once per-repository processing completes rather than once per repository, so
+  // it reflects the final set of repositories actually processed in this build. This is
+  // the Read Function's `models/corpus.js` source of truth for `indexedRepositories`
+  // (design.md section 9.1) and the carry-forward source for a future build's
+  // `fetch-failed` resolution (design.md section 10.3).
+  await writeCorpusManifest(tableName, version, corpusRepositories);
 
-	// -- Bedrock-assisted semantic search: index-time embedding phase (spec 0-0-6) --
-	// >! Gated behind the feature flag. When disabled the indexer performs NO embedding
-	// >! work — no layer require, no EmbeddingProvider/vector-store construction, no
-	// >! Bedrock call, no vector upsert, and no embedding version-metadata write — so every
-	// >! DynamoDB write (including version:pointer/active below) is byte-for-byte identical
-	// >! to the keyword-only behavior. Runs after `previousVersion` is known (for
-	// >! incremental reuse) and before the version pointer flips, so the new version's
-	// >! vectors exist before it becomes active. Embedding/store failures never fail the
-	// >! overall build (see runEmbeddingPhase).
-	const docAi = options.docAiSettings || loadDocAiSettings();
-	let embeddingSummary = null;
-	if (docAi.enabled) {
-		embeddingSummary = await runEmbeddingPhase({
-			version,
-			previousVersion,
-			entries: uniqueEntries,
-			docAi,
-			embeddingProvider: options.embeddingProvider,
-			vectorStore: options.vectorStore,
-			priorEmbeddings: options.priorEmbeddings
-		});
-	}
+  // -- Bedrock-assisted semantic search: index-time embedding phase (spec 0-0-6) --
+  // >! Gated behind the feature flag. When disabled the indexer performs NO embedding
+  // >! work — no layer require, no EmbeddingProvider/vector-store construction, no
+  // >! Bedrock call, no vector upsert, and no embedding version-metadata write — so every
+  // >! DynamoDB write (including version:pointer/active below) is byte-for-byte identical
+  // >! to the keyword-only behavior. Runs after `previousVersion` is known (for
+  // >! incremental reuse) and before the version pointer flips, so the new version's
+  // >! vectors exist before it becomes active. Embedding/store failures never fail the
+  // >! overall build (see runEmbeddingPhase).
+  const docAi = options.docAiSettings || loadDocAiSettings();
+  let embeddingSummary = null;
+  if (docAi.enabled) {
+    embeddingSummary = await runEmbeddingPhase({
+      version,
+      previousVersion,
+      entries: uniqueEntries,
+      docAi,
+      embeddingProvider: options.embeddingProvider,
+      vectorStore: options.vectorStore,
+      priorEmbeddings: options.priorEmbeddings
+    });
+  }
 
-	// >! Record which embedding model/dimensions this version was built with on
-	// >! version:pointer/active — but ONLY when the feature is enabled AND vectors were
-	// >! actually upserted for this version. The query path (task 6.2) reads
-	// >! version:pointer/active to learn the active version AND its embedding model/dims, so
-	// >! it embeds queries with the SAME model; gating on "actually upserted" keeps it from
-	// >! attempting semantic retrieval against a version with no vectors (it falls back to
-	// >! keyword — Req 2.5). Otherwise (disabled, or nothing upserted) the pointer is
-	// >! written with its keyword-only shape, byte-for-byte unchanged.
-	if (docAi.enabled && embeddingSummary && embeddingSummary.upserted === true) {
-		await updateVersionPointer(tableName, version, previousVersion, {
-			model: embeddingSummary.model,
-			dimensions: embeddingSummary.dimensions
-		});
-	} else {
-		await updateVersionPointer(tableName, version, previousVersion);
-	}
+  // >! Record which embedding model/dimensions this version was built with on
+  // >! version:pointer/active — but ONLY when the feature is enabled AND vectors were
+  // >! actually upserted for this version. The query path (task 6.2) reads
+  // >! version:pointer/active to learn the active version AND its embedding model/dims, so
+  // >! it embeds queries with the SAME model; gating on "actually upserted" keeps it from
+  // >! attempting semantic retrieval against a version with no vectors (it falls back to
+  // >! keyword — Req 2.5). Otherwise (disabled, or nothing upserted) the pointer is
+  // >! written with its keyword-only shape, byte-for-byte unchanged.
+  if (docAi.enabled && embeddingSummary && embeddingSummary.upserted === true) {
+    await updateVersionPointer(tableName, version, previousVersion, {
+      model: embeddingSummary.model,
+      dimensions: embeddingSummary.dimensions
+    });
+  } else {
+    await updateVersionPointer(tableName, version, previousVersion);
+  }
 
-	console.log(JSON.stringify({
-		level: 'INFO',
-		event: 'version_pointer_updated',
-		version,
-		previousVersion
-	}));
+  console.log(JSON.stringify({
+    level: 'INFO',
+    event: 'version_pointer_updated',
+    version,
+    previousVersion
+  }));
 
-	// Set TTL on previous version entries
-	if (previousVersion) {
-		const ttlTimestamp = Math.floor(Date.now() / 1000) + SEVEN_DAYS_SECONDS;
-		await setTtlOnPreviousVersion(tableName, previousVersion, ttlTimestamp);
-	}
+  // Set TTL on previous version entries
+  if (previousVersion) {
+    const ttlTimestamp = Math.floor(Date.now() / 1000) + SEVEN_DAYS_SECONDS;
+    await setTtlOnPreviousVersion(tableName, previousVersion, ttlTimestamp);
+  }
 
-	const duration = Date.now() - startTime;
+  const duration = Date.now() - startTime;
 
-	console.log(JSON.stringify({
-		level: 'INFO',
-		event: 'index_build_success',
-		version,
-		totalEntries: allEntries.length,
-		totalRepos,
-		duration
-	}));
+  console.log(JSON.stringify({
+    level: 'INFO',
+    event: 'index_build_success',
+    version,
+    totalEntries: allEntries.length,
+    totalRepos,
+    duration
+  }));
 
-	return { version, totalEntries: allEntries.length, totalRepos, duration };
+  return { version, totalEntries: allEntries.length, totalRepos, duration };
 }
 
 module.exports = {
-	build,
-	parseOrgs,
-	generateVersion,
-	getGitHubToken,
-	getExtractor,
-	computeRelevanceScore,
-	buildKeywordEntries,
-	processRepository,
-	resolveEffectiveRepositoryType,
-	lookupPriorRepositoryType,
-	// Index-time embedding phase (spec 0-0-6, task 5.1) — exported for task 5.3 tests.
-	runEmbeddingPhase,
-	loadPriorEmbeddings,
-	loadLayerModule,
-	buildEmbeddingInput,
-	computeEmbeddingInputHash,
-	shouldReuseEmbedding,
-	TYPE_WEIGHTS,
-	SCORE_WEIGHTS,
-	REPOSITORY_TYPE_WEIGHTS,
-	NEUTRAL_REPOSITORY_TYPE_WEIGHT
+  build,
+  parseOrgs,
+  generateVersion,
+  getGitHubToken,
+  getExtractor,
+  computeRelevanceScore,
+  buildKeywordEntries,
+  processRepository,
+  resolveEffectiveRepositoryType,
+  lookupPriorRepositoryType,
+  // Index-time embedding phase (spec 0-0-6, task 5.1) — exported for task 5.3 tests.
+  runEmbeddingPhase,
+  loadPriorEmbeddings,
+  loadLayerModule,
+  buildEmbeddingInput,
+  computeEmbeddingInputHash,
+  shouldReuseEmbedding,
+  TYPE_WEIGHTS,
+  SCORE_WEIGHTS,
+  REPOSITORY_TYPE_WEIGHTS,
+  NEUTRAL_REPOSITORY_TYPE_WEIGHT
 };

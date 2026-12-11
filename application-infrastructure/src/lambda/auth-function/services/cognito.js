@@ -44,19 +44,19 @@ const cognitoClient = new CognitoIdentityProviderClient({});
  * ]);
  */
 async function updateUserAttributes(cognitoSub, attributes) {
-	try {
-		// >! Retrieve User Pool ID from CachedSsmParameter (SSM-backed, auto-refreshing)
-		const userPoolId = await Config.settings().cognito.userPoolId.getValue();
+  try {
+    // >! Retrieve User Pool ID from CachedSsmParameter (SSM-backed, auto-refreshing)
+    const userPoolId = await Config.settings().cognito.userPoolId.getValue();
 
-		await cognitoClient.send(new AdminUpdateUserAttributesCommand({
-			UserPoolId: userPoolId,
-			Username: cognitoSub,
-			UserAttributes: attributes
-		}));
-	} catch (error) {
-		DebugAndLog.error(`updateUserAttributes error: ${error.message}`, error.stack);
-		throw error;
-	}
+    await cognitoClient.send(new AdminUpdateUserAttributesCommand({
+      UserPoolId: userPoolId,
+      Username: cognitoSub,
+      UserAttributes: attributes
+    }));
+  } catch (error) {
+    DebugAndLog.error(`updateUserAttributes error: ${error.message}`, error.stack);
+    throw error;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -70,7 +70,7 @@ async function updateUserAttributes(cognitoSub, attributes) {
  * @private
  */
 class TestHarness {
-	/**
+  /**
 	 * Get access to internal functions and clients for testing purposes.
 	 * WARNING: This method is for testing only and should never be used in production.
 	 *
@@ -81,14 +81,14 @@ class TestHarness {
 	 * const { TestHarness } = require('../services/cognito');
 	 * const { cognitoClient } = TestHarness.getInternals();
 	 */
-	static getInternals() {
-		return {
-			cognitoClient
-		};
-	}
+  static getInternals() {
+    return {
+      cognitoClient
+    };
+  }
 }
 
 module.exports = {
-	updateUserAttributes,
-	TestHarness
+  updateUserAttributes,
+  TestHarness
 };

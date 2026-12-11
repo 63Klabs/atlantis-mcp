@@ -39,7 +39,7 @@ const MAX_EXCERPT_LENGTH = 200;
  * // ["parse", "user_config", "user", "config", "data"]
  */
 function extractKeywords(text) {
-	return SearchCommon.normalizeText(text, { splitUnderscore: true });
+  return SearchCommon.normalizeText(text, { splitUnderscore: true });
 }
 
 /**
@@ -53,41 +53,41 @@ function extractKeywords(text) {
  * // [{ name: 'name', type: 'str' }, { name: 'age', type: 'int' }]
  */
 function parseParams(paramStr) {
-	if (!paramStr || !paramStr.trim()) {
-		return [];
-	}
+  if (!paramStr || !paramStr.trim()) {
+    return [];
+  }
 
-	const params = [];
-	const parts = paramStr.split(',');
+  const params = [];
+  const parts = paramStr.split(',');
 
-	for (const part of parts) {
-		const trimmed = part.trim();
-		if (!trimmed || trimmed === 'self' || trimmed === 'cls') {
-			continue;
-		}
+  for (const part of parts) {
+    const trimmed = part.trim();
+    if (!trimmed || trimmed === 'self' || trimmed === 'cls') {
+      continue;
+    }
 
-		// Remove default value (everything after =)
-		const withoutDefault = trimmed.split('=')[0].trim();
+    // Remove default value (everything after =)
+    const withoutDefault = trimmed.split('=')[0].trim();
 
-		// Handle *args and **kwargs
-		const cleaned = withoutDefault.replace(/^\*{1,2}/, '');
+    // Handle *args and **kwargs
+    const cleaned = withoutDefault.replace(/^\*{1,2}/, '');
 
-		// Split on colon for type annotation
-		const colonIdx = cleaned.indexOf(':');
-		if (colonIdx !== -1) {
-			params.push({
-				name: cleaned.substring(0, colonIdx).trim(),
-				type: cleaned.substring(colonIdx + 1).trim()
-			});
-		} else {
-			params.push({
-				name: cleaned.trim(),
-				type: ''
-			});
-		}
-	}
+    // Split on colon for type annotation
+    const colonIdx = cleaned.indexOf(':');
+    if (colonIdx !== -1) {
+      params.push({
+        name: cleaned.substring(0, colonIdx).trim(),
+        type: cleaned.substring(colonIdx + 1).trim()
+      });
+    } else {
+      params.push({
+        name: cleaned.trim(),
+        type: ''
+      });
+    }
+  }
 
-	return params;
+  return params;
 }
 
 /**
@@ -103,63 +103,63 @@ function parseParams(paramStr) {
  * // { raw: 'Does stuff.', endLine: 0 }
  */
 function extractDocstring(lines, startLine, baseIndent) {
-	if (startLine >= lines.length) {
-		return null;
-	}
+  if (startLine >= lines.length) {
+    return null;
+  }
 
-	// Skip blank lines after def
-	let i = startLine;
-	while (i < lines.length && lines[i].trim() === '') {
-		i++;
-	}
+  // Skip blank lines after def
+  let i = startLine;
+  while (i < lines.length && lines[i].trim() === '') {
+    i++;
+  }
 
-	if (i >= lines.length) {
-		return null;
-	}
+  if (i >= lines.length) {
+    return null;
+  }
 
-	const firstLine = lines[i];
-	const trimmed = firstLine.trim();
+  const firstLine = lines[i];
+  const trimmed = firstLine.trim();
 
-	// Detect opening triple quotes
-	let quoteStyle = null;
-	if (trimmed.startsWith('"""')) {
-		quoteStyle = '"""';
-	} else if (trimmed.startsWith("'''")) {
-		quoteStyle = "'''";
-	}
+  // Detect opening triple quotes
+  let quoteStyle = null;
+  if (trimmed.startsWith('"""')) {
+    quoteStyle = '"""';
+  } else if (trimmed.startsWith("'''")) {
+    quoteStyle = "'''";
+  }
 
-	if (!quoteStyle) {
-		return null;
-	}
+  if (!quoteStyle) {
+    return null;
+  }
 
-	const afterOpen = trimmed.substring(3);
+  const afterOpen = trimmed.substring(3);
 
-	// Single-line docstring: """text"""
-	if (afterOpen.includes(quoteStyle)) {
-		const content = afterOpen.substring(0, afterOpen.indexOf(quoteStyle));
-		return { raw: content.trim(), endLine: i };
-	}
+  // Single-line docstring: """text"""
+  if (afterOpen.includes(quoteStyle)) {
+    const content = afterOpen.substring(0, afterOpen.indexOf(quoteStyle));
+    return { raw: content.trim(), endLine: i };
+  }
 
-	// Multi-line docstring
-	const docLines = [afterOpen];
-	let j = i + 1;
-	while (j < lines.length) {
-		const line = lines[j];
-		if (line.trim().endsWith(quoteStyle) || line.trim() === quoteStyle) {
-			// Last line — remove closing quotes
-			const lastContent = line.trim();
-			const closingContent = lastContent.substring(0, lastContent.length - 3).trim();
-			if (closingContent) {
-				docLines.push(closingContent);
-			}
-			return { raw: docLines.join('\n').trim(), endLine: j };
-		}
-		docLines.push(line);
-		j++;
-	}
+  // Multi-line docstring
+  const docLines = [afterOpen];
+  let j = i + 1;
+  while (j < lines.length) {
+    const line = lines[j];
+    if (line.trim().endsWith(quoteStyle) || line.trim() === quoteStyle) {
+      // Last line — remove closing quotes
+      const lastContent = line.trim();
+      const closingContent = lastContent.substring(0, lastContent.length - 3).trim();
+      if (closingContent) {
+        docLines.push(closingContent);
+      }
+      return { raw: docLines.join('\n').trim(), endLine: j };
+    }
+    docLines.push(line);
+    j++;
+  }
 
-	// Unclosed docstring — return what we have
-	return { raw: docLines.join('\n').trim(), endLine: j - 1 };
+  // Unclosed docstring — return what we have
+  return { raw: docLines.join('\n').trim(), endLine: j - 1 };
 }
 
 
@@ -174,105 +174,105 @@ function extractDocstring(lines, startLine, baseIndent) {
  * // { description: 'Do something.', args: [{name: 'name', type: 'str', description: 'The name.'}], returns: 'bool: True if valid.', raises: null }
  */
 function parseDocstring(raw) {
-	if (!raw) {
-		return { description: '', args: [], returns: null, raises: null };
-	}
+  if (!raw) {
+    return { description: '', args: [], returns: null, raises: null };
+  }
 
-	const lines = raw.split('\n');
-	const description = [];
-	const args = [];
-	let returns = null;
-	let raises = null;
+  const lines = raw.split('\n');
+  const description = [];
+  const args = [];
+  let returns = null;
+  let raises = null;
 
-	let currentSection = 'description';
-	let currentArgLines = [];
+  let currentSection = 'description';
+  let currentArgLines = [];
 
-	const flushArg = () => {
-		if (currentArgLines.length > 0) {
-			const argText = currentArgLines.join(' ').trim();
-			const argMatch = argText.match(/^(\w+)\s*(?:\(([^)]*)\))?\s*:\s*(.*)$/);
-			if (argMatch) {
-				args.push({
-					name: argMatch[1],
-					type: argMatch[2] || '',
-					description: argMatch[3].trim()
-				});
-			}
-			currentArgLines = [];
-		}
-	};
+  const flushArg = () => {
+    if (currentArgLines.length > 0) {
+      const argText = currentArgLines.join(' ').trim();
+      const argMatch = argText.match(/^(\w+)\s*(?:\(([^)]*)\))?\s*:\s*(.*)$/);
+      if (argMatch) {
+        args.push({
+          name: argMatch[1],
+          type: argMatch[2] || '',
+          description: argMatch[3].trim()
+        });
+      }
+      currentArgLines = [];
+    }
+  };
 
-	for (const line of lines) {
-		const trimmed = line.trim();
+  for (const line of lines) {
+    const trimmed = line.trim();
 
-		// Detect section headers
-		if (trimmed === 'Args:' || trimmed === 'Arguments:') {
-			currentSection = 'args';
-			continue;
-		}
-		if (trimmed === 'Returns:' || trimmed === 'Return:') {
-			flushArg();
-			currentSection = 'returns';
-			continue;
-		}
-		if (trimmed === 'Raises:') {
-			flushArg();
-			currentSection = 'raises';
-			continue;
-		}
+    // Detect section headers
+    if (trimmed === 'Args:' || trimmed === 'Arguments:') {
+      currentSection = 'args';
+      continue;
+    }
+    if (trimmed === 'Returns:' || trimmed === 'Return:') {
+      flushArg();
+      currentSection = 'returns';
+      continue;
+    }
+    if (trimmed === 'Raises:') {
+      flushArg();
+      currentSection = 'raises';
+      continue;
+    }
 
-		// Check if this is a new section we don't handle (e.g., Examples:, Note:)
-		if (/^\w+:$/.test(trimmed) && currentSection !== 'description') {
-			flushArg();
-			currentSection = 'other';
-			continue;
-		}
+    // Check if this is a new section we don't handle (e.g., Examples:, Note:)
+    if (/^\w+:$/.test(trimmed) && currentSection !== 'description') {
+      flushArg();
+      currentSection = 'other';
+      continue;
+    }
 
-		switch (currentSection) {
-		case 'description':
-			if (trimmed) {
-				description.push(trimmed);
-			}
-			break;
+    switch (currentSection) {
+      case 'description':
+        if (trimmed) {
+          description.push(trimmed);
+        }
+        break;
 
-		case 'args': {
-			// New arg starts with word followed by optional type and colon
-			const isNewArg = /^\w+\s*(?:\([^)]*\))?\s*:/.test(trimmed);
-			if (isNewArg) {
-				flushArg();
-				currentArgLines = [trimmed];
-			} else if (trimmed && currentArgLines.length > 0) {
-				// Continuation line for current arg
-				currentArgLines.push(trimmed);
-			}
-			break;
-		}
+      case 'args': {
+        // New arg starts with word followed by optional type and colon
+        const isNewArg = /^\w+\s*(?:\([^)]*\))?\s*:/.test(trimmed);
+        if (isNewArg) {
+          flushArg();
+          currentArgLines = [trimmed];
+        } else if (trimmed && currentArgLines.length > 0) {
+          // Continuation line for current arg
+          currentArgLines.push(trimmed);
+        }
+        break;
+      }
 
-		case 'returns':
-			if (trimmed) {
-				returns = returns ? `${returns} ${trimmed}` : trimmed;
-			}
-			break;
+      case 'returns':
+        if (trimmed) {
+          returns = returns ? `${returns} ${trimmed}` : trimmed;
+        }
+        break;
 
-		case 'raises':
-			if (trimmed) {
-				raises = raises ? `${raises} ${trimmed}` : trimmed;
-			}
-			break;
+      case 'raises':
+        if (trimmed) {
+          raises = raises ? `${raises} ${trimmed}` : trimmed;
+        }
+        break;
 
-		default:
-			break;
-		}
-	}
+      default:
+        break;
+    }
+  }
 
-	flushArg();
+  flushArg();
 
-	return {
-		description: description.join(' ').trim(),
-		args,
-		returns,
-		raises
-	};
+  return {
+    description: description.join(' ').trim(),
+    args,
+    returns,
+    raises
+  };
 }
 
 /**
@@ -287,31 +287,31 @@ function parseDocstring(raw) {
  * // 'def foo(x: int) -> bool:\n\nCheck x.\n\nArgs:\n    x (int): The value\n\nReturns:\n    bool: True if valid.'
  */
 function buildContent(signature, docstring) {
-	const parts = [signature];
+  const parts = [signature];
 
-	if (docstring.description) {
-		parts.push('', docstring.description);
-	}
+  if (docstring.description) {
+    parts.push('', docstring.description);
+  }
 
-	if (docstring.args.length > 0) {
-		parts.push('', 'Args:');
-		for (const arg of docstring.args) {
-			const typeStr = arg.type ? ` (${arg.type})` : '';
-			parts.push(`    ${arg.name}${typeStr}: ${arg.description}`);
-		}
-	}
+  if (docstring.args.length > 0) {
+    parts.push('', 'Args:');
+    for (const arg of docstring.args) {
+      const typeStr = arg.type ? ` (${arg.type})` : '';
+      parts.push(`    ${arg.name}${typeStr}: ${arg.description}`);
+    }
+  }
 
-	if (docstring.returns) {
-		parts.push('', 'Returns:');
-		parts.push(`    ${docstring.returns}`);
-	}
+  if (docstring.returns) {
+    parts.push('', 'Returns:');
+    parts.push(`    ${docstring.returns}`);
+  }
 
-	if (docstring.raises) {
-		parts.push('', 'Raises:');
-		parts.push(`    ${docstring.raises}`);
-	}
+  if (docstring.raises) {
+    parts.push('', 'Raises:');
+    parts.push(`    ${docstring.raises}`);
+  }
 
-	return parts.join('\n');
+  return parts.join('\n');
 }
 
 
@@ -339,120 +339,120 @@ function buildContent(signature, docstring) {
  * // }]
  */
 function extract(content, filePath, context) {
-	if (!content || typeof content !== 'string') {
-		return [];
-	}
+  if (!content || typeof content !== 'string') {
+    return [];
+  }
 
-	const lines = content.split('\n');
-	const entries = [];
-	let currentClass = null;
-	let classIndent = -1;
+  const lines = content.split('\n');
+  const entries = [];
+  let currentClass = null;
+  let classIndent = -1;
 
-	for (let i = 0; i < lines.length; i++) {
-		const line = lines[i];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
 
-		// Track class context
-		const classMatch = line.match(CLASS_PATTERN);
-		if (classMatch) {
-			currentClass = classMatch[2];
-			classIndent = classMatch[1].length;
-			continue;
-		}
+    // Track class context
+    const classMatch = line.match(CLASS_PATTERN);
+    if (classMatch) {
+      currentClass = classMatch[2];
+      classIndent = classMatch[1].length;
+      continue;
+    }
 
-		// Check if we've left the current class (dedented back)
-		if (currentClass !== null && line.trim() !== '') {
-			const lineIndent = line.length - line.trimStart().length;
-			if (lineIndent <= classIndent && !line.trim().startsWith('#') && !line.trim().startsWith('@')) {
-				currentClass = null;
-				classIndent = -1;
-			}
-		}
+    // Check if we've left the current class (dedented back)
+    if (currentClass !== null && line.trim() !== '') {
+      const lineIndent = line.length - line.trimStart().length;
+      if (lineIndent <= classIndent && !line.trim().startsWith('#') && !line.trim().startsWith('@')) {
+        currentClass = null;
+        classIndent = -1;
+      }
+    }
 
-		// Match function definitions
-		const funcMatch = line.match(FUNCTION_PATTERN);
-		if (!funcMatch) {
-			continue;
-		}
+    // Match function definitions
+    const funcMatch = line.match(FUNCTION_PATTERN);
+    if (!funcMatch) {
+      continue;
+    }
 
-		const indent = funcMatch[1].length;
-		const isAsync = !!funcMatch[2];
-		const funcName = funcMatch[3];
-		const paramStr = funcMatch[4];
-		const returnType = funcMatch[5] ? funcMatch[5].trim() : '';
+    const indent = funcMatch[1].length;
+    const isAsync = !!funcMatch[2];
+    const funcName = funcMatch[3];
+    const paramStr = funcMatch[4];
+    const returnType = funcMatch[5] ? funcMatch[5].trim() : '';
 
-		// Skip dunder methods except __init__
-		if (funcName.startsWith('__') && funcName.endsWith('__') && funcName !== '__init__') {
-			continue;
-		}
+    // Skip dunder methods except __init__
+    if (funcName.startsWith('__') && funcName.endsWith('__') && funcName !== '__init__') {
+      continue;
+    }
 
-		// Build the signature line
-		const asyncPrefix = isAsync ? 'async ' : '';
-		const returnAnnotation = returnType ? ` -> ${returnType}` : '';
-		const signature = `${asyncPrefix}def ${funcName}(${paramStr.trim()})${returnAnnotation}:`;
+    // Build the signature line
+    const asyncPrefix = isAsync ? 'async ' : '';
+    const returnAnnotation = returnType ? ` -> ${returnType}` : '';
+    const signature = `${asyncPrefix}def ${funcName}(${paramStr.trim()})${returnAnnotation}:`;
 
-		// Extract docstring from lines after the def
-		const bodyIndent = indent + 4;
-		const docResult = extractDocstring(lines, i + 1, bodyIndent);
+    // Extract docstring from lines after the def
+    const bodyIndent = indent + 4;
+    const docResult = extractDocstring(lines, i + 1, bodyIndent);
 
-		if (!docResult) {
-			continue;
-		}
+    if (!docResult) {
+      continue;
+    }
 
-		const docstring = parseDocstring(docResult.raw);
+    const docstring = parseDocstring(docResult.raw);
 
-		if (!docstring.description) {
-			continue;
-		}
+    if (!docstring.description) {
+      continue;
+    }
 
-		// Determine class context for methods
-		const isMethod = currentClass !== null && indent > classIndent;
-		const className = isMethod ? currentClass : null;
+    // Determine class context for methods
+    const isMethod = currentClass !== null && indent > classIndent;
+    const className = isMethod ? currentClass : null;
 
-		// Build content path
-		let contentPath;
-		if (className) {
-			contentPath = `${context.org}/${context.repo}/${filePath}/${className}/${funcName}`;
-		} else {
-			contentPath = `${context.org}/${context.repo}/${filePath}/${funcName}`;
-		}
+    // Build content path
+    let contentPath;
+    if (className) {
+      contentPath = `${context.org}/${context.repo}/${filePath}/${className}/${funcName}`;
+    } else {
+      contentPath = `${context.org}/${context.repo}/${filePath}/${funcName}`;
+    }
 
-		const title = className ? `${className}.${funcName}` : funcName;
-		const fullContent = buildContent(signature, docstring);
-		const excerpt = fullContent.substring(0, MAX_EXCERPT_LENGTH);
+    const title = className ? `${className}.${funcName}` : funcName;
+    const fullContent = buildContent(signature, docstring);
+    const excerpt = fullContent.substring(0, MAX_EXCERPT_LENGTH);
 
-		// Extract keywords from function name, param names, and description
-		const nameKeywords = extractKeywords(funcName.replace(/_/g, ' '));
-		const params = parseParams(paramStr);
-		const paramKeywords = params.flatMap(p => extractKeywords(p.name.replace(/_/g, ' ')));
-		const descKeywords = extractKeywords(docstring.description);
-		const keywords = [...new Set([...nameKeywords, ...paramKeywords, ...descKeywords])];
+    // Extract keywords from function name, param names, and description
+    const nameKeywords = extractKeywords(funcName.replace(/_/g, ' '));
+    const params = parseParams(paramStr);
+    const paramKeywords = params.flatMap(p => extractKeywords(p.name.replace(/_/g, ' ')));
+    const descKeywords = extractKeywords(docstring.description);
+    const keywords = [...new Set([...nameKeywords, ...paramKeywords, ...descKeywords])];
 
-		if (keywords.length === 0) {
-			keywords.push(funcName.toLowerCase());
-		}
+    if (keywords.length === 0) {
+      keywords.push(funcName.toLowerCase());
+    }
 
-		entries.push({
-			contentPath,
-			title,
-			excerpt,
-			content: fullContent,
-			type: 'code-example',
-			subType: 'function',
-			keywords
-		});
+    entries.push({
+      contentPath,
+      title,
+      excerpt,
+      content: fullContent,
+      type: 'code-example',
+      subType: 'function',
+      keywords
+    });
 
-		// Skip past the docstring to avoid re-processing
-		i = docResult.endLine;
-	}
+    // Skip past the docstring to avoid re-processing
+    i = docResult.endLine;
+  }
 
-	return entries;
+  return entries;
 }
 
 module.exports = {
-	extract,
-	parseParams,
-	extractDocstring,
-	parseDocstring,
-	buildContent,
-	extractKeywords
+  extract,
+  parseParams,
+  extractDocstring,
+  parseDocstring,
+  buildContent,
+  extractKeywords
 };

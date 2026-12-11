@@ -14,7 +14,7 @@ const { handleJsonRpc } = require('../../utils/json-rpc-router');
 /**
  * Create a mock ClientRequest for testing.
  * Mimics the interface expected by handleJsonRpc without requiring full Lambda context.
- * 
+ *
  * @param {Object} event - API Gateway event object
  * @returns {Object} Mock ClientRequest
  */
@@ -53,7 +53,7 @@ describe('MCP Protocol Header Validation (Task 15.2)', () => {
           'Content-Type': 'application/json'
         }
       };
-      
+
       const clientRequest = createMockClientRequest(event);
       const response = await handleJsonRpc(clientRequest, null);
       const body = JSON.parse(response.body);
@@ -81,7 +81,7 @@ describe('MCP Protocol Header Validation (Task 15.2)', () => {
           'Content-Type': 'application/json'
         }
       };
-      
+
       const clientRequest = createMockClientRequest(event);
       const response = await handleJsonRpc(clientRequest, null);
       const body = JSON.parse(response.body);
@@ -115,7 +115,7 @@ describe('MCP Protocol Header Validation (Task 15.2)', () => {
           // No Mcp-Method header
         }
       };
-      
+
       const clientRequest = createMockClientRequest(event);
       const response = await handleJsonRpc(clientRequest, null);
       const body = JSON.parse(response.body);
@@ -148,7 +148,7 @@ describe('MCP Protocol Header Validation (Task 15.2)', () => {
           'Content-Type': 'application/json'
         }
       };
-      
+
       const clientRequest = createMockClientRequest(event);
       const response = await handleJsonRpc(clientRequest, null);
       const body = JSON.parse(response.body);
@@ -179,7 +179,7 @@ describe('MCP Protocol Header Validation (Task 15.2)', () => {
           'Content-Type': 'application/json'
         }
       };
-      
+
       const clientRequest = createMockClientRequest(event);
       const response = await handleJsonRpc(clientRequest, null);
       const body = JSON.parse(response.body);
@@ -218,7 +218,7 @@ describe('MCP Protocol Header Validation (Task 15.2)', () => {
           // No Mcp-Name header
         }
       };
-      
+
       const clientRequest = createMockClientRequest(event);
       const response = await handleJsonRpc(clientRequest, null);
       const body = JSON.parse(response.body);
@@ -244,7 +244,7 @@ describe('MCP Protocol Header Validation (Task 15.2)', () => {
           // No Mcp-Method or Mcp-Name headers
         }
       };
-      
+
       const clientRequest = createMockClientRequest(event);
       const response = await handleJsonRpc(clientRequest, null);
       const body = JSON.parse(response.body);
@@ -270,7 +270,7 @@ describe('MCP Protocol Header Validation (Task 15.2)', () => {
           'Content-Type': 'application/json'
         }
       };
-      
+
       const clientRequest = createMockClientRequest(event);
       const response = await handleJsonRpc(clientRequest, null);
       const body = JSON.parse(response.body);
@@ -301,7 +301,7 @@ describe('MCP Protocol Header Validation (Task 15.2)', () => {
           'Content-Type': 'application/json'
         }
       };
-      
+
       const clientRequest = createMockClientRequest(event);
       const response = await handleJsonRpc(clientRequest, null);
       const body = JSON.parse(response.body);
@@ -329,7 +329,7 @@ describe('MCP Protocol Header Validation (Task 15.2)', () => {
           'Content-Type': 'application/json'
         }
       };
-      
+
       const clientRequest = createMockClientRequest(event);
       const response = await handleJsonRpc(clientRequest, null);
       const body = JSON.parse(response.body);
@@ -360,7 +360,7 @@ describe('MCP Protocol Header Validation (Task 15.2)', () => {
           'Content-Type': 'application/json'
         }
       };
-      
+
       const clientRequest = createMockClientRequest(event);
       const response = await handleJsonRpc(clientRequest, null);
       const body = JSON.parse(response.body);

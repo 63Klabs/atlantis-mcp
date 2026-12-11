@@ -96,7 +96,7 @@ async function list(options = {}) {
     } else {
       return ApiRequest.success({body: list});
     }
-    
+
   };
 
   // >! Use cache-data pass-through caching

@@ -10,7 +10,7 @@
  * - parseCloudFormationTemplate()
  * - deduplicateTemplates()
  * - Helper functions
- * 
+ *
  * NOTE: This DAO uses AWS.s3.client from @63klabs/cache-data package,
  * so we mock that instead of S3Client directly.
  */
@@ -88,7 +88,7 @@ describe('S3 Templates DAO', () => {
       expect(result.templates[1].name).toBe('template-vpc');
       expect(result.templates[1].category).toBe('network');
       expect(result.partialData).toBe(false);
-      
+
       // Verify AWS SDK client was called correctly
       expect(mockS3Send).toHaveBeenCalledTimes(2);
     });

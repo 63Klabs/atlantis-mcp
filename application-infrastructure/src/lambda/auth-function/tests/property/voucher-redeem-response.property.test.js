@@ -24,37 +24,37 @@ const fc = require('fast-check');
 
 // Mock @63klabs/cache-data
 jest.mock('@63klabs/cache-data', () => ({
-	tools: {
-		DebugAndLog: {
-			error: jest.fn(),
-			warn: jest.fn(),
-			log: jest.fn(),
-			info: jest.fn(),
-			debug: jest.fn()
-		}
-	}
+  tools: {
+    DebugAndLog: {
+      error: jest.fn(),
+      warn: jest.fn(),
+      log: jest.fn(),
+      info: jest.fn(),
+      debug: jest.fn()
+    }
+  }
 }));
 
 // Mock ../../models/user
 const mockQueryByEmail = jest.fn();
 const mockUpdateUserTier = jest.fn().mockResolvedValue();
 jest.mock('../../models/user', () => ({
-	queryByEmail: mockQueryByEmail,
-	updateUserTier: mockUpdateUserTier
+  queryByEmail: mockQueryByEmail,
+  updateUserTier: mockUpdateUserTier
 }));
 
 // Mock ../../models/voucher
 const mockGetVoucher = jest.fn();
 const mockIncrementVoucherUses = jest.fn().mockResolvedValue();
 jest.mock('../../models/voucher', () => ({
-	getVoucher: mockGetVoucher,
-	incrementVoucherUses: mockIncrementVoucherUses
+  getVoucher: mockGetVoucher,
+  incrementVoucherUses: mockIncrementVoucherUses
 }));
 
 // Mock ../../services/cognito
 const mockUpdateUserAttributes = jest.fn().mockResolvedValue();
 jest.mock('../../services/cognito', () => ({
-	updateUserAttributes: mockUpdateUserAttributes
+  updateUserAttributes: mockUpdateUserAttributes
 }));
 
 const { redeemVoucher } = require('../../services/voucher-redeem');
@@ -75,8 +75,8 @@ const cognitoSubArb = fc.uuid();
 
 /** Generate a voucher code (alphanumeric string) */
 const voucherCodeArb = fc.stringOf(
-	fc.constantFrom(...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split('')),
-	{ minLength: 4, maxLength: 20 }
+  fc.constantFrom(...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split('')),
+  { minLength: 4, maxLength: 20 }
 );
 
 /** Generate durationDays (positive integer, 1-365) */
@@ -87,12 +87,12 @@ const durationDaysArb = fc.integer({ min: 1, max: 365 });
  * expiresAt is always in the future, currentUses < maxUses.
  */
 const validVoucherArb = fc.record({
-	targetTier: targetTierArb,
-	durationDays: durationDaysArb,
-	expiresAt: fc.date({ min: new Date(Date.now() + 86400000), max: new Date('2030-12-31') })
-		.map(d => d.toISOString()),
-	maxUses: fc.integer({ min: 1, max: 1000 }),
-	currentUses: fc.constant(0)
+  targetTier: targetTierArb,
+  durationDays: durationDaysArb,
+  expiresAt: fc.date({ min: new Date(Date.now() + 86400000), max: new Date('2030-12-31') })
+    .map(d => d.toISOString()),
+  maxUses: fc.integer({ min: 1, max: 1000 }),
+  currentUses: fc.constant(0)
 });
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -106,20 +106,20 @@ const dayOffsetArb = fc.integer({ min: 2, max: 400 });
  * a past ISO timestamp, or a value that does not parse.
  */
 const tierExpiresAtArb = fc.oneof(
-	fc.constant(null),
-	fc.constant(undefined),
-	dayOffsetArb.map(days => new Date(BASE_MS + days * DAY_MS).toISOString()),
-	dayOffsetArb.map(days => new Date(BASE_MS - days * DAY_MS).toISOString()),
-	fc.constantFrom('not-a-date', '2026-13-45', '', 1767225600)
+  fc.constant(null),
+  fc.constant(undefined),
+  dayOffsetArb.map(days => new Date(BASE_MS + days * DAY_MS).toISOString()),
+  dayOffsetArb.map(days => new Date(BASE_MS - days * DAY_MS).toISOString()),
+  fc.constantFrom('not-a-date', '2026-13-45', '', 1767225600)
 );
 
 /** Generate a realistic user record with all required fields (no remembered tier) */
 const userRecordArb = fc.record({
-	email: emailArb,
-	tier: fc.constantFrom('registered', 'paid', 'private'),
-	tierExpiresAt: tierExpiresAtArb,
-	cognitoSub: cognitoSubArb,
-	pk: fc.hexaString({ minLength: 8, maxLength: 16 }).map(s => `KEY#${s}`)
+  email: emailArb,
+  tier: fc.constantFrom('registered', 'paid', 'private'),
+  tierExpiresAt: tierExpiresAtArb,
+  cognitoSub: cognitoSubArb,
+  pk: fc.hexaString({ minLength: 8, maxLength: 16 }).map(s => `KEY#${s}`)
 });
 
 /**
@@ -130,17 +130,17 @@ const userRecordArb = fc.record({
  * @returns {'apply'|'extend'|'reject'} Expected outcome
  */
 function expectedOutcome(userRecord, voucher) {
-	const current = TierCommon.resolveRecordTier(userRecord);
-	const holdingTier = (current.state === 'none' || current.state === 'active') ? current.tier : 'registered';
-	const holdingRank = TierCommon.TIER_RANK[holdingTier];
-	const targetRank = TierCommon.TIER_RANK[voucher.targetTier];
-	if (targetRank > holdingRank) {
-		return 'apply';
-	}
-	if (targetRank === holdingRank && current.state === 'active') {
-		return 'extend';
-	}
-	return 'reject';
+  const current = TierCommon.resolveRecordTier(userRecord);
+  const holdingTier = (current.state === 'none' || current.state === 'active') ? current.tier : 'registered';
+  const holdingRank = TierCommon.TIER_RANK[holdingTier];
+  const targetRank = TierCommon.TIER_RANK[voucher.targetTier];
+  if (targetRank > holdingRank) {
+    return 'apply';
+  }
+  if (targetRank === holdingRank && current.state === 'active') {
+    return 'extend';
+  }
+  return 'reject';
 }
 
 /** Offsets (days) of the instants sampled after a redemption */
@@ -154,17 +154,17 @@ const SAMPLE_OFFSET_DAYS = [0, 1, 7, 30, 31, 90, 119, 121, 200, 365, 366, 800];
  * @returns {Object} Record as stored after the write
  */
 function applyWrite(userRecord, writeArgs) {
-	const [, tier, tierExpiresAt, , options] = writeArgs;
-	const written = { ...userRecord, tier, tierExpiresAt };
-	const fallback = options && options.fallback;
-	if (fallback === null) {
-		delete written.fallbackTier;
-		delete written.fallbackExpiresAt;
-	} else if (fallback) {
-		written.fallbackTier = fallback.tier;
-		written.fallbackExpiresAt = fallback.tierExpiresAt;
-	}
-	return written;
+  const [, tier, tierExpiresAt, , options] = writeArgs;
+  const written = { ...userRecord, tier, tierExpiresAt };
+  const fallback = options && options.fallback;
+  if (fallback === null) {
+    delete written.fallbackTier;
+    delete written.fallbackExpiresAt;
+  } else if (fallback) {
+    written.fallbackTier = fallback.tier;
+    written.fallbackExpiresAt = fallback.tierExpiresAt;
+  }
+  return written;
 }
 
 /* ------------------------------------------------------------------ */
@@ -178,17 +178,17 @@ function applyWrite(userRecord, writeArgs) {
  * @param {Object} userRecord - Generated user record
  */
 function configureMocks(voucher, userRecord) {
-	mockGetVoucher.mockReset();
-	mockQueryByEmail.mockReset();
-	mockUpdateUserTier.mockReset();
-	mockIncrementVoucherUses.mockReset();
-	mockUpdateUserAttributes.mockReset();
+  mockGetVoucher.mockReset();
+  mockQueryByEmail.mockReset();
+  mockUpdateUserTier.mockReset();
+  mockIncrementVoucherUses.mockReset();
+  mockUpdateUserAttributes.mockReset();
 
-	mockGetVoucher.mockResolvedValue(voucher);
-	mockQueryByEmail.mockResolvedValue([userRecord]);
-	mockUpdateUserTier.mockResolvedValue();
-	mockIncrementVoucherUses.mockResolvedValue();
-	mockUpdateUserAttributes.mockResolvedValue();
+  mockGetVoucher.mockResolvedValue(voucher);
+  mockQueryByEmail.mockResolvedValue([userRecord]);
+  mockUpdateUserTier.mockResolvedValue();
+  mockIncrementVoucherUses.mockResolvedValue();
+  mockUpdateUserAttributes.mockResolvedValue();
 }
 
 /* ------------------------------------------------------------------ */
@@ -200,69 +200,69 @@ function configureMocks(voucher, userRecord) {
  */
 describe('Property 6: Voucher redeem response structure', () => {
 
-	it('response contains correct tier, future tierExpiresAt, and message for any valid voucher and user', () => {
-		return fc.assert(
-			fc.asyncProperty(
-				voucherCodeArb,
-				validVoucherArb,
-				userRecordArb,
-				async (code, voucher, userRecord) => {
-					// >! Only redemptions the rule accepts have a response of this shape; rejections are covered below
-					fc.pre(expectedOutcome(userRecord, voucher) !== 'reject');
-					configureMocks(voucher, userRecord);
+  it('response contains correct tier, future tierExpiresAt, and message for any valid voucher and user', () => {
+    return fc.assert(
+      fc.asyncProperty(
+        voucherCodeArb,
+        validVoucherArb,
+        userRecordArb,
+        async (code, voucher, userRecord) => {
+          // >! Only redemptions the rule accepts have a response of this shape; rejections are covered below
+          fc.pre(expectedOutcome(userRecord, voucher) !== 'reject');
+          configureMocks(voucher, userRecord);
 
-					const result = await redeemVoucher(code, userRecord.email, userRecord.cognitoSub);
+          const result = await redeemVoucher(code, userRecord.email, userRecord.cognitoSub);
 
-					// >! Verify response has exactly the expected fields
-					expect(result).toHaveProperty('tier');
-					expect(result).toHaveProperty('tierExpiresAt');
-					expect(result).toHaveProperty('message');
+          // >! Verify response has exactly the expected fields
+          expect(result).toHaveProperty('tier');
+          expect(result).toHaveProperty('tierExpiresAt');
+          expect(result).toHaveProperty('message');
 
-					// >! Verify tier equals the voucher's targetTier
-					expect(result.tier).toBe(voucher.targetTier);
+          // >! Verify tier equals the voucher's targetTier
+          expect(result.tier).toBe(voucher.targetTier);
 
-					// >! Verify tierExpiresAt is a valid ISO 8601 timestamp in the future
-					expect(typeof result.tierExpiresAt).toBe('string');
-					const expiresDate = new Date(result.tierExpiresAt);
-					expect(expiresDate.getTime()).not.toBeNaN();
-					expect(expiresDate.getTime()).toBeGreaterThan(Date.now());
+          // >! Verify tierExpiresAt is a valid ISO 8601 timestamp in the future
+          expect(typeof result.tierExpiresAt).toBe('string');
+          const expiresDate = new Date(result.tierExpiresAt);
+          expect(expiresDate.getTime()).not.toBeNaN();
+          expect(expiresDate.getTime()).toBeGreaterThan(Date.now());
 
-					// >! Verify message is a non-empty string
-					expect(typeof result.message).toBe('string');
-					expect(result.message.length).toBeGreaterThan(0);
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+          // >! Verify message is a non-empty string
+          expect(typeof result.message).toBe('string');
+          expect(result.message.length).toBeGreaterThan(0);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 
-	it('tierExpiresAt is approximately durationDays in the future', () => {
-		return fc.assert(
-			fc.asyncProperty(
-				voucherCodeArb,
-				validVoucherArb,
-				userRecordArb,
-				async (code, voucher, userRecord) => {
-					// >! Only an apply sets the end date to now + durationDays; an extend keeps a later existing date
-					fc.pre(expectedOutcome(userRecord, voucher) === 'apply');
-					configureMocks(voucher, userRecord);
+  it('tierExpiresAt is approximately durationDays in the future', () => {
+    return fc.assert(
+      fc.asyncProperty(
+        voucherCodeArb,
+        validVoucherArb,
+        userRecordArb,
+        async (code, voucher, userRecord) => {
+          // >! Only an apply sets the end date to now + durationDays; an extend keeps a later existing date
+          fc.pre(expectedOutcome(userRecord, voucher) === 'apply');
+          configureMocks(voucher, userRecord);
 
-					const beforeCall = Date.now();
-					const result = await redeemVoucher(code, userRecord.email, userRecord.cognitoSub);
-					const afterCall = Date.now();
+          const beforeCall = Date.now();
+          const result = await redeemVoucher(code, userRecord.email, userRecord.cognitoSub);
+          const afterCall = Date.now();
 
-					const expiresMs = new Date(result.tierExpiresAt).getTime();
-					const expectedMinMs = beforeCall + voucher.durationDays * 24 * 60 * 60 * 1000;
-					const expectedMaxMs = afterCall + voucher.durationDays * 24 * 60 * 60 * 1000;
+          const expiresMs = new Date(result.tierExpiresAt).getTime();
+          const expectedMinMs = beforeCall + voucher.durationDays * 24 * 60 * 60 * 1000;
+          const expectedMaxMs = afterCall + voucher.durationDays * 24 * 60 * 60 * 1000;
 
-					// >! tierExpiresAt should be within the expected range
-					expect(expiresMs).toBeGreaterThanOrEqual(expectedMinMs);
-					expect(expiresMs).toBeLessThanOrEqual(expectedMaxMs);
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+          // >! tierExpiresAt should be within the expected range
+          expect(expiresMs).toBeGreaterThanOrEqual(expectedMinMs);
+          expect(expiresMs).toBeLessThanOrEqual(expectedMaxMs);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 });
 
 /* ------------------------------------------------------------------ */
@@ -273,83 +273,83 @@ describe('Property 6: Voucher redeem response structure', () => {
  * **Validates: Requirements 11.2 to 11.7, 12.2, 19.2, 19.3, 19.10**
  */
 describe('Property: voucher redemption rule over realistic user records', () => {
-	afterEach(() => {
-		jest.restoreAllMocks();
-	});
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
 
-	it('a redemption is rejected exactly when it would lower the tier or the end date, and a rejection writes nothing', () => {
-		return fc.assert(
-			fc.asyncProperty(
-				voucherCodeArb,
-				validVoucherArb,
-				userRecordArb,
-				async (code, voucher, userRecord) => {
-					configureMocks(voucher, userRecord);
-					const outcome = expectedOutcome(userRecord, voucher);
-					let error = null;
-					let result = null;
-					try {
-						result = await redeemVoucher(code, userRecord.email, userRecord.cognitoSub);
-					} catch (caught) {
-						error = caught;
-					}
-					if (outcome === 'reject') {
-						expect(error).not.toBeNull();
-						expect(error.statusCode).toBe(400);
-						expect(mockUpdateUserTier).not.toHaveBeenCalled();
-						expect(mockIncrementVoucherUses).not.toHaveBeenCalled();
-						expect(mockUpdateUserAttributes).not.toHaveBeenCalled();
-					} else {
-						expect(error).toBeNull();
-						expect(result.tier).toBe(voucher.targetTier);
-						expect(mockUpdateUserTier).toHaveBeenCalledTimes(1);
-						const options = mockUpdateUserTier.mock.calls[0][4];
-						// >! The write is conditional on what was read
-						expect(options.expected.tier).toBe(userRecord.tier);
-						expect(options.expected.tierExpiresAt).toEqual(userRecord.tierExpiresAt);
-						// >! Cognito follows the stored tier only when it changes
-						if (userRecord.tier === voucher.targetTier) {
-							expect(mockUpdateUserAttributes).not.toHaveBeenCalled();
-						} else {
-							expect(mockUpdateUserAttributes).toHaveBeenCalledTimes(1);
-						}
-						if (outcome === 'extend') {
-							expect(options.fallback).toBeUndefined();
-							expect(new Date(result.tierExpiresAt).getTime())
-								.toBeGreaterThanOrEqual(new Date(userRecord.tierExpiresAt).getTime());
-						}
-					}
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+  it('a redemption is rejected exactly when it would lower the tier or the end date, and a rejection writes nothing', () => {
+    return fc.assert(
+      fc.asyncProperty(
+        voucherCodeArb,
+        validVoucherArb,
+        userRecordArb,
+        async (code, voucher, userRecord) => {
+          configureMocks(voucher, userRecord);
+          const outcome = expectedOutcome(userRecord, voucher);
+          let error = null;
+          let result = null;
+          try {
+            result = await redeemVoucher(code, userRecord.email, userRecord.cognitoSub);
+          } catch (caught) {
+            error = caught;
+          }
+          if (outcome === 'reject') {
+            expect(error).not.toBeNull();
+            expect(error.statusCode).toBe(400);
+            expect(mockUpdateUserTier).not.toHaveBeenCalled();
+            expect(mockIncrementVoucherUses).not.toHaveBeenCalled();
+            expect(mockUpdateUserAttributes).not.toHaveBeenCalled();
+          } else {
+            expect(error).toBeNull();
+            expect(result.tier).toBe(voucher.targetTier);
+            expect(mockUpdateUserTier).toHaveBeenCalledTimes(1);
+            const options = mockUpdateUserTier.mock.calls[0][4];
+            // >! The write is conditional on what was read
+            expect(options.expected.tier).toBe(userRecord.tier);
+            expect(options.expected.tierExpiresAt).toEqual(userRecord.tierExpiresAt);
+            // >! Cognito follows the stored tier only when it changes
+            if (userRecord.tier === voucher.targetTier) {
+              expect(mockUpdateUserAttributes).not.toHaveBeenCalled();
+            } else {
+              expect(mockUpdateUserAttributes).toHaveBeenCalledTimes(1);
+            }
+            if (outcome === 'extend') {
+              expect(options.fallback).toBeUndefined();
+              expect(new Date(result.tierExpiresAt).getTime())
+                .toBeGreaterThanOrEqual(new Date(userRecord.tierExpiresAt).getTime());
+            }
+          }
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 
-	it('Requirement 11.10 / 19.15: what is written never lowers the rank held at any sampled later instant', () => {
-		return fc.assert(
-			fc.asyncProperty(
-				voucherCodeArb,
-				validVoucherArb,
-				userRecordArb,
-				async (code, voucher, userRecord) => {
-					configureMocks(voucher, userRecord);
-					try {
-						await redeemVoucher(code, userRecord.email, userRecord.cognitoSub);
-					} catch {
-						// >! A rejection writes nothing, so the record is unchanged and the property holds trivially
-						expect(mockUpdateUserTier).not.toHaveBeenCalled();
-						return;
-					}
-					const written = applyWrite(userRecord, mockUpdateUserTier.mock.calls[0]);
-					for (const offsetDays of SAMPLE_OFFSET_DAYS) {
-						const atMs = Date.now() + offsetDays * DAY_MS;
-						const before = TierCommon.resolveRecordTier(userRecord, atMs).tier;
-						const after = TierCommon.resolveRecordTier(written, atMs).tier;
-						expect(TierCommon.TIER_RANK[after]).toBeGreaterThanOrEqual(TierCommon.TIER_RANK[before]);
-					}
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+  it('Requirement 11.10 / 19.15: what is written never lowers the rank held at any sampled later instant', () => {
+    return fc.assert(
+      fc.asyncProperty(
+        voucherCodeArb,
+        validVoucherArb,
+        userRecordArb,
+        async (code, voucher, userRecord) => {
+          configureMocks(voucher, userRecord);
+          try {
+            await redeemVoucher(code, userRecord.email, userRecord.cognitoSub);
+          } catch {
+            // >! A rejection writes nothing, so the record is unchanged and the property holds trivially
+            expect(mockUpdateUserTier).not.toHaveBeenCalled();
+            return;
+          }
+          const written = applyWrite(userRecord, mockUpdateUserTier.mock.calls[0]);
+          for (const offsetDays of SAMPLE_OFFSET_DAYS) {
+            const atMs = Date.now() + offsetDays * DAY_MS;
+            const before = TierCommon.resolveRecordTier(userRecord, atMs).tier;
+            const after = TierCommon.resolveRecordTier(written, atMs).tier;
+            expect(TierCommon.TIER_RANK[after]).toBeGreaterThanOrEqual(TierCommon.TIER_RANK[before]);
+          }
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 });

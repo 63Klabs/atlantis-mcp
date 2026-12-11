@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Script to fix Config.getConnCacheProfile mocks in service tests
- * 
+ *
  * This script updates all service test files to use properly structured
  * mock objects that match the cache-data library expectations.
  */
@@ -43,16 +43,16 @@ const testFiles = [
 
 testFiles.forEach(file => {
   const filePath = path.join(__dirname, '..', file);
-  
+
   if (!fs.existsSync(filePath)) {
     console.log(`Skipping ${file} - file not found`);
     return;
   }
 
   console.log(`Processing ${file}...`);
-  
+
   let content = fs.readFileSync(filePath, 'utf8');
-  
+
   // Add helper function after describe() if not already present
   if (!content.includes('createMockConnCacheProfile')) {
     content = content.replace(
@@ -60,19 +60,19 @@ testFiles.forEach(file => {
       match => match + helperFunction
     );
   }
-  
+
   // Replace simple mock structures with helper function calls
   content = content.replace(
     /const mockConn = \{ host: \[\], parameters: \{\} \};\s*const mockCacheProfile = \{ pathId: '[^']+' \};\s*Config\.getConnCacheProfile\.mockReturnValue\(\{\s*conn: mockConn,\s*cacheProfile: mockCacheProfile\s*\}\);/g,
     `const mockConnCache = createMockConnCacheProfile();\n      Config.getConnCacheProfile.mockReturnValue(mockConnCache);`
   );
-  
+
   // Replace mockConn references with mockConnCache.conn
   content = content.replace(/\bmockConn\.(host|parameters)\b/g, 'mockConnCache.conn.$1');
-  
+
   // Replace mockCacheProfile references with mockConnCache.cacheProfile
   content = content.replace(/\bmockCacheProfile\./g, 'mockConnCache.cacheProfile.');
-  
+
   fs.writeFileSync(filePath, content, 'utf8');
   console.log(`✓ Fixed ${file}`);
 });

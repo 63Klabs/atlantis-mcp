@@ -1,7 +1,7 @@
 /*
 	Functions to validate request parameters
 
-	The OpenAPI specification defined in template-openapi-spec.yml should be 
+	The OpenAPI specification defined in template-openapi-spec.yml should be
 	the first and primary form of validation as it helps document your API
 	and is exportable from API Gateway as a valuable resource.
 
@@ -61,8 +61,8 @@ const EXCLUDE_PARAMS_WITH_NO_VALIDATION_MATCH = false;
  * @returns {boolean} - True if the value is a string of numbers, false otherwise
  */
 const isStringOfNumbers = (value) => {
-	// using regex, check if all the characters are digits
-	return /^\d+$/.test(value);
+  // using regex, check if all the characters are digits
+  return /^\d+$/.test(value);
 };
 
 /**
@@ -71,8 +71,8 @@ const isStringOfNumbers = (value) => {
  * @returns {boolean} - True if the value is a valid tool, false otherwise
  */
 const isValidTool = (value) => {
-	const validTools = ['list_templates', 'get_template', 'list_starters', 'get_starter_info', 'search_documentation', 'validate_naming', 'check_template_updates', 'list_template_versions', 'list_categories'];
-	return validTools.includes(value);
+  const validTools = ['list_templates', 'get_template', 'list_starters', 'get_starter_info', 'search_documentation', 'validate_naming', 'check_template_updates', 'list_template_versions', 'list_categories'];
+  return validTools.includes(value);
 };
 
 
@@ -82,7 +82,7 @@ const isValidTool = (value) => {
 
 /**
  * Import and pass this object to ClientRequest.init(validations) or AppConfig.init({validations})
- * 
+ *
  * The exported alias must match the parameter name in the request coming in.
  * The Request object will automatically validate the parameter based on the function name or path.
  * You can define and re-use simple checks such as isString for multiple parameters if that is all you need.
@@ -92,7 +92,7 @@ const isValidTool = (value) => {
  * 2. Route-only match (BY_ROUTE with "route")
  * 3. Method-only match (BY_METHOD with "METHOD")
  * 4. Global parameter name
- * 
+ *
  * @example
  * const validations = require('./validations');
  * ClientRequest.init(validations);
@@ -101,18 +101,18 @@ const isValidTool = (value) => {
  * AppConfig.init({validations});
  */
 module.exports = {
-	referrers: ALLOWED_REFERRERS,
-	parameters: {
-		excludeParamsWithNoValidationMatch: EXCLUDE_PARAMS_WITH_NO_VALIDATION_MATCH,
-		pathParameters: {
-			tool: isValidTool,
-		},
-		queryStringParameters: {
-			id: isStringOfNumbers,
-			// BY_ROUTE: [{route: "GET:api/example?plyrs", validate: playersQueryParameter}]
-		},
-		// headerParameters: {},
-		// cookieParameters: {},
-		// bodyParameters: {},	
-	}
+  referrers: ALLOWED_REFERRERS,
+  parameters: {
+    excludeParamsWithNoValidationMatch: EXCLUDE_PARAMS_WITH_NO_VALIDATION_MATCH,
+    pathParameters: {
+      tool: isValidTool,
+    },
+    queryStringParameters: {
+      id: isStringOfNumbers,
+      // BY_ROUTE: [{route: "GET:api/example?plyrs", validate: playersQueryParameter}]
+    },
+    // headerParameters: {},
+    // cookieParameters: {},
+    // bodyParameters: {},
+  }
 };

@@ -48,10 +48,10 @@ describe('S3 Templates DAO - OR Condition', () => {
     const stream = new Readable();
     stream.push(content);
     stream.push(null);
-    
+
     // Add transformToString method for AWS SDK v3 compatibility
     stream.transformToString = async () => content;
-    
+
     return stream;
   }
 

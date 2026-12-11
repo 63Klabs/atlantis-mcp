@@ -31,7 +31,7 @@ const { USER_NOT_FOUND_STATUS } = require('../utils/status-codes');
  */
 class KeyRegenerateController {
 
-	/**
+  /**
 	 * Handle POST /mcp/auth/key/regenerate request.
 	 *
 	 * Validates the JWT from the Authorization header, calls
@@ -49,38 +49,38 @@ class KeyRegenerateController {
 	 * // On 422: response status 422, body = { error: 'User not found' }
 	 * // On 500: response status 500, body = { error: 'Internal server error' }
 	 */
-	static async post(props, response) {
-		const timer = new Timer('KeyRegenerateController.post', true);
-		try {
-			// >! Validate JWT — throws { statusCode: 401 } on failure
-			const userPoolId = await Config.settings().cognito.userPoolId.getValue();
-			const jwtPayload = await validateJwt(props, userPoolId);
+  static async post(props, response) {
+    const timer = new Timer('KeyRegenerateController.post', true);
+    try {
+      // >! Validate JWT — throws { statusCode: 401 } on failure
+      const userPoolId = await Config.settings().cognito.userPoolId.getValue();
+      const jwtPayload = await validateJwt(props, userPoolId);
 
-			// >! Delegate to service layer for business logic
-			const result = await KeyRegenerateService.regenerateKey(
-				jwtPayload.email,
-				jwtPayload.sub
-			);
+      // >! Delegate to service layer for business logic
+      const result = await KeyRegenerateService.regenerateKey(
+        jwtPayload.email,
+        jwtPayload.sub
+      );
 
-			response.setStatusCode(200);
-			response.setBody(result);
-		} catch (error) {
-			if (error.statusCode === 401) {
-				response.setStatusCode(401);
-				response.setBody({ error: 'Unauthorized' });
-			} else if (error.statusCode === USER_NOT_FOUND_STATUS) {
-				response.setStatusCode(USER_NOT_FOUND_STATUS);
-				response.setBody({ error: 'User not found' });
-			} else {
-				// >! Log full error for debugging but return sanitized error to client
-				DebugAndLog.error(`KeyRegenerateController.post error: ${error.message}`, error.stack);
-				response.setStatusCode(500);
-				response.setBody({ error: 'Internal server error' });
-			}
-		} finally {
-			timer.stop();
-		}
-	}
+      response.setStatusCode(200);
+      response.setBody(result);
+    } catch (error) {
+      if (error.statusCode === 401) {
+        response.setStatusCode(401);
+        response.setBody({ error: 'Unauthorized' });
+      } else if (error.statusCode === USER_NOT_FOUND_STATUS) {
+        response.setStatusCode(USER_NOT_FOUND_STATUS);
+        response.setBody({ error: 'User not found' });
+      } else {
+        // >! Log full error for debugging but return sanitized error to client
+        DebugAndLog.error(`KeyRegenerateController.post error: ${error.message}`, error.stack);
+        response.setStatusCode(500);
+        response.setBody({ error: 'Internal server error' });
+      }
+    } finally {
+      timer.stop();
+    }
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -94,7 +94,7 @@ class KeyRegenerateController {
  * @private
  */
 class TestHarness {
-	/**
+  /**
 	 * Get access to internal classes for testing purposes.
 	 * WARNING: This method is for testing only and should never be used in production.
 	 *
@@ -105,11 +105,11 @@ class TestHarness {
 	 * const { TestHarness } = require('../controllers/key-regenerate');
 	 * const { KeyRegenerateController } = TestHarness.getInternals();
 	 */
-	static getInternals() {
-		return {
-			KeyRegenerateController
-		};
-	}
+  static getInternals() {
+    return {
+      KeyRegenerateController
+    };
+  }
 }
 
 module.exports = KeyRegenerateController;

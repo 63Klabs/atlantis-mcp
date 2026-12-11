@@ -18,12 +18,12 @@
 'use strict';
 
 const {
-	tools: {
-		DebugAndLog,
-		Timer,
-		CachedParameterSecrets,
-		AppConfig
-	}
+  tools: {
+    DebugAndLog,
+    Timer,
+    CachedParameterSecrets,
+    AppConfig
+  }
 } = require('@63klabs/cache-data');
 
 const settings = require('./settings.js');
@@ -53,7 +53,7 @@ const responses = require('./responses.js');
  */
 class Config extends AppConfig {
 
-	/**
+  /**
 	 * Initialize configuration for Lambda cold start.
 	 *
 	 * Calls AppConfig.init() with settings, validations, connections, and
@@ -62,22 +62,22 @@ class Config extends AppConfig {
 	 *
 	 * @returns {Promise<boolean>} Resolves to true when initialization completes
 	 */
-	static init() {
-		const timerConfigInit = new Timer('timerConfigInit', true);
+  static init() {
+    const timerConfigInit = new Timer('timerConfigInit', true);
 
-		try {
-			AppConfig.init({ settings, validations, connections, responses, debug: true });
-			// >! No Cache.init() — auth Lambda doesn't use CacheableDataAccess
-		} catch (error) {
-			DebugAndLog.error(`Could not initialize Config ${error.message}`, error.stack);
-		} finally {
-			timerConfigInit.stop();
-		}
+    try {
+      AppConfig.init({ settings, validations, connections, responses, debug: true });
+      // >! No Cache.init() — auth Lambda doesn't use CacheableDataAccess
+    } catch (error) {
+      DebugAndLog.error(`Could not initialize Config ${error.message}`, error.stack);
+    } finally {
+      timerConfigInit.stop();
+    }
 
-		return AppConfig.promise();
-	}
+    return AppConfig.promise();
+  }
 
-	/**
+  /**
 	 * Prime SSM parameter caches after initialization.
 	 *
 	 * Pre-fetches CachedSsmParameter values (Cognito User Pool ID,
@@ -87,9 +87,9 @@ class Config extends AppConfig {
 	 * @async
 	 * @returns {Promise} Resolves when all priming operations complete
 	 */
-	static async prime() {
-		return CachedParameterSecrets.prime();
-	}
+  static async prime() {
+    return CachedParameterSecrets.prime();
+  }
 }
 
 module.exports = { Config };

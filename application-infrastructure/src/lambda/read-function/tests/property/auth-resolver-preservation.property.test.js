@@ -19,18 +19,18 @@ const fc = require('fast-check');
 
 // Mock the @63klabs/cache-data module BEFORE requiring auth-resolver
 jest.mock('@63klabs/cache-data', () => ({
-	tools: {
-		DebugAndLog: { error: jest.fn(), warn: jest.fn(), debug: jest.fn(), log: jest.fn() },
-		AWS: {
-			dynamo: {
-				get: jest.fn(),
-				update: jest.fn()
-			}
-		},
-		CachedSsmParameter: jest.fn().mockImplementation(() => ({
-			getValue: jest.fn()
-		}))
-	}
+  tools: {
+    DebugAndLog: { error: jest.fn(), warn: jest.fn(), debug: jest.fn(), log: jest.fn() },
+    AWS: {
+      dynamo: {
+        get: jest.fn(),
+        update: jest.fn()
+      }
+    },
+    CachedSsmParameter: jest.fn().mockImplementation(() => ({
+      getValue: jest.fn()
+    }))
+  }
 }));
 
 const { resolveAuth, TestHarness } = require('../../utils/auth-resolver');
@@ -53,27 +53,27 @@ const { generateApiKey } = require('../../../auth-function/utils/api-key');
  */
 describe('Preservation Test A: No-key requests return public tier', () => {
 
-	it('for all events with no API key header, result has public tier properties', async () => {
-		await fc.assert(
-			fc.asyncProperty(
-				fc.ipV4(),
-				async (sourceIp) => {
-					const event = {
-						headers: {},
-						requestContext: { identity: { sourceIp } }
-					};
+  it('for all events with no API key header, result has public tier properties', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.ipV4(),
+        async (sourceIp) => {
+          const event = {
+            headers: {},
+            requestContext: { identity: { sourceIp } }
+          };
 
-					const result = await resolveAuth(event, sourceIp);
+          const result = await resolveAuth(event, sourceIp);
 
-					expect(result.tier).toBe('public');
-					expect(result.isAuthenticated).toBe(false);
-					expect(result.identity).toBe(toBucketKey(sourceIp));
-					expect(result.degraded).toBe(false);
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+          expect(result.tier).toBe('public');
+          expect(result.isAuthenticated).toBe(false);
+          expect(result.identity).toBe(toBucketKey(sourceIp));
+          expect(result.degraded).toBe(false);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 });
 
 /* ------------------------------------------------------------------ */
@@ -91,74 +91,74 @@ describe('Preservation Test A: No-key requests return public tier', () => {
  * - tierExpiresAt in the past → effective tier is 'registered'
  */
 describe('Preservation Test B: Tier computation unchanged', () => {
-	// >! tierExpiresAt is an ISO 8601 string (spec 0-0-7-lapsed-tier-downgrade)
-	const pastIsoArb = fc
-		.date({ min: new Date('2020-01-01T00:00:00.000Z'), max: new Date(Date.now() - 60 * 1000) })
-		.map(d => d.toISOString());
-	const futureIsoArb = fc
-		.date({ min: new Date(Date.now() + 60 * 60 * 1000), max: new Date('2035-12-31T00:00:00.000Z') })
-		.map(d => d.toISOString());
+  // >! tierExpiresAt is an ISO 8601 string (spec 0-0-7-lapsed-tier-downgrade)
+  const pastIsoArb = fc
+    .date({ min: new Date('2020-01-01T00:00:00.000Z'), max: new Date(Date.now() - 60 * 1000) })
+    .map(d => d.toISOString());
+  const futureIsoArb = fc
+    .date({ min: new Date(Date.now() + 60 * 60 * 1000), max: new Date('2035-12-31T00:00:00.000Z') })
+    .map(d => d.toISOString());
 
-	afterEach(() => {
-		jest.restoreAllMocks();
-	});
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
 
-	it('tierExpiresAt null or undefined returns stored tier', () => {
-		fc.assert(
-			fc.property(
-				fc.constantFrom('registered', 'paid', 'private'),
-				(storedTier) => {
-					const resultNull = computeEffectiveTier(storedTier, null);
-					const resultUndefined = computeEffectiveTier(storedTier, undefined);
-					expect(resultNull).toBe(storedTier);
-					expect(resultUndefined).toBe(storedTier);
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+  it('tierExpiresAt null or undefined returns stored tier', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom('registered', 'paid', 'private'),
+        (storedTier) => {
+          const resultNull = computeEffectiveTier(storedTier, null);
+          const resultUndefined = computeEffectiveTier(storedTier, undefined);
+          expect(resultNull).toBe(storedTier);
+          expect(resultUndefined).toBe(storedTier);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 
-	it('tierExpiresAt in the future (ISO string) returns stored tier', () => {
-		fc.assert(
-			fc.property(
-				fc.constantFrom('registered', 'paid', 'private'),
-				futureIsoArb,
-				(storedTier, expiresAt) => {
-					const result = computeEffectiveTier(storedTier, expiresAt);
-					expect(result).toBe(storedTier);
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+  it('tierExpiresAt in the future (ISO string) returns stored tier', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom('registered', 'paid', 'private'),
+        futureIsoArb,
+        (storedTier, expiresAt) => {
+          const result = computeEffectiveTier(storedTier, expiresAt);
+          expect(result).toBe(storedTier);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 
-	it('tierExpiresAt in the past (ISO string) returns registered', () => {
-		fc.assert(
-			fc.property(
-				fc.constantFrom('registered', 'paid', 'private'),
-				pastIsoArb,
-				(storedTier, expiresAt) => {
-					const result = computeEffectiveTier(storedTier, expiresAt);
-					expect(result).toBe('registered');
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+  it('tierExpiresAt in the past (ISO string) returns registered', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom('registered', 'paid', 'private'),
+        pastIsoArb,
+        (storedTier, expiresAt) => {
+          const result = computeEffectiveTier(storedTier, expiresAt);
+          expect(result).toBe('registered');
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 
-	it('integers and other non-strings return registered', () => {
-		fc.assert(
-			fc.property(
-				fc.constantFrom('registered', 'paid', 'private'),
-				fc.oneof(fc.integer(), fc.double({ noNaN: true }), fc.boolean()),
-				(storedTier, expiresAt) => {
-					const result = computeEffectiveTier(storedTier, expiresAt);
-					expect(result).toBe('registered');
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+  it('integers and other non-strings return registered', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom('registered', 'paid', 'private'),
+        fc.oneof(fc.integer(), fc.double({ noNaN: true }), fc.boolean()),
+        (storedTier, expiresAt) => {
+          const result = computeEffectiveTier(storedTier, expiresAt);
+          expect(result).toBe('registered');
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 });
 
 /* ------------------------------------------------------------------ */
@@ -176,23 +176,23 @@ describe('Preservation Test B: Tier computation unchanged', () => {
  */
 describe('Preservation Test C: Key generation format unchanged', () => {
 
-	it('every generated key matches format, has length 36, and keys are unique', () => {
-		const generatedKeys = new Set();
+  it('every generated key matches format, has length 36, and keys are unique', () => {
+    const generatedKeys = new Set();
 
-		fc.assert(
-			fc.property(
-				fc.constant(null),
-				() => {
-					const key = generateApiKey();
+    fc.assert(
+      fc.property(
+        fc.constant(null),
+        () => {
+          const key = generateApiKey();
 
-					expect(key).toMatch(/^atl_[0-9a-f]{32}$/);
-					expect(key).toHaveLength(36);
-					expect(generatedKeys.has(key)).toBe(false);
+          expect(key).toMatch(/^atl_[0-9a-f]{32}$/);
+          expect(key).toHaveLength(36);
+          expect(generatedKeys.has(key)).toBe(false);
 
-					generatedKeys.add(key);
-				}
-			),
-			{ numRuns: 100 }
-		);
-	});
+          generatedKeys.add(key);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
 });

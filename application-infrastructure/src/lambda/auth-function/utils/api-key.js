@@ -25,8 +25,8 @@ const crypto = require('crypto');
  * // key: 'atl_a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6'
  */
 function generateApiKey() {
-	// >! 16 random bytes = 128-bit entropy, hex-encoded to 32 chars
-	return 'atl_' + crypto.randomBytes(16).toString('hex');
+  // >! 16 random bytes = 128-bit entropy, hex-encoded to 32 chars
+  return 'atl_' + crypto.randomBytes(16).toString('hex');
 }
 
 /**
@@ -45,8 +45,8 @@ function generateApiKey() {
  * // hash: '3f2a...' (64 hex chars)
  */
 function hashApiKey(rawKey, salt) {
-	// >! scrypt with SSM salt provides brute-force resistance via key stretching
-	return crypto.scryptSync(rawKey, salt, 32, { N: 16384, r: 8, p: 1 }).toString('hex');
+  // >! scrypt with SSM salt provides brute-force resistance via key stretching
+  return crypto.scryptSync(rawKey, salt, 32, { N: 16384, r: 8, p: 1 }).toString('hex');
 }
 
 /* ------------------------------------------------------------------ */
@@ -60,7 +60,7 @@ function hashApiKey(rawKey, salt) {
  * @private
  */
 class TestHarness {
-	/**
+  /**
 	 * Get access to internal functions for testing purposes.
 	 * WARNING: This method is for testing only and should never be used in production.
 	 *
@@ -71,16 +71,16 @@ class TestHarness {
 	 * const { TestHarness } = require('../utils/api-key');
 	 * const { generateApiKey, hashApiKey } = TestHarness.getInternals();
 	 */
-	static getInternals() {
-		return {
-			generateApiKey,
-			hashApiKey
-		};
-	}
+  static getInternals() {
+    return {
+      generateApiKey,
+      hashApiKey
+    };
+  }
 }
 
 module.exports = {
-	generateApiKey,
-	hashApiKey,
-	TestHarness
+  generateApiKey,
+  hashApiKey,
+  TestHarness
 };

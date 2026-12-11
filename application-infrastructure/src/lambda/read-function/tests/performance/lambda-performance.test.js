@@ -1,9 +1,9 @@
 /**
  * Performance Validation Tests for Read Lambda
- * 
+ *
  * Tests cold start, warm invocation, cache hit/miss performance,
  * and validates Lambda configuration (memory, timeout).
- * 
+ *
  * These tests measure actual performance characteristics and
  * validate against acceptable thresholds.
  */
@@ -41,7 +41,7 @@ describe.skip('Performance Validation', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    
+
     // Mock AWS SDK clients
     const { S3Client } = require('@aws-sdk/client-s3');
     const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
@@ -88,7 +88,7 @@ describe.skip('Performance Validation', () => {
       mockDynamoClient.send.mockResolvedValue({});
 
       const response = await handler(event, context);
-      
+
       const duration = Date.now() - startTime;
 
       expect(response.statusCode).toBe(200);
@@ -122,7 +122,7 @@ describe.skip('Performance Validation', () => {
 
       // Verify SSM was called for GitHub token
       expect(mockSSMClient.send).toHaveBeenCalled();
-      
+
       console.log(`Config initialization included in cold start: ${duration}ms`);
     }, 10000);
   });
@@ -194,7 +194,7 @@ describe.skip('Performance Validation', () => {
         const startTime = Date.now();
         await handler(event, {});
         const duration = Date.now() - startTime;
-        
+
         durations.push(duration);
       }
 
@@ -202,7 +202,7 @@ describe.skip('Performance Validation', () => {
       const maxDuration = Math.max(...durations);
 
       expect(maxDuration).toBeLessThan(THRESHOLDS.WARM_INVOCATION_MAX);
-      
+
       console.log(`Average warm invocation: ${avgDuration.toFixed(2)}ms`);
       console.log(`Max warm invocation: ${maxDuration}ms`);
       console.log(`All durations: ${durations.join(', ')}ms`);
@@ -310,7 +310,7 @@ describe.skip('Performance Validation', () => {
       const hitDuration = await measureDuration(event);
 
       expect(hitDuration).toBeLessThan(missDuration);
-      
+
       console.log(`Cache miss: ${missDuration}ms, Cache hit: ${hitDuration}ms`);
       console.log(`Cache hit is ${((missDuration - hitDuration) / missDuration * 100).toFixed(1)}% faster`);
     });
@@ -389,7 +389,7 @@ describe.skip('Performance Validation', () => {
       );
 
       expect(putItemCalls.length).toBeGreaterThan(0);
-      
+
       console.log('Result cached after cache miss');
     });
   });
@@ -398,14 +398,14 @@ describe.skip('Performance Validation', () => {
     it('should validate memory configuration is optimal', () => {
       // Lambda memory configuration is set in template.yml
       // This test documents the expected configuration
-      
+
       const recommendedMemory = 1024; // MB
       const minMemory = 512;
       const maxMemory = 3008;
 
       // In actual deployment, memory is configured via CloudFormation
       // This test serves as documentation and validation reference
-      
+
       expect(recommendedMemory).toBeGreaterThanOrEqual(minMemory);
       expect(recommendedMemory).toBeLessThanOrEqual(maxMemory);
 
@@ -437,7 +437,7 @@ describe.skip('Performance Validation', () => {
   describe('16.5.6 Lambda Timeout Configuration', () => {
     it('should validate timeout configuration is appropriate', () => {
       // Lambda timeout configuration is set in template.yml
-      
+
       const recommendedTimeout = 30; // seconds
       const minTimeout = 10;
       const maxTimeout = 900; // 15 minutes (Lambda max)
