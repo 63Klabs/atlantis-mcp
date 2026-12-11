@@ -14,7 +14,7 @@
  */
 
 import { readFileSync } from 'fs';
-import { resolve, dirname, basename, join } from 'path';
+import { resolve, dirname, join } from 'path';
 import { jest } from '@jest/globals';
 
 // ---------------------------------------------------------------------------
@@ -235,13 +235,12 @@ export function executePageScripts(html, htmlPath) {
         throw new Error(
           `executePageScripts: could not read local asset "${assetPath}" ` +
           `(resolved from src="${src}"). ` +
-          `Ensure the file exists under the public/ directory.\n` +
+          'Ensure the file exists under the public/ directory.\n' +
           `Original error: ${err.message}`
         );
       }
 
       try {
-        // eslint-disable-next-line no-new-func
         const fn = new Function(assetCode);
         fn();
       } catch (err) {
@@ -259,7 +258,6 @@ export function executePageScripts(html, htmlPath) {
       }
 
       try {
-        // eslint-disable-next-line no-new-func
         const fn = new Function(content);
         fn();
       } catch (err) {

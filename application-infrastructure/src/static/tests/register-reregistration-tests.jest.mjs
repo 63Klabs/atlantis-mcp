@@ -2,7 +2,7 @@
 
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import { resolve } from 'path';
-import { loadPage, setupCognitoMock, executePageScripts } from './helpers/load-page.mjs';
+import { loadPage, executePageScripts } from './helpers/load-page.mjs';
 
 const HTML_PATH = resolve(
   import.meta.dirname,
@@ -73,7 +73,7 @@ describe('Registration Page - Re-registration of Unverified Accounts', () => {
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   }
 
-  function getAuthCallbacks() {
+  function _getAuthCallbacks() {
     const call = mockAuthenticateUser.mock.calls[0];
     return call[1]; // second argument is the callbacks object
   }

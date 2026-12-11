@@ -55,7 +55,7 @@ const resendSequence = fc.array(
  * @param {jest.Mock} forgotPasswordSpy - spy to record calls on
  * @returns {{forgotPassword: jest.Mock}} partial CognitoUser method object
  */
-function buildForgotPasswordMock(outcome, forgotPasswordSpy) {
+function _buildForgotPasswordMock(outcome, forgotPasswordSpy) {
   const impl = jest.fn().mockImplementation(function(callbacks) {
     forgotPasswordSpy(callbacks);
     if (outcome === 'success') {
@@ -242,7 +242,7 @@ describe('Feature: 0-0-6-password-reset, Property 5: Resend cap', () => {
             //     the button is re-enabled on failure so the user CAN click again,
             //     but successes still cap at MAX_RESENDS.
             //     We verify: successful resend count is always ≤ MAX_RESENDS.
-            const failureCount = sequence.filter(o => o === 'failure').length;
+            const _failureCount = sequence.filter(o => o === 'failure').length;
             const cappedSuccesses = Math.min(
               sequence.filter(o => o === 'success').length,
               MAX_RESENDS
@@ -290,11 +290,15 @@ describe('Feature: 0-0-6-password-reset, Property 5: Resend cap', () => {
 
             // Phase 1: failures only.
             for (let i = 0; i < failureCount; i++) {
-              if (resendBtn.disabled) break;
+              if (resendBtn.disabled) {
+                break;
+              }
               if (resendContainer.classList.contains('hidden')) {
                 jest.advanceTimersByTime(COOLDOWN_MS);
               }
-              if (resendBtn.disabled) break;
+              if (resendBtn.disabled) {
+                break;
+              }
 
               forgotPasswordMock.mockImplementationOnce(function(callbacks) {
                 if (typeof callbacks.onFailure === 'function') {
@@ -308,11 +312,15 @@ describe('Feature: 0-0-6-password-reset, Property 5: Resend cap', () => {
 
             // Phase 2: successes.
             for (let i = 0; i < successCount; i++) {
-              if (resendBtn.disabled) break;
+              if (resendBtn.disabled) {
+                break;
+              }
               if (resendContainer.classList.contains('hidden')) {
                 jest.advanceTimersByTime(COOLDOWN_MS);
               }
-              if (resendBtn.disabled) break;
+              if (resendBtn.disabled) {
+                break;
+              }
 
               forgotPasswordMock.mockImplementationOnce(function(callbacks) {
                 if (typeof callbacks.inputVerificationCode === 'function') {

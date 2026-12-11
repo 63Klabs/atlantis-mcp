@@ -401,6 +401,16 @@ Lockfile: `npm install --include=dev` once, then `rm -rf node_modules && npm ci 
 
 References left for C8 (they are Revive files, Requirement 1.6): `.kiro/skills/prepare-release/SKILL.md:37`, `docs/developer/release-process.md:43` and `:144`. `git grep -n "kiro-skills" -- . ':!.kiro/specs'` lists only those three lines now.
 
+#### Lint of `src/static` and `tests/repo-checks` (C4, task 11)
+
+`src/static/eslint.config.js` (ESM) follows Design 3.6: the Lambda rule set, browser globals for `public/**/*.js` (`sourceType: 'script'`), `no-var` off for `public/js/**`, Jest globals for `tests/**/*.mjs` and `jest.setup.js`. `lint` is `eslint . --max-warnings 0`; `eslint` keeps its caret range (`^10.0.2`) and the lockfile is unchanged. `tests/repo-checks/eslint.config.js` (`module.exports`) is the Lambda config with the test block's `files` set to `['**/*.test.js', '**/*.jest.mjs', '**/helpers/**/*.mjs', '**/unit/**/*.mjs', '**/property/**/*.mjs']`.
+
+First run in `src/static`: 21 errors and 2 warnings in 7 test files, none in `public/`. `eslint --fix` corrected 11 (`no-var` three, `curly` five, one `quotes`, two unused `eslint-disable no-new-func` directives); the rest were fixed by hand: unused names prefixed with `_` (`_code`, `_password`, `_callbacks` in the one callback at `forgot-password-form.jest.mjs:460` that never reads them, `_cognitoConstructorCalls`, `_buildForgotPasswordMock`, `_failureCount`, `_locationHrefValues`, `_getAuthCallbacks`, `_invalidPassword`), unused imports removed (`basename` in `tests/helpers/load-page.mjs`, `setupCognitoMock` in `register-reregistration-tests.jest.mjs`), and `catch (e)` became `catch`. The assertion-keyword diff from Design 3.6 prints `none`. `public/js/password-validator.js` and all other `public/` files show no diff. Both packages: `npm run lint` exits 0; `src/static` tests `Test Suites: 15 passed`, `Tests: 311 passed` (unchanged); `tests/repo-checks` `Tests: 4 passed`.
+
+A first attempt renamed all three `mockImplementation((code, password, callbacks)` callbacks in `forgot-password-form.jest.mjs`; two of them read the parameters and 2 tests failed. That was caught by the test run and corrected before the commit; only the callback at `:460` is renamed.
+
+Deviation from Design 3.6 (see Deviations): it names the unused `basename` import as the only change to `load-page.mjs`. With `--max-warnings 0` the file also needed one quote-style fix and the removal of two `// eslint-disable-next-line no-new-func` directives, which ESLint 10 reports as unused (warnings). No logic changed.
+
 #### Lint listing for postdeploy-scripts, mutation checks
 
 Not reached.
@@ -427,5 +437,6 @@ Not reached. Fix pushes: none. Cap used: 0 of 3.
 - The run stopped at task 8.4 under the stop rule (three failing skipped tests with no real-code coverage: U1, U2, U3). The owner answered with OD6 (recorded in requirements.md); the run resumed at 8.4. Task 8.2 and 8.3's edits were kept as they were. Requirement 6, Design 3.2 and 3.15, Deviations row 3, and tasks 8.4 to 8.7 were updated to match OD6.
 - The `process.exit(0)` block line numbers in Requirement 5.5, Design 3.1, and task 8.3 now read `:4-7` (the earlier deviation above is fixed in the spec files; the edit to `index.test.js` itself was already correct).
 - New tests created in task 8.4 are `*.test.js`, not `*.jest.mjs`: the Lambda packages discover only `*.test.js` until task 9, and the design is silent on the name before it (the Probe file of Requirement 4.1 follows the same rule).
+- Task 11.1: Design 3.6 names the unused `basename` import as the only change to `tests/helpers/load-page.mjs`. The file also needed one single-quote fix and the removal of two unused `eslint-disable no-new-func` directives to pass `--max-warnings 0`. No assertion or logic changed.
 - Task 8.4 edited one file outside this spec's directory, as OD6 allows: the handoff note in `.kiro/specs/0-0-8-check-bucket-access-tag/ISSUE.md` (appended section, no existing text changed).
 - The Allow tests (5) are handed off by naming them in the Coverage map, as the design says; that spec's `ISSUE.md` already lists the skipped file as a test to update. The `IndexPriority` cases are listed in the note, which the owner asked for (OD6).

@@ -122,7 +122,7 @@ describe('Accessibility Compliance Tests', () => {
       // Simulate what the inline script does when ?verify param is present:
       // It schedules focus on #verification-code after 500ms
       setTimeout(function() {
-        var input = document.getElementById('verification-code');
+        const input = document.getElementById('verification-code');
         if (input) {
           input.focus();
         }
@@ -254,9 +254,9 @@ describe('Accessibility Compliance Tests', () => {
       // Simulate the fallback logic from the inline script:
       // After 2 seconds, if verification-code is not focused, focus first focusable
       setTimeout(function() {
-        var input = document.getElementById('verification-code');
+        const input = document.getElementById('verification-code');
         if (!input || document.activeElement !== input) {
-          var el = document.querySelector(
+          const el = document.querySelector(
             'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
           );
           if (el) {

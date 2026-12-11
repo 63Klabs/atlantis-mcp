@@ -28,7 +28,7 @@ try {
   const { createRequire } = await import('module');
   const require = createRequire(import.meta.url);
   cjsModule = require(VALIDATOR_PATH);
-} catch (e) {
+} catch {
   // Fallback: dynamic import won't work for CJS in all environments
   cjsModule = null;
 }
@@ -45,7 +45,7 @@ const validPassword = fc.tuple(
 ).map(([upper, lower, num, sym, rest]) => upper + lower + num + sym + rest);
 
 /** Invalid password generator (violates at least one rule) */
-const invalidPassword = fc.oneof(
+const _invalidPassword = fc.oneof(
   fc.constant(''),                           // empty
   fc.string({ minLength: 1, maxLength: 7 }),   // too short
   fc.string({ unit: fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz0123456789!'), minLength: 8, maxLength: 20 }) // no uppercase
@@ -578,7 +578,9 @@ describe('Feature: 0-0-5-registration-confirm-password-ui, Property 8: Valid Sub
           // Get the signUp mock from the pool instance
           // The page script creates a userPool, so we need to track the mock
           const poolInstance = window.AmazonCognitoIdentity.CognitoUserPool.mock.results[0]?.value;
-          if (!poolInstance) return; // Skip if pool wasn't created
+          if (!poolInstance) {
+            return; // Skip if pool wasn't created
+          }
 
           const signUpMock = poolInstance.signUp;
           const callsBefore = signUpMock.mock.calls.length;

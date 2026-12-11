@@ -457,7 +457,7 @@ describe('Forgot-Password Page - Confirm Step', () => {
   it('should call confirmPassword() with correct code and password on valid submission', () => {
     advanceToConfirmStep();
 
-    mocks.mockConfirmPassword.mockImplementation((code, password, callbacks) => {
+    mocks.mockConfirmPassword.mockImplementation((_code, _password, _callbacks) => {
       // Hang — just capture arguments
     });
 
@@ -652,7 +652,7 @@ describe('Forgot-Password Page - Success Step', () => {
 
   it('should NOT automatically authenticate the user after success (Req 7.5)', () => {
     // The page must not call authenticateUser or getSession after success
-    const cognitoConstructorCalls = window.AmazonCognitoIdentity.CognitoUser.mock.calls.length;
+    const _cognitoConstructorCalls = window.AmazonCognitoIdentity.CognitoUser.mock.calls.length;
     advanceToSuccessStep();
 
     // Collect all CognitoUser instances created after the page was set up

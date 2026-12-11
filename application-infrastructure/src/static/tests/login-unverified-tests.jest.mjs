@@ -5,14 +5,14 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 describe('Login Page - Unverified Account Handling', () => {
   let mockAuthenticateUser;
   let mockResendConfirmationCode;
-  let locationHrefValues;
+  let _locationHrefValues;
 
   beforeEach(() => {
     jest.useFakeTimers();
 
     mockAuthenticateUser = jest.fn();
     mockResendConfirmationCode = jest.fn();
-    locationHrefValues = [];
+    _locationHrefValues = [];
 
     // Mock AmazonCognitoIdentity on window
     window.AmazonCognitoIdentity = {

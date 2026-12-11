@@ -257,19 +257,19 @@ A test-stage pipeline run took 6 to 10 minutes in recent executions.
     - `git mv` already staged the move. Stage the edited `package.json`, `package-lock.json`, `jest.config.js`, and `skill-format-conformance.property.test.js` under `tests/repo-checks` by path; confirm with `git diff --cached --name-only` that `node_modules` is not staged. R1 scans the moved files in full. Commit: `0-0-8-prune-tests-and-ensure-automation: phase 3 C3, rename tests/kiro-skills to tests/repo-checks with exact pins`
     - _Requirements: 1.2, 1.6, 18.11_
 
-- [ ] 11. C4: lint `src/static` and `tests/repo-checks` (Phase 3, window-safe)
-  - [ ] 11.1 `src/static`
+- [x] 11. C4: lint `src/static` and `tests/repo-checks` (Phase 3, window-safe)
+  - [x] 11.1 `src/static`
     - Add `application-infrastructure/src/static/eslint.config.js` as in Design 3.6 (Lambda rule set, browser globals for `public/**`, `no-var` off for `public/js/**`, Jest globals for tests). Set `lint` to `eslint . --max-warnings 0`; keep `eslint` at its caret range
     - Fix the findings in test files without changing any assertion, including the unused `basename` import in `tests/helpers/load-page.mjs:17` (the only change to that file). `public/js/password-validator.js` shows no diff. Inline `<script>` blocks stay unlinted; add no plugin
     - _Requirements: 10.1, 10.5, 10.8, 16.4_
-  - [ ] 11.2 `tests/repo-checks`
+  - [x] 11.2 `tests/repo-checks`
     - Add `eslint.config.js` (`module.exports`) with the Lambda Group A text and the extended test `files` list in Design 3.6. Fix any finding without changing an assertion
     - _Requirements: 10.4, 10.5_
-  - [ ] 11.3 Check
+  - [x] 11.3 Check
     - In both packages: `timeout 300s npm run lint` exits 0, and the tests pass with unchanged counts
     - Run the assertion-keyword diff from Design 3.6 on both packages; every printed line keeps its call
     - _Requirements: 10.1, 10.6_
-  - [ ] 11.4 Scan and commit
+  - [x] 11.4 Scan and commit
     - Stage by path; commit: `0-0-8-prune-tests-and-ensure-automation: phase 3 C4, lint src/static and tests/repo-checks`
     - _Requirements: 1.2, 18.11_
 
