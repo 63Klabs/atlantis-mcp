@@ -15,6 +15,7 @@ This guide helps you diagnose and resolve common issues when using the 63Klabs A
   - [Change your password while signed in](#problem-want-to-change-your-password-while-signed-in)
   - [Promotion code not applied](#problem-promotion-code-not-applied)
   - [Your tier changed when a promotion ended](#problem-my-tier-changed-when-a-promotion-ended)
+  - [Sign-in page says it could not load a required script](#problem-sign-in-page-says-it-could-not-load-a-required-script)
 - [Data Quality Issues](#data-quality-issues)
 - [Integration-Specific Issues](#integration-specific-issues)
   - [Kiro fails to connect with a JSON parse error](#problem-kiro-fails-to-connect-with-a-json-parse-error)
@@ -461,6 +462,27 @@ Your rate limits change with your tier. See the [rate limits page](https://mcp.a
 Your API key and account are not affected, and you don't need to change your configuration. To get a higher tier again, redeem a new promotion code on your [profile page](https://mcp.atlantis.63klabs.net/profile/). A new code starts a new promotion, and the end of that promotion is handled the same way.
 
 > **Note**: Your profile page shows the tier you hold now. After a promotion ends, it may still list the old end date until you make your next request with your API key.
+
+---
+
+### Problem: Sign-in page says it could not load a required script
+
+**Symptoms:**
+
+- The log in, register, forgot password, or profile page shows "This page could not load a required sign-in script. Check your network connection or any content blocker, then reload the page."
+- The page's buttons can't be pressed
+
+**Cause:**
+
+The page uses a sign-in script that your browser downloads from `cdn.jsdelivr.net`. A content blocker, a network filter, or a lost connection can stop the download. Your browser also refuses the script if the file it receives is not the exact file the page expects.
+
+**Solution:**
+
+1. Check your network connection.
+2. Allow `cdn.jsdelivr.net` for this site in your content blocker or network filter.
+3. Reload the page.
+
+If the message stays, [report an issue](#reporting-an-issue).
 
 ---
 

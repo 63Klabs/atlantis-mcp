@@ -882,7 +882,7 @@ Static Site Structure:
 └── [topic]/                      # Generated HTML from Markdown docs (tools, integration, etc.)
 ```
 
-The authentication pages use the `amazon-cognito-identity-js` browser SDK loaded from CDN. Rate limit values and other configuration are injected at deploy time from `settings.json` via token replacement in the post-deploy scripts.
+The authentication pages use the `amazon-cognito-identity-js` browser SDK, loaded from jsDelivr at a pinned version with a Subresource Integrity hash. Their submit buttons stay disabled until the SDK has loaded (see [docs/developer/static-site-cdn-scripts.md](docs/developer/static-site-cdn-scripts.md)). Rate limit values and other configuration are injected at deploy time from `settings.json` via token replacement in the post-deploy scripts.
 
 `public/js/password-validator.js` is a shared asset referenced by the register, forgot-password, and profile pages. It exposes `window.PasswordValidator` and must stay behaviorally identical to `src/lambda/auth-function/utils/password-validator.js`; drift between the two is detected by Property 1 in `tests/register/registration-validation.property.jest.mjs`. Because `apply-settings.js` processes only `.html` and `.json` files, the shared `.js` asset cannot carry `{{{settings.*}}}` tokens — cache-busting is handled by the `?v={{{settings.assetVersion}}}` query string on each referencing `<script src>` tag.
 
@@ -1024,7 +1024,7 @@ S3 buckets include AccountId and Region (and optionally, an Organization Prefix)
 - **Node.js 24.x** — Lambda runtime for all three functions
 - **@63klabs/cache-data** — Shared caching layer (DynamoDB + S3)
 - **AWS SDK v3** — DynamoDB, SSM, Cognito, S3 clients (available in Lambda runtime)
-- **amazon-cognito-identity-js** — Browser SDK for static site authentication pages (CDN)
+- **amazon-cognito-identity-js** — Browser SDK for static site authentication pages (loaded from jsDelivr at a pinned version with a Subresource Integrity hash)
 
 ### Build/Deploy
 

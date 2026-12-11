@@ -119,3 +119,4 @@ In every case the download link at `/docs/api/openapi.json` still works, because
 - [Redoc configuration migration guide](https://redocly.com/docs/redoc/config-migration)
 - [Post-deploy verification](post-deploy-verification.md): the verifier that runs in the same PostDeploy build
 - [Testing guide](testing.md): running and writing tests
+- [Static site CDN scripts](static-site-cdn-scripts.md): the pinned Cognito SDK on the sign-in pages and the guard test for external scripts

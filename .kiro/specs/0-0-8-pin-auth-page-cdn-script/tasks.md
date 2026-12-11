@@ -50,38 +50,38 @@ Before and after each run, check for stray Jest processes started by this work (
 
 ## Tasks
 
-- [ ] 1. Prepare and record the baseline (Phase 1)
-  - [ ] 1.1 Record the starting state
+- [x] 1. Prepare and record the baseline (Phase 1)
+  - [x] 1.1 Record the starting state
     - Confirm the current branch is `dev` with `git branch --show-current`
     - Run `git status --short` and note every modified or untracked file that this work did not create (on 2026-12-11: `CHANGELOG.md`, `TODO.md`, two other specs' `ISSUE.md` files, and several untracked spec directories). These belong to the owner or to other specs and must not be staged, except `CHANGELOG.md` in task 9
     - Note whether `.kiro/specs/0-0-8-lint-indent-and-code-style/tasks.md` exists and has every task checked. This is informational now; task 7.1 enforces it
     - _Requirements: 11.1, 12.6_
-  - [ ] 1.2 Recompute and provenance-check the pin
+  - [x] 1.2 Recompute and provenance-check the pin
     - In a temporary directory under `/tmp`, follow Design, V-A 1: resolve `@6` with `data.jsdelivr.com`, download the `@6` and exact files and `cmp` them, compute the sha384 of the exact file, download the npm tarball, confirm its sha512 equals npm's `dist.integrity`, extract `package/dist/amazon-cognito-identity.min.js`, and `cmp` it with the jsDelivr file. Delete the directory afterward
     - Expected: `6.3.22`, `sha384-SVW/JUAWuaFjpcvT65qqpCfy5aD/6+mTPt046MJYXaNbaI70H1WE4fvhVc0iKOvi`, tarball match
     - If `@6` resolves to a newer 6.x, use that version and its recomputed hash everywhere this plan says `6.3.22` (Requirement 1.5). If a provenance check fails, do not edit the tags; record the values and stop
     - Keep the results for `VERIFICATION.md` (task 6)
     - _Requirements: 1.4, 1.5_
-  - [ ] 1.3 Run the baseline `src/static` tests
+  - [x] 1.3 Run the baseline `src/static` tests
     - Run the whole `STATIC` package (command above) before editing any file
     - Expected: 13 suites, 268 tests, all passing. Record the counts. If anything fails before any edit, record the failure as pre-existing and continue
     - _Requirements: 10.1_
 
-- [ ] 2. Write the tests and see them fail (Phase 1, red)
-  - [ ] 2.1 Create the guard test `STATIC/tests/external-scripts-pinned.jest.mjs`
+- [x] 2. Write the tests and see them fail (Phase 1, red)
+  - [x] 2.1 Create the guard test `STATIC/tests/external-scripts-pinned.jest.mjs`
     - Follow Design, section 5: `@jest-environment node`, header comment with a `Validates:` line, ESM imports from `@jest/globals`, the constants and linear-time patterns from the skeleton, and JSDoc on every helper (`parseAttributes`, `findExternalTags`, `packageOf`, `checkTag`, `listHtmlFiles`, `formatFailure`)
     - Fixture tests: every row of the Design fixture table (rejected, accepted, ignored)
     - Real-file tests: scan sanity (at least one file and at least four external tags), rules R1 to R5 for every external tag, R6 identical tags per package, R7 SDK placement on exactly the four Auth pages, R8 SDK major `6` with the failure text from the Design rule table
     - Failure lines name the file, the tag, the rule, and `docs/developer/static-site-cdn-scripts.md`; collect them and assert `expect(failures).toEqual([])`
     - No network, no child process, no import of `load-page.mjs`
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10_
-  - [ ] 2.2 Create the page tests `STATIC/tests/auth-pages-sdk-gate.jest.mjs`
+  - [x] 2.2 Create the page tests `STATIC/tests/auth-pages-sdk-gate.jest.mjs`
     - Follow Design, section 6: `@jest-environment jsdom`, imports from `./helpers/load-page.mjs`, the `SDK_MISSING_MESSAGE`, `NOSCRIPT_TEXT`, and `PAGES` constants, and the helpers `pagePath`, `renderBody`, `parseMarkup`, and `installSignedInProfileMock` with JSDoc
     - `describe.each(PAGES)` with the four tests from the Design table: buttons start disabled in markup, noscript note present, SDK loaded (buttons enabled), SDK missing (message shown, buttons disabled, profile `#loading` and `#profile-content` hidden)
     - Fake timers in `beforeEach`; in `afterEach` restore timers and mocks, clear the body, and delete `window.AmazonCognitoIdentity`, `window.PasswordValidator`, and `window.fetch`
     - Do not edit `load-page.mjs`
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7_
-  - [ ] 2.3 Run both new files against the unchanged pages
+  - [x] 2.3 Run both new files against the unchanged pages
     - Run each file alone (commands above)
     - Expected for the guard test: fixture tests pass; real-file tests fail on R3, R4, R5, and R8 for the four `@6` tags (R6 and R7 pass, because the old tags are identical and on the right pages)
     - Expected for the page tests: "buttons start disabled", "noscript note present", and "SDK missing" fail on all four pages; "SDK loaded: buttons enabled" passes on all four
@@ -89,34 +89,34 @@ Before and after each run, check for stray Jest processes started by this work (
     - Record the failing test names for `VERIFICATION.md`
     - _Requirements: 10.2_
 
-- [ ] 3. Edit the four pages (Phase 1, green)
-  - [ ] 3.1 `STATIC/public/login/index.html`
+- [x] 3. Edit the four pages (Phase 1, green)
+  - [x] 3.1 `STATIC/public/login/index.html`
     - Replace the SDK tag (line 55) with the exact tag from Design, section 1
     - Add `disabled` to `#login-btn` (line 37)
     - Insert the `<noscript>` note after `#login-error` (line 24), Design section 3
     - Insert the SDK check after `'use strict';` with alert id `login-error`, Design 4.1
     - Add `loginBtn.disabled = false;` with its `>!` comment as the last statement of the IIFE, Design 4.2
     - _Requirements: 1.1, 1.2, 1.3, 1.6, 3.1, 3.2, 3.5, 4.1, 4.2, 4.4, 4.5, 4.6_
-  - [ ] 3.2 `STATIC/public/register/index.html`
+  - [x] 3.2 `STATIC/public/register/index.html`
     - Same edits: tag (line 113), `disabled` on `#register-btn` (line 46) and `#verify-btn` (line 72), `<noscript>` after `#register-error` (line 25), check with alert id `register-error`, and `registerBtn.disabled = false;` and `verifyBtn.disabled = false;` after the `?verify=` block as the last statements of the IIFE
     - _Requirements: 1.1, 1.2, 1.3, 1.6, 3.1, 3.2, 3.5, 4.1, 4.2, 4.4, 4.5, 4.6_
-  - [ ] 3.3 `STATIC/public/forgot-password/index.html`
+  - [x] 3.3 `STATIC/public/forgot-password/index.html`
     - Same edits: tag (line 99), `disabled` on `#reset-btn` (line 33) and `#confirm-btn` (line 70), `<noscript>` after `#reset-error` (line 25), check with alert id `reset-error`, and `resetBtn.disabled = false;` and `confirmBtn.disabled = false;` as the last statements of the IIFE
     - _Requirements: 1.1, 1.2, 1.3, 1.6, 3.1, 3.2, 3.5, 4.1, 4.2, 4.4, 4.5, 4.6_
-  - [ ] 3.4 `STATIC/public/profile/index.html`
+  - [x] 3.4 `STATIC/public/profile/index.html`
     - Same edits: tag (line 155), `disabled` on `#voucher-btn` (line 95) and `#change-password-btn` (line 129), `<noscript>` after `#profile-error` (line 32), check with alert id `profile-error` plus `document.getElementById('loading').classList.add('hidden');` before its `return`, and `voucherBtn.disabled = false;` and `changePasswordBtn.disabled = false;` after the log-out handler as the last statements of the IIFE
     - Leave the early return at lines 303-307 unchanged
     - _Requirements: 1.1, 1.2, 1.3, 1.6, 3.1, 3.2, 3.3, 3.5, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6_
-  - [ ] 3.5 Run the tests until green
+  - [x] 3.5 Run the tests until green
     - Run each new file alone, then the whole `STATIC` package
     - Expected: 15 suites, all passing, and every existing suite passing with no assertion changed. If an existing assertion fails only because it expects a Submit button to be enabled before the page script runs, change that one assertion and record it for `VERIFICATION.md`; for any other failure, fix the page edit, not the test
     - _Requirements: 2.1, 2.4, 6.8_
-  - [ ] 3.6 Run the mutation spot checks
+  - [x] 3.6 Run the mutation spot checks
     - Follow Design, V-A 5, reverting each change right after its run: remove `integrity` from one tag; change one tag back to `@6`; remove `disabled` from `#confirm-btn`; move one page's enabling line above its last handler. Each must make a new test fail
     - Restore every file, confirm with `git diff` that only the intended edits remain, and run the whole package once more
     - _Requirements: 5.4, 5.5, 5.7, 6.2, 6.4_
 
-- [ ] 4. Checkpoint: review the code diff (Phase 1)
+- [x] 4. Checkpoint: review the code diff (Phase 1)
   - Run `git diff --stat` and `git diff` for the four pages. Each page shows only: the tag line, `disabled` on its Submit buttons, the `<noscript>` line, the SDK check block, and the enabling lines with their comment. No field, `name`, form attribute, message, redirect, or API call changed
   - Search the working tree, excluding `node_modules` and `.git`, for `amazon-cognito-identity-js@6/`. Outside `.kiro/specs/` and `docs/` there should be no hits
   - Confirm the four SDK tags are identical: `grep -h 'amazon-cognito-identity-js@' STATIC/public/*/index.html | sort -u` prints one line
@@ -124,26 +124,26 @@ Before and after each run, check for stray Jest processes started by this work (
   - Ensure all tests pass. If a question arises that the spec does not answer, choose the option closest to PLAN.md and record it
   - _Requirements: 1.3, 2.2, 2.3, 12.1, 12.3, 12.4, 12.5_
 
-- [ ] 5. Write the documentation (Phase 2)
-  - [ ] 5.1 Create `docs/developer/static-site-cdn-scripts.md`
+- [x] 5. Write the documentation (Phase 2)
+  - [x] 5.1 Create `docs/developer/static-site-cdn-scripts.md`
     - Sections and commands as in Design, 7.1: Overview with topic table, why the version is pinned, what the guard test enforces (and how to add a host on purpose), the seven-step bump procedure with commands, major versions, checking a stage by hand, what to do when a page shows the SDK-missing message (including the self-hosting fallback), monitoring ownership, and Related links
     - Do not describe CloudFront invalidation as something this application performs
     - _Requirements: 7.1, 7.2, 7.3_
-  - [ ] 5.2 Link the developer page
+  - [x] 5.2 Link the developer page
     - Add the Related line to `docs/developer/api-reference-page.md` and the Guides line to `docs/developer/README.md` after the API reference page entry, with the text in Design, 7.2
     - _Requirements: 8.2, 8.3_
-  - [ ] 5.3 Update `ARCHITECTURE.md`
+  - [x] 5.3 Update `ARCHITECTURE.md`
     - Replace the SDK wording at line 885 and line 1027 with the text in Design, 7.2. Keep the `settings.json` sentence at line 885
     - _Requirements: 8.1_
-  - [ ] 5.4 Add the end-user troubleshooting entry
+  - [x] 5.4 Add the end-user troubleshooting entry
     - In `docs/end-user/troubleshooting/README.md`, add the entry from Design, 7.2 at the end of Authentication Problems (after "My tier changed when a promotion ended", line 448) and the matching Table of Contents line after the "Your tier changed when a promotion ended" line
     - _Requirements: 8.4_
-  - [ ] 5.5 Review the Markdown
+  - [x] 5.5 Review the Markdown
     - For every Markdown file changed in tasks 5.1 to 5.4: relative links and anchors resolve (check each target path exists and each `#anchor` matches a heading), every code fence has a language, one H1 per page, no skipped heading level
     - Confirm `docs/developer/testing.md` and other documentation are unchanged
     - _Requirements: 7.3, 8.5_
 
-- [ ] 6. Create `VERIFICATION.md` (Phase 2)
+- [x] 6. Create `VERIFICATION.md` (Phase 2)
   - Create `.kiro/specs/0-0-8-pin-auth-page-cdn-script/VERIFICATION.md` from the template in Design, V-C
   - Fill in "Pin used" (task 1.2), "Local tests" (tasks 1.3, 2.3, 3.5, and any assertion changed under Requirement 6.8), and the list of uncommitted files left for the owner (task 1.1)
   - Leave "Test stage (agent-run)" for task 8. Write every manual check as an unchecked box, including the baseline note that beta serves the old pages until promotion (Design, "Deviations from PLAN.md", row 1)
@@ -151,12 +151,12 @@ Before and after each run, check for stray Jest processes started by this work (
   - _Requirements: 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 11.5, 11.6_
 
 - [ ] 7. Commit and deploy to the test stage (Phase 3)
-  - [ ] 7.1 Check the prerequisites for the push
+  - [x] 7.1 Check the prerequisites for the push
     - `.kiro/specs/0-0-8-lint-indent-and-code-style/tasks.md` has every task checked and its commits are on `dev` (`git log --oneline origin/dev -20`)
     - Load `.env` (Design, V-B preamble) and confirm the test pipeline is idle: the newest execution is not `InProgress` or `Stopping` (Design, V-B 1). The pipeline runs in `SUPERSEDED` mode, so pushing during another run would replace it
     - If either check fails, record it in `VERIFICATION.md`, leave the local work uncommitted, and stop with a report. Do not wait in a loop for the other spec
     - _Requirements: 11.2, 11.4_
-  - [ ] 7.2 Commit on `dev`
+  - [x] 7.2 Commit on `dev`
     - `git fetch origin`, then `git merge --ff-only origin/dev`. If it fails, stop and report
     - Stage explicit paths only (Design, V-D 3): the four pages, `STATIC/tests/external-scripts-pinned.jest.mjs`, `STATIC/tests/auth-pages-sdk-gate.jest.mjs`, `docs/developer/static-site-cdn-scripts.md`, `docs/developer/api-reference-page.md`, `docs/developer/README.md`, `docs/end-user/troubleshooting/README.md`, `ARCHITECTURE.md`, and this spec directory's `ISSUE.md`, `PLAN.md`, `requirements.md`, `design.md`, `tasks.md`, and `VERIFICATION.md`
     - Run `git diff --cached --stat` and confirm the list. Not staged: `CHANGELOG.md` (task 9), `TODO.md`, `.env`, other specs' files

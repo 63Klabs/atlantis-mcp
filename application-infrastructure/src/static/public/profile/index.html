@@ -30,6 +30,7 @@
 
     <!-- Profile error banner (shown on non-401 API errors) -->
     <div id="profile-error" class="alert alert-error" role="alert" aria-live="polite"></div>
+    <noscript><p class="alert alert-warning">This page needs JavaScript to sign in, register, reset a password, or manage your account.</p></noscript>
 
     <!-- Profile content (hidden until authenticated) -->
     <div id="profile-content" class="hidden">
@@ -92,7 +93,7 @@
             <label for="voucher-code">Enter code</label>
             <input type="text" id="voucher-code" name="code" required aria-required="true" placeholder="e.g. EXAMPLE2025">
           </div>
-          <button type="submit" class="btn" id="voucher-btn">Redeem</button>
+          <button type="submit" class="btn" id="voucher-btn" disabled>Redeem</button>
         </form>
       </section>
 
@@ -126,7 +127,7 @@
           </div>
           <div id="validation-announcements" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
           <div class="alert alert-warning" role="note">Changing your password does not affect your API key. If needed, use the "Regenerate API Key" option above after changing your password.</div>
-          <button id="change-password-btn" type="submit" class="btn">Change password</button>
+          <button id="change-password-btn" type="submit" class="btn" disabled>Change password</button>
         </form>
       </section>
 
@@ -152,11 +153,22 @@
     }
   })();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/amazon-cognito-identity-js@6/dist/amazon-cognito-identity.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/amazon-cognito-identity-js@6.3.22/dist/amazon-cognito-identity.min.js" integrity="sha384-SVW/JUAWuaFjpcvT65qqpCfy5aD/6+mTPt046MJYXaNbaI70H1WE4fvhVc0iKOvi" crossorigin="anonymous"></script>
 <script src="/js/password-validator.js?v={{{settings.assetVersion}}}"></script>
 <script>
 (function() {
   'use strict';
+
+  // >! The SDK tag above carries an integrity hash. If the browser refused the file,
+  // >! or could not download it, the SDK global is undefined. Stop here: the submit
+  // >! buttons stay disabled (set in markup), so no form can submit without the SDK.
+  if (typeof AmazonCognitoIdentity === 'undefined') {
+    var sdkAlert = document.getElementById('profile-error');
+    sdkAlert.textContent = 'This page could not load a required sign-in script. Check your network connection or any content blocker, then reload the page.';
+    sdkAlert.classList.add('visible');
+    document.getElementById('loading').classList.add('hidden');
+    return;
+  }
 
   var USER_POOL_ID = '{{{settings.cognitoUserPoolId}}}';
   var CLIENT_ID = '{{{settings.cognitoClientId}}}';
@@ -654,6 +666,11 @@
     cognitoUser.signOut();
     window.location.href = '/login/';
   });
+
+  // >! Enable the submit buttons only now that the pool exists and every handler is
+  // >! attached. Until this line runs, a press cannot submit the form natively.
+  voucherBtn.disabled = false;
+  changePasswordBtn.disabled = false;
 })();
 </script>
 </body>
