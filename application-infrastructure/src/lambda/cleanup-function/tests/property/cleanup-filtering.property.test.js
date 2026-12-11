@@ -87,7 +87,6 @@ describe('Cleanup Lambda Property Tests', () => {
     process.env = originalEnv;
   });
 
-
   /* -------------------------------------------------------------- */
   /*  Property 1: Filtering correctness                             */
   /* -------------------------------------------------------------- */

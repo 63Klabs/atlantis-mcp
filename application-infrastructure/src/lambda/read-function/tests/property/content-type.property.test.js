@@ -47,7 +47,7 @@ const { handleJsonRpc } = require('../../utils/json-rpc-router');
 
 /** Wrap a raw event in a mock clientRequest for handleJsonRpc */
 function wrapEvent(event) {
-  return { getEvent: () => event, getProps: () => ({ path: "mcp/v1", method: "POST" }), addQueryLog: jest.fn() };
+  return { getEvent: () => event, getProps: () => ({ path: 'mcp/v1', method: 'POST' }), addQueryLog: jest.fn() };
 }
 
 /** Known MCP methods */
@@ -148,7 +148,11 @@ describe('Feature: get-integration-working, Property 5: Content-Type Header on A
   test('invalid JSON requests always return Content-Type application/json', async () => {
     const nonJsonArb = fc.oneof(
       fc.string({ minLength: 1, maxLength: 100 }).filter(s => {
-        try { JSON.parse(s); return false; } catch { return true; }
+        try {
+          JSON.parse(s); return false;
+        } catch {
+          return true;
+        }
       }),
       fc.constantFrom(
         '{invalid json',

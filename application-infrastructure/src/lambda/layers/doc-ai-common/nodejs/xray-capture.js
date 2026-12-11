@@ -81,14 +81,22 @@ function captureClient(client) {
   // >! Never let instrumentation break the caller. Any failure path returns the original
   // >! client so downstream calls proceed exactly as they did before this feature.
   try {
-    if (!client || typeof client !== 'object') { return client; }
-    if (client[CAPTURED] === true) { return client; }   // >! idempotence guard
+    if (!client || typeof client !== 'object') {
+      return client;
+    }
+    if (client[CAPTURED] === true) {
+      return client;
+    }   // >! idempotence guard
 
     const xray = initializeXRay();
-    if (!xray || typeof xray.captureAWSv3Client !== 'function') { return client; }
+    if (!xray || typeof xray.captureAWSv3Client !== 'function') {
+      return client;
+    }
 
     const captured = xray.captureAWSv3Client(client);
-    if (!captured || typeof captured !== 'object') { return client; }
+    if (!captured || typeof captured !== 'object') {
+      return client;
+    }
 
     // >! Mark the instance so a second call cannot add a second middleware and emit
     // >! duplicate subsegments. Non-enumerable so it cannot leak into serialization or

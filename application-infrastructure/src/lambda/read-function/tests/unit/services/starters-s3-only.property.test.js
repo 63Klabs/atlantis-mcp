@@ -86,10 +86,18 @@ function clearMockCalls() {
   CacheableDataAccess.getData.mockClear();
   Config.getConnCacheProfile.mockClear();
   Config.settings.mockClear();
-  if (Models.S3Starters.list) Models.S3Starters.list.mockClear();
-  if (Models.S3Starters.get) Models.S3Starters.get.mockClear();
-  if (Models.GitHubAPI.listRepositories) Models.GitHubAPI.listRepositories.mockClear();
-  if (Models.GitHubAPI.getRepository) Models.GitHubAPI.getRepository.mockClear();
+  if (Models.S3Starters.list) {
+    Models.S3Starters.list.mockClear();
+  }
+  if (Models.S3Starters.get) {
+    Models.S3Starters.get.mockClear();
+  }
+  if (Models.GitHubAPI.listRepositories) {
+    Models.GitHubAPI.listRepositories.mockClear();
+  }
+  if (Models.GitHubAPI.getRepository) {
+    Models.GitHubAPI.getRepository.mockClear();
+  }
 }
 
 function setupMocks() {

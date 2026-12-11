@@ -449,7 +449,7 @@ async function list(connection, options = {}) {
 
           // >! Parse template metadata from S3 keys
           // >! Support both .yml and .yaml extensions (.yml takes precedence)
-          let templates = (response.Contents || [])
+          const templates = (response.Contents || [])
             .filter(obj => obj.Key.endsWith('.yml') || obj.Key.endsWith('.yaml'))
             .map(obj => parseTemplateMetadata(obj, bucket, namespace))
             .filter(t => filterByCategory(t, category));

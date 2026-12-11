@@ -107,7 +107,9 @@ describe('captureClient() property tests (doc-ai-common layer)', () => {
         break;
       case 'capture-fn-throws':
         jest.doMock(XRAY_SDK_MODULE_NAME, () => ({
-          captureAWSv3Client: () => { throw new Error('simulated capture failure'); }
+          captureAWSv3Client: () => {
+            throw new Error('simulated capture failure');
+          }
         }));
         break;
       case 'capture-returns-null':
@@ -141,7 +143,9 @@ describe('captureClient() property tests (doc-ai-common layer)', () => {
         const { captureClient } = require(HELPER_MODULE_PATH);
 
         let result;
-        expect(() => { result = captureClient(client); }).not.toThrow();
+        expect(() => {
+          result = captureClient(client);
+        }).not.toThrow();
         expect(result).toBeTruthy();
         expect(typeof result).toBe('object');
         expect(typeof result.send).toBe('function');
@@ -172,8 +176,12 @@ describe('captureClient() property tests (doc-ai-common layer)', () => {
 
         let once;
         let twice;
-        expect(() => { once = captureClient(client); }).not.toThrow();
-        expect(() => { twice = captureClient(once); }).not.toThrow();
+        expect(() => {
+          once = captureClient(client);
+        }).not.toThrow();
+        expect(() => {
+          twice = captureClient(once);
+        }).not.toThrow();
 
         // >! Idempotence: the second call detects the Symbol.for('atlantisMcp.xrayCaptured')
         // >! marker already present on `once` and returns it as-is, so captureAWSv3Client

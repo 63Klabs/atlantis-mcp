@@ -35,7 +35,9 @@ jest.mock('../../../../layers/doc-ai-common/nodejs/embedding-provider', () => ({
       this.model = config.model;
       this.dimensions = config.dimensions;
     }
-    embed(text) { return mockEmbed(text); }
+    embed(text) {
+      return mockEmbed(text);
+    }
   }
 }));
 
@@ -48,8 +50,12 @@ jest.mock('../../../../layers/doc-ai-common/nodejs/vector-store', () => ({
 
 jest.mock('../../../../layers/doc-ai-common/nodejs/assist-provider', () => ({
   AssistProvider: class {
-    constructor(config = {}) { this.config = config; }
-    rerank(params) { return mockRerank(params); }
+    constructor(config = {}) {
+      this.config = config;
+    }
+    rerank(params) {
+      return mockRerank(params);
+    }
   }
 }));
 

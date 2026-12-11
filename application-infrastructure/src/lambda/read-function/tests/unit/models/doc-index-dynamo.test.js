@@ -97,7 +97,9 @@ describe('Documentation Index DAO — DynamoDB Integration', () => {
 
     it('should return null on DynamoDB error', async () => {
       const mockClient = createMockClient({
-        get: () => { throw new Error('DynamoDB unavailable'); }
+        get: () => {
+          throw new Error('DynamoDB unavailable');
+        }
       });
       DocIndex.setDocClient(mockClient);
 
@@ -143,7 +145,9 @@ describe('Documentation Index DAO — DynamoDB Integration', () => {
 
     it('should return empty array on DynamoDB error', async () => {
       const mockClient = createMockClient({
-        get: () => { throw new Error('DynamoDB error'); }
+        get: () => {
+          throw new Error('DynamoDB error');
+        }
       });
       DocIndex.setDocClient(mockClient);
 
@@ -171,7 +175,9 @@ describe('Documentation Index DAO — DynamoDB Integration', () => {
         get: (params) => {
           // Version pointer
           if (params.Key.pk === 'version:pointer' && params.Key.sk === 'active') {
-            if (!version) return {};
+            if (!version) {
+              return {};
+            }
             return { Item: { pk: 'version:pointer', sk: 'active', version } };
           }
           return {};

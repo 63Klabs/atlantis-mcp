@@ -90,7 +90,6 @@ describe('Property 2: Client identifier hash determinism and cross-window unique
   });
 });
 
-
 /* ------------------------------------------------------------------ */
 /*  Property 6: DynamoDB condition prevents remaining going below zero */
 /*  Validates: Requirements 6.2                                       */
@@ -292,7 +291,6 @@ describe('Property 8: DynamoDB failure falls back without throwing', () => {
     );
   });
 });
-
 
 /* ------------------------------------------------------------------ */
 /*  Property 1: Rate limit headers contain valid numeric values       */

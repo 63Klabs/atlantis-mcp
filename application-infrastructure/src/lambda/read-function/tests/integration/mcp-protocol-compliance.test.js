@@ -33,9 +33,15 @@ jest.mock('@63klabs/cache-data', () => {
         let body = null;
         const headers = {};
         return {
-          setStatusCode: jest.fn().mockImplementation((code) => { statusCode = code; }),
-          setBody: jest.fn().mockImplementation((b) => { body = b; }),
-          addHeader: jest.fn().mockImplementation((name, value) => { headers[name] = value; }),
+          setStatusCode: jest.fn().mockImplementation((code) => {
+            statusCode = code;
+          }),
+          setBody: jest.fn().mockImplementation((b) => {
+            body = b;
+          }),
+          addHeader: jest.fn().mockImplementation((name, value) => {
+            headers[name] = value;
+          }),
           finalize: jest.fn().mockImplementation(() => ({
             statusCode,
             headers: { 'Content-Type': 'application/json', ...headers },
@@ -143,7 +149,6 @@ jest.mock('../../controllers', () => ({
 
 const { handler } = require('../../index');
 const { createMockContext, createMCPToolRequest, createMockEvent } = require('./test-helpers');
-
 
 /**
  * JSON-RPC 2.0 MCP Protocol Compliance Tests

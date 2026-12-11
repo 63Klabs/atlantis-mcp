@@ -22,7 +22,6 @@ const CLASS_PATTERN = /^(\s*)class\s+(\w+)(?:\s*\(([^)]*)\))?\s*:/;
  */
 const MAX_EXCERPT_LENGTH = 200;
 
-
 /**
  * Extract keywords from a text string by delegating to the shared `search-common` layer's
  * `normalizeText`, which tokenizes, lowercases, removes stop words, and deduplicates
@@ -161,7 +160,6 @@ function extractDocstring(lines, startLine, baseIndent) {
   // Unclosed docstring — return what we have
   return { raw: docLines.join('\n').trim(), endLine: j - 1 };
 }
-
 
 /**
  * Parse a Google-style Python docstring into structured sections:
@@ -313,7 +311,6 @@ function buildContent(signature, docstring) {
 
   return parts.join('\n');
 }
-
 
 /**
  * Extract indexed entries from a Python file. Each function or method

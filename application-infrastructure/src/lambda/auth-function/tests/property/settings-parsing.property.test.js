@@ -43,7 +43,9 @@ describe('Feature: update-auth-function-to-use-cache-data', () => {
       'MCP_PRIVATE_RATE_LIMIT', 'MCP_PRIVATE_RATE_TIME_RANGE_MINUTES',
       'USERS_TABLE', 'SESSIONS_TABLE', 'PARAM_STORE_PATH',
     ];
-    keysToClean.forEach(key => { delete process.env[key]; });
+    keysToClean.forEach(key => {
+      delete process.env[key];
+    });
 
     // Apply overrides
     Object.keys(envOverrides).forEach(key => {

@@ -103,7 +103,7 @@ describe('extractQueryKeywords() — query-side normalization repair', () => {
     // jest.setup.js), so this assertion fails if doc-index.js ever stops using the real
     // shared module (e.g. reverts to a local re-implementation).
     const base = process.env.SEARCH_COMMON_LAYER_PATH;
-    // eslint-disable-next-line global-require, import/no-dynamic-require
+    // eslint-disable-next-line import/no-dynamic-require
     const layerNormalize = require(`${base}/normalize`);
 
     expect(SearchCommon.normalizeText).toBe(layerNormalize.normalizeText);
@@ -112,7 +112,7 @@ describe('extractQueryKeywords() — query-side normalization repair', () => {
 
   it('produces query-time token sets equal to the index-time token sets for the same term', () => {
     const base = process.env.SEARCH_COMMON_LAYER_PATH;
-    // eslint-disable-next-line global-require, import/no-dynamic-require
+    // eslint-disable-next-line import/no-dynamic-require
     const { normalizeTerm } = require(`${base}/normalize`);
 
     const terms = ['s3', 'v2', 'cache-data', 'caching', 'templates'];

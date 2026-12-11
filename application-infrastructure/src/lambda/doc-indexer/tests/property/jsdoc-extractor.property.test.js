@@ -94,7 +94,6 @@ const jsdocFunctionArb = fc.tuple(
   };
 });
 
-
 /**
  * Arbitrary that generates a class with a JSDoc-documented method.
  */
@@ -186,7 +185,7 @@ describe('Property 4: JSDoc extraction produces valid entries', () => {
         const entry = entries[0];
         // Each @param name from the JSDoc should appear in the content
         for (const paramName of generated.paramNamesFromTags) {
-          expect(entry.content).toContain(`@param`);
+          expect(entry.content).toContain('@param');
           expect(entry.content).toContain(paramName);
         }
       }),

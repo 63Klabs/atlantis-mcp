@@ -25,7 +25,9 @@ const mockDebugAndLogError = jest.fn();
 // >! Mock @aws-sdk/client-dynamodb with base command classes that lib-dynamodb wraps
 jest.mock('@aws-sdk/client-dynamodb', () => {
   class BaseCommand {
-    constructor(input) { this.input = input; }
+    constructor(input) {
+      this.input = input;
+    }
   }
   return {
     DynamoDBClient: jest.fn().mockImplementation(() => ({})),
@@ -40,19 +42,29 @@ jest.mock('@aws-sdk/client-dynamodb', () => {
 // Mock @aws-sdk/lib-dynamodb with in-memory store behavior
 jest.mock('@aws-sdk/lib-dynamodb', () => {
   class MockGetCommand {
-    constructor(input) { this.input = input; this._type = 'GetCommand'; }
+    constructor(input) {
+      this.input = input; this._type = 'GetCommand';
+    }
   }
   class MockPutCommand {
-    constructor(input) { this.input = input; this._type = 'PutCommand'; }
+    constructor(input) {
+      this.input = input; this._type = 'PutCommand';
+    }
   }
   class MockDeleteCommand {
-    constructor(input) { this.input = input; this._type = 'DeleteCommand'; }
+    constructor(input) {
+      this.input = input; this._type = 'DeleteCommand';
+    }
   }
   class MockQueryCommand {
-    constructor(input) { this.input = input; this._type = 'QueryCommand'; }
+    constructor(input) {
+      this.input = input; this._type = 'QueryCommand';
+    }
   }
   class MockUpdateCommand {
-    constructor(input) { this.input = input; this._type = 'UpdateCommand'; }
+    constructor(input) {
+      this.input = input; this._type = 'UpdateCommand';
+    }
   }
   return {
     DynamoDBDocumentClient: {

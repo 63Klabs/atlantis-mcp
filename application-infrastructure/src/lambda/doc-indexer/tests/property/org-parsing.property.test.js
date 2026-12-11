@@ -70,7 +70,9 @@ describe('Property 16: Org list parsing from comma-delimited string', () => {
           for (let i = 0; i < orgNames.length; i++) {
             const before = spaces[i % spaces.length] || '';
             const after = spaces[(i + 1) % spaces.length] || '';
-            if (i > 0) input += ',';
+            if (i > 0) {
+              input += ',';
+            }
             input += before + orgNames[i] + after;
           }
 

@@ -52,7 +52,6 @@ const Services = require('../../../services');
 const SchemaValidator = require('../../../utils/schema-validator');
 const MCPProtocol = require('../../../utils/mcp-protocol');
 
-
 /* ------------------------------------------------------------------ */
 /*  Generators                                                        */
 /* ------------------------------------------------------------------ */

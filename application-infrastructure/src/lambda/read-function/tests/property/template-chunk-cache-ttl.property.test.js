@@ -44,7 +44,9 @@ jest.mock('@63klabs/cache-data', () => ({
  */
 function findCacheProfile(connections, connName, profileName) {
   const conn = connections.find(c => c.name === connName);
-  if (!conn) return undefined;
+  if (!conn) {
+    return undefined;
+  }
   return conn.cache.find(p => p.profile === profileName);
 }
 

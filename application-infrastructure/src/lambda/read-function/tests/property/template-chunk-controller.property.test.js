@@ -181,10 +181,16 @@ describe('Feature: template-chunk-internal-cache, Property 3: Controller sets co
         fc.option(alphaStringArb(), { nil: undefined }), // namespace (optional)
         async (templateName, category, chunkIndex, version, versionId, s3Buckets, namespace) => {
           const input = { templateName, category, chunkIndex };
-          if (version !== undefined) input.version = version;
-          if (versionId !== undefined) input.versionId = versionId;
+          if (version !== undefined) {
+            input.version = version;
+          }
+          if (versionId !== undefined) {
+            input.versionId = versionId;
+          }
           input.s3Buckets = s3Buckets;
-          if (namespace !== undefined) input.namespace = namespace;
+          if (namespace !== undefined) {
+            input.namespace = namespace;
+          }
 
           await Templates.getChunk({
             bodyParameters: { input }
@@ -230,10 +236,18 @@ describe('Feature: template-chunk-internal-cache, Property 3: Controller sets co
         fc.option(alphaStringArb(), { nil: undefined }), // namespace
         async (templateName, category, chunkIndex, version, versionId, s3Buckets, namespace) => {
           const input = { templateName, category, chunkIndex };
-          if (version !== undefined) input.version = version;
-          if (versionId !== undefined) input.versionId = versionId;
-          if (s3Buckets !== undefined) input.s3Buckets = s3Buckets;
-          if (namespace !== undefined) input.namespace = namespace;
+          if (version !== undefined) {
+            input.version = version;
+          }
+          if (versionId !== undefined) {
+            input.versionId = versionId;
+          }
+          if (s3Buckets !== undefined) {
+            input.s3Buckets = s3Buckets;
+          }
+          if (namespace !== undefined) {
+            input.namespace = namespace;
+          }
 
           await Templates.getChunk({
             bodyParameters: { input }
@@ -255,7 +269,6 @@ describe('Feature: template-chunk-internal-cache, Property 3: Controller sets co
     );
   });
 });
-
 
 describe('Feature: template-chunk-internal-cache, Property 4: Controller output preserves chunk data in MCP format', () => {
 

@@ -32,8 +32,12 @@ jest.mock('@63klabs/cache-data', () => ({
     CachedParameterSecrets: { prime: jest.fn().mockResolvedValue(undefined) },
     AppConfig: class {
       static init() {}
-      static promise() { return Promise.resolve(true); }
-      static settings() { return {}; }
+      static promise() {
+        return Promise.resolve(true);
+      }
+      static settings() {
+        return {};
+      }
     }
   }
 }));

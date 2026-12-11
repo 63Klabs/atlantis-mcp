@@ -18,17 +18,17 @@
  */
 
 // >! Web service and cache framework package
-const { tools: {DebugAndLog, ClientRequest, Response, Timer} } = require("@63klabs/cache-data");
+const { tools: {DebugAndLog, ClientRequest, Response, Timer} } = require('@63klabs/cache-data');
 
 // >! Application Modules
-const { Config } = require("./config");
+const { Config } = require('./config');
 const Routes = require('./routes');
 const RateLimiter = require('./utils/rate-limiter');
 const AuthResolver = require('./utils/auth-resolver');
 const IngressGuard = require('./utils/ingress-guard');
 
 // >! Log a cold start and time it using Timer - stop Timer in finally block
-const coldStartInitTimer = new Timer("coldStartTimer", true);
+const coldStartInitTimer = new Timer('coldStartTimer', true);
 
 // >! Initialize Config - done outside of handler so it is only done on cold start
 Config.init(); // >! we will await completion in the handler
@@ -113,7 +113,7 @@ Config.init(); // >! we will await completion in the handler
  */
 exports.handler = async (event, context) => {
 
-  DebugAndLog.debug("EVENT RECEIVED:", event);
+  DebugAndLog.debug('EVENT RECEIVED:', event);
 
   let clientRequest = null;
   let response = null;
@@ -126,7 +126,9 @@ exports.handler = async (event, context) => {
     await Config.promise(); // >! makes sure general config init is complete
     await Config.prime(); // >! makes sure all prime tasks (tasks that need to be completed AFTER init but BEFORE handler) are completed
     // >! If the cold start init timer is running, stop it and log. This won't run again until next cold start
-    if (coldStartInitTimer.isRunning()) { DebugAndLog.log(coldStartInitTimer.stop(),"COLDSTART"); }
+    if (coldStartInitTimer.isRunning()) {
+      DebugAndLog.log(coldStartInitTimer.stop(),'COLDSTART');
+    }
     // >! Now that we have verified that all cold start tasks have completed we can continue handling the request
 
     // >! Create ClientRequest and Response from event/context
@@ -163,7 +165,9 @@ exports.handler = async (event, context) => {
 
     if (!rateLimitCheck.allowed) {
       // >! Await DynamoDB update before returning to ensure state is persisted
-      if (rateLimitCheck.dynamoPromise) { await rateLimitCheck.dynamoPromise; }
+      if (rateLimitCheck.dynamoPromise) {
+        await rateLimitCheck.dynamoPromise;
+      }
       // >! Return 429 Too Many Requests with rate limit headers
       // >! Include Retry-After header indicating when to retry
       return RateLimiter.createRateLimitResponse(
@@ -191,7 +195,9 @@ exports.handler = async (event, context) => {
     await Routes.process(clientRequest, response, authInfo);
 
     // >! Await DynamoDB update before returning to ensure state is persisted
-    if (rateLimitCheck.dynamoPromise) { await rateLimitCheck.dynamoPromise; }
+    if (rateLimitCheck.dynamoPromise) {
+      await rateLimitCheck.dynamoPromise;
+    }
 
     // >! Finalize and return the API Gateway response
     // >! Response.finalize() handles CORS, cache-control, execution-time, and logging

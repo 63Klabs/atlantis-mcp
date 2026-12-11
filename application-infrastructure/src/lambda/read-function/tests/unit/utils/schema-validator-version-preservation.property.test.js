@@ -157,7 +157,6 @@ describe('Property 2a: Semver-only versions accepted by all affected tools', () 
   });
 });
 
-
 /* ------------------------------------------------------------------ */
 /*  Property 2b: Invalid Versions Rejected                            */
 /*  Validates: Requirements 3.1, 3.2                                  */
@@ -281,7 +280,6 @@ describe('Property 2b: Invalid version strings rejected', () => {
   });
 });
 
-
 /* ------------------------------------------------------------------ */
 /*  Property 2c: Non-Version Tools Unaffected                         */
 /*  Validates: Requirements 3.3, 3.4, 3.5                             */
@@ -352,7 +350,7 @@ describe('Property 2d: Non-version parameter validation unchanged', () => {
             category
           });
           expect(result.valid).toBe(false);
-          expect(result.errors.some(e => e.includes("must be one of"))).toBe(true);
+          expect(result.errors.some(e => e.includes('must be one of'))).toBe(true);
         }
       ),
       { numRuns: 100 }

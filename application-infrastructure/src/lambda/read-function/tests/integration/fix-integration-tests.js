@@ -92,7 +92,7 @@ function fixTestFile(filePath) {
   if (content.includes("jest.mock('aws-sdk'")) {
     content = content.replace(
       /jest\.mock\('aws-sdk'.*?\}\);/gs,
-      `// AWS SDK v3 is mocked via @aws-sdk/client-* packages in test setup`
+      '// AWS SDK v3 is mocked via @aws-sdk/client-* packages in test setup'
     );
     changes++;
     console.log('  ✓ Fixed AWS SDK mock');

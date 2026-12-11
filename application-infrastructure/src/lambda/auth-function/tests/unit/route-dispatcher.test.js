@@ -73,8 +73,12 @@ function createClientRequest(method, path) {
 function createResponse() {
   const state = { statusCode: null, body: null };
   return {
-    setStatusCode: jest.fn((code) => { state.statusCode = code; }),
-    setBody: jest.fn((body) => { state.body = body; }),
+    setStatusCode: jest.fn((code) => {
+      state.statusCode = code;
+    }),
+    setBody: jest.fn((body) => {
+      state.body = body;
+    }),
     getStatusCode: () => state.statusCode,
     getBody: () => state.body,
   };

@@ -565,7 +565,7 @@ async function queryIndex(options = {}) {
   }
 
   // >! Convert to array and sort by relevance descending
-  let ranked = Object.values(scoresByHash)
+  const ranked = Object.values(scoresByHash)
     .sort((a, b) => b.totalScore - a.totalScore);
 
   // >! Filter push-down (R8.2, R5.1) is now applied to the FULL ranked array, BEFORE the

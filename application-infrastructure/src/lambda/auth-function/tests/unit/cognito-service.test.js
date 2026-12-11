@@ -18,7 +18,9 @@ const mockGetValue = jest.fn();
 // Mock @aws-sdk/client-cognito-identity-provider
 jest.mock('@aws-sdk/client-cognito-identity-provider', () => {
   class MockCommand {
-    constructor(input) { this.input = input; }
+    constructor(input) {
+      this.input = input;
+    }
   }
   return {
     CognitoIdentityProviderClient: jest.fn().mockImplementation(() => ({

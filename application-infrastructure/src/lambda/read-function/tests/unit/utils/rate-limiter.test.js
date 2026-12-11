@@ -83,7 +83,6 @@ describe('hashClientIdentifier', () => {
   });
 });
 
-
 /* ------------------------------------------------------------------ */
 /*  DynamoDB Operations Tests                                         */
 /*  Requirements: 6.1, 6.2, 6.3, 8.1, 8.2, 12.4, 12.5               */
@@ -245,7 +244,6 @@ describe('DynamoDB operations', () => {
     });
   });
 });
-
 
 /* ------------------------------------------------------------------ */
 /*  checkRateLimit Tests                                              */

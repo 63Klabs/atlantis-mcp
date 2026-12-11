@@ -228,7 +228,6 @@ describe('Property 2: Policy violation correspondence', () => {
   });
 });
 
-
 // Feature: 0-0-5-password-reentry-confirmation, Property 3: Real-time mismatch suppression
 
 /* ------------------------------------------------------------------ */
@@ -291,7 +290,6 @@ describe('Property 3: Real-time mismatch suppression for empty confirm', () => {
   });
 });
 
-
 // Feature: 0-0-5-password-reentry-confirmation, Property 4: Real-time mismatch detection
 
 /* ------------------------------------------------------------------ */
@@ -348,7 +346,6 @@ describe('Property 4: Real-time mismatch detection for non-empty confirm', () =>
     );
   });
 });
-
 
 // Feature: 0-0-5-password-reentry-confirmation, Property 5: Result structure invariant
 

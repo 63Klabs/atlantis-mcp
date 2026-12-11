@@ -56,7 +56,7 @@ const { handleJsonRpc, TOOL_DISPATCH } = require('../../utils/json-rpc-router');
 
 /** Wrap a raw event in a mock clientRequest for handleJsonRpc */
 function wrapEvent(event) {
-  return { getEvent: () => event, getProps: () => ({ path: "mcp/v1", method: "POST" }), addQueryLog: jest.fn() };
+  return { getEvent: () => event, getProps: () => ({ path: 'mcp/v1', method: 'POST' }), addQueryLog: jest.fn() };
 }
 const Controllers = require('../../controllers');
 

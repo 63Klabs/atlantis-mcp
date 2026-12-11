@@ -123,8 +123,12 @@ describe('Feature: agent-asset-tools, Property 15: Chunk round-trip and index bo
         const aboveMax = await Controller.getChunk({
           bodyParameters: { input: { assetType, name, chunkIndex: totalChunks } }
         });
-        if (aboveMax.success) return false;
-        if (aboveMax.code !== 'INVALID_CHUNK_INDEX') return false;
+        if (aboveMax.success) {
+          return false;
+        }
+        if (aboveMax.code !== 'INVALID_CHUNK_INDEX') {
+          return false;
+        }
         if (
           aboveMax.details.validRange.min !== 0 ||
           aboveMax.details.validRange.max !== totalChunks - 1
@@ -146,8 +150,12 @@ describe('Feature: agent-asset-tools, Property 15: Chunk round-trip and index bo
         const belowMin = await Controller.getChunk({
           bodyParameters: { input: { assetType, name, chunkIndex: -1 } }
         });
-        if (belowMin.success) return false;
-        if (belowMin.code !== 'INVALID_INPUT') return false;
+        if (belowMin.success) {
+          return false;
+        }
+        if (belowMin.code !== 'INVALID_INPUT') {
+          return false;
+        }
 
         return true;
       }),

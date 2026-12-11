@@ -55,7 +55,7 @@ const { handleJsonRpc, TOOL_DISPATCH } = require('../../utils/json-rpc-router');
 
 /** Wrap a raw event in a mock clientRequest for handleJsonRpc */
 function wrapEvent(event) {
-  return { getEvent: () => event, getProps: () => ({ path: "mcp/v1", method: "POST" }), addQueryLog: jest.fn() };
+  return { getEvent: () => event, getProps: () => ({ path: 'mcp/v1', method: 'POST' }), addQueryLog: jest.fn() };
 }
 const Controllers = require('../../controllers');
 
@@ -120,7 +120,6 @@ describe('Feature: get-integration-working, Property 3: Correct Method Dispatch'
     fc.string({ minLength: 1, maxLength: 30 }),
     fc.integer({ min: 1, max: 999999 })
   );
-
 
   /**
    * **Validates: Requirements 2.1, 2.4, 3.2, 8.2**

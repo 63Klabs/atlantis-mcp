@@ -125,7 +125,9 @@ describe('Corpus Manifest DAO', () => {
     });
 
     it('readIndexerManifestItem returns null and warns when the GetItem call throws', async () => {
-      const mockClient = createMockClient({ get: () => { throw new Error('DynamoDB unavailable'); } });
+      const mockClient = createMockClient({ get: () => {
+        throw new Error('DynamoDB unavailable');
+      } });
       DocIndex.setDocClient(mockClient);
 
       const result = await Corpus.readIndexerManifestItem(TABLE_NAME, '20250715T060000');

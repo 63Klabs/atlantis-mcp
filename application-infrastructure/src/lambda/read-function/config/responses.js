@@ -24,17 +24,17 @@
 */
 
 const responses =  {
-  "settings": {
-    "errorExpirationInSeconds": 300,
-    "routeExpirationInSeconds": 3600,
-    "externalRequestHeadroomInMs": 8000,
+  'settings': {
+    'errorExpirationInSeconds': 300,
+    'routeExpirationInSeconds': 3600,
+    'externalRequestHeadroomInMs': 8000,
     // "someNumSetting": process.env.SOME_SETTING ?? "all" // load environment variables - you should also implement validation
   },
-  "jsonResponses": {},
-  "htmlResponses": {},
-  "xmlResponses": {},
-  "rssResponses": {},
-  "textResponses": {},
-}
+  'jsonResponses': {},
+  'htmlResponses': {},
+  'xmlResponses': {},
+  'rssResponses': {},
+  'textResponses': {},
+};
 
 module.exports = responses;

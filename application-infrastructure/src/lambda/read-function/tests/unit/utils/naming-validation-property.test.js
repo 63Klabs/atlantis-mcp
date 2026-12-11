@@ -673,7 +673,9 @@ describe('Naming Validation - Property-Based Tests', () => {
             const name = `${prefix}-${projectId}-${stageId}-${resourceSuffix}`;
 
             // Skip names that exceed Lambda length limit
-            if (name.length > 64) return;
+            if (name.length > 64) {
+              return;
+            }
 
             const result = validateApplicationResource(name, { prefix, projectId });
 
@@ -708,7 +710,9 @@ describe('Naming Validation - Property-Based Tests', () => {
           (prefix, projectId, stageId, resourceSuffix) => {
             const name = `${prefix}-${projectId}-${stageId}-${resourceSuffix}`;
 
-            if (name.length > 64) return;
+            if (name.length > 64) {
+              return;
+            }
 
             // Parse WITHOUT providing known values
             const result = validateApplicationResource(name);
@@ -752,7 +756,9 @@ describe('Naming Validation - Property-Based Tests', () => {
           (prefix, projectId, stageId, accountId, region) => {
             const name = `${prefix}-${projectId}-${stageId}-${accountId}-${region}-an`;
 
-            if (name.length < 3 || name.length > 63) return;
+            if (name.length < 3 || name.length > 63) {
+              return;
+            }
 
             const result = validateS3Bucket(name, { prefix, projectId });
 
@@ -780,7 +786,9 @@ describe('Naming Validation - Property-Based Tests', () => {
           (prefix, projectId, stageId, accountId, region) => {
             const name = `${prefix}-${projectId}-${stageId}-${accountId}-${region}`;
 
-            if (name.length < 3 || name.length > 63) return;
+            if (name.length < 3 || name.length > 63) {
+              return;
+            }
 
             const result = validateS3Bucket(name, { prefix, projectId });
 
@@ -810,7 +818,9 @@ describe('Naming Validation - Property-Based Tests', () => {
           (prefix, projectId, stageId, resourceName) => {
             const name = `${prefix}-${projectId}-${stageId}-${resourceName}`;
 
-            if (name.length < 3 || name.length > 63) return;
+            if (name.length < 3 || name.length > 63) {
+              return;
+            }
 
             const result = validateS3Bucket(name, { prefix, projectId });
 
@@ -844,7 +854,9 @@ describe('Naming Validation - Property-Based Tests', () => {
           (prefix, projectId, stageId, accountId, region) => {
             const name = `${prefix}-${projectId}-${stageId}-${accountId}-${region}-an`;
 
-            if (name.length < 3 || name.length > 63) return;
+            if (name.length < 3 || name.length > 63) {
+              return;
+            }
 
             const result = validateS3Bucket(name);
             expect(result.pattern).toBe('pattern1');
@@ -861,7 +873,9 @@ describe('Naming Validation - Property-Based Tests', () => {
           (prefix, projectId, stageId, accountId, region) => {
             const name = `${prefix}-${projectId}-${stageId}-${accountId}-${region}`;
 
-            if (name.length < 3 || name.length > 63) return;
+            if (name.length < 3 || name.length > 63) {
+              return;
+            }
 
             const result = validateS3Bucket(name);
             expect(result.pattern).toBe('pattern2');
@@ -880,7 +894,9 @@ describe('Naming Validation - Property-Based Tests', () => {
           (prefix, projectId, stageId, resourceName) => {
             const name = `${prefix}-${projectId}-${stageId}-${resourceName}`;
 
-            if (name.length < 3 || name.length > 63) return;
+            if (name.length < 3 || name.length > 63) {
+              return;
+            }
 
             const result = validateS3Bucket(name);
             expect(result.pattern).toBe('pattern3');
@@ -905,7 +921,9 @@ describe('Naming Validation - Property-Based Tests', () => {
           (prefix, projectId, stageId, accountId, region) => {
             const name = `${prefix}-${projectId}-${stageId}-${accountId}-${region}-an`;
 
-            if (name.length < 3 || name.length > 63) return;
+            if (name.length < 3 || name.length > 63) {
+              return;
+            }
 
             expect(detectResourceType(name)).toBe('s3');
           }
@@ -921,7 +939,9 @@ describe('Naming Validation - Property-Based Tests', () => {
           (prefix, projectId, stageId, accountId, region) => {
             const name = `${prefix}-${projectId}-${stageId}-${accountId}-${region}`;
 
-            if (name.length < 3 || name.length > 63) return;
+            if (name.length < 3 || name.length > 63) {
+              return;
+            }
 
             expect(detectResourceType(name)).toBe('s3');
           }
@@ -1005,7 +1025,9 @@ describe('Naming Validation - Property-Based Tests', () => {
 
             // Skip names that exceed Lambda length limit (64 chars) to avoid
             // length errors from known types that happen to match
-            if (name.length > 64) return;
+            if (name.length > 64) {
+              return;
+            }
 
             const result = validateNaming(name, {
               resourceType,

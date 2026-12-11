@@ -120,9 +120,15 @@ describe('Property 18: Exponential backoff on 403 rate limit', () => {
           // Delay should double with each attempt
           expect(delay).toBe(BASE_BACKOFF_MS * Math.pow(2, attempt - 1));
           // First attempt: 1000ms, second: 2000ms, third: 4000ms
-          if (attempt === 1) expect(delay).toBe(1000);
-          if (attempt === 2) expect(delay).toBe(2000);
-          if (attempt === 3) expect(delay).toBe(4000);
+          if (attempt === 1) {
+            expect(delay).toBe(1000);
+          }
+          if (attempt === 2) {
+            expect(delay).toBe(2000);
+          }
+          if (attempt === 3) {
+            expect(delay).toBe(4000);
+          }
         }
       ),
       { numRuns: 100 }

@@ -312,7 +312,7 @@ describe('S3VectorStore constructor (Req 4.2 config validation)', () => {
   ])('throws VectorStoreError INVALID_CONFIG when %s', (_label, config) => {
     let error;
     try {
-      // eslint-disable-next-line no-new
+
       new S3VectorStore(config);
     } catch (thrown) {
       error = thrown;

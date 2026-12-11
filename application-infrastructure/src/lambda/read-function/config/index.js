@@ -25,12 +25,12 @@ const {
     CachedSsmParameter,
     AppConfig
   }
-} = require("@63klabs/cache-data");
+} = require('@63klabs/cache-data');
 
-const settings = require("./settings.js");
-const validations = require("./validations.js");
-const connections = require("./connections.js");
-const responses = require("./responses.js");
+const settings = require('./settings.js');
+const validations = require('./validations.js');
+const connections = require('./connections.js');
+const responses = require('./responses.js');
 
 /**
  * Configuration class for 63Klabs Atlantis MCP Server Read Lambda.
@@ -83,7 +83,7 @@ class Config extends AppConfig {
 	 */
   static init() {
 
-    const timerConfigInit = new Timer("timerConfigInit", true);
+    const timerConfigInit = new Timer('timerConfigInit', true);
 
     try {
 
@@ -94,7 +94,7 @@ class Config extends AppConfig {
         secureDataKey: new CachedSsmParameter(process.env.PARAM_STORE_PATH+'CacheData_SecureDataKey', {refreshAfter: 43200}), // 12 hours
       });
 
-      DebugAndLog.debug("Cache: ", Cache.info());
+      DebugAndLog.debug('Cache: ', Cache.info());
 
     } catch (error) {
       DebugAndLog.error(`Could not initialize Config ${error.message}`, error.stack);
@@ -145,7 +145,6 @@ class Config extends AppConfig {
     return promise;
   };
 };
-
 
 module.exports = {
   Config

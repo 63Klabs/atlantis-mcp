@@ -30,7 +30,6 @@ const RETURNS_PATTERN = /^\s*@returns?\s+(?:\{([^}]*)\}\s+)?(.*)$/;
  */
 const MAX_EXCERPT_LENGTH = 200;
 
-
 /**
  * Extract keywords from a text string by delegating to the shared `search-common` layer's
  * `normalizeText`, which tokenizes, lowercases, removes stop words, and deduplicates
@@ -164,7 +163,6 @@ function detectFunction(codeAfterBlock) {
 
   return null;
 }
-
 
 /**
  * Find all class declarations in the source and map their method ranges.

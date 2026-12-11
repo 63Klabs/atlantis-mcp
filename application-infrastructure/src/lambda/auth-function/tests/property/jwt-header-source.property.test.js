@@ -202,7 +202,6 @@ describe('Property 1: Bug Condition — headerParameters Authorization Header No
   });
 });
 
-
 // ============================================================================
 // Property 2: Preservation — Existing headers Path and Rejection Behavior
 // These tests MUST PASS on UNFIXED code, confirming baseline behavior to preserve.

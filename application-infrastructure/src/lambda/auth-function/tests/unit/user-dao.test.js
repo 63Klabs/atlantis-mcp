@@ -17,7 +17,9 @@ const mockDebugAndLogError = jest.fn();
 // >! Mock @aws-sdk/client-dynamodb with base command classes that lib-dynamodb wraps
 jest.mock('@aws-sdk/client-dynamodb', () => {
   class BaseCommand {
-    constructor(input) { this.input = input; }
+    constructor(input) {
+      this.input = input;
+    }
   }
   return {
     DynamoDBClient: jest.fn().mockImplementation(() => ({})),
@@ -32,7 +34,9 @@ jest.mock('@aws-sdk/client-dynamodb', () => {
 // Mock @aws-sdk/lib-dynamodb
 jest.mock('@aws-sdk/lib-dynamodb', () => {
   class MockCommand {
-    constructor(input) { this.input = input; }
+    constructor(input) {
+      this.input = input;
+    }
   }
   return {
     DynamoDBDocumentClient: {

@@ -209,7 +209,7 @@ describe('Property 11: Failed build leaves version pointer unchanged', () => {
         try {
           // Simulate failure during first build
           throw new Error('Simulated failure');
-          // eslint-disable-next-line no-unreachable
+
           currentPointer = newVersion;
         } catch (err) {
           // Pointer stays null

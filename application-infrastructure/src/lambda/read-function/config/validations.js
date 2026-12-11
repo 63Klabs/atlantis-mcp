@@ -75,7 +75,6 @@ const isValidTool = (value) => {
   return validTools.includes(value);
 };
 
-
 /* ============================================================================
 	Exported validators for use in ClientRequest.init
 ============================================================================ */

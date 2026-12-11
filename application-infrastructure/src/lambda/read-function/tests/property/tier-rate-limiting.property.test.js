@@ -156,7 +156,6 @@ describe('Property 8: Tier-to-rate-limit configuration mapping', () => {
   });
 });
 
-
 /* ------------------------------------------------------------------ */
 /*  Property 9: Rate limit headers presence                           */
 /* ------------------------------------------------------------------ */

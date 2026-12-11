@@ -196,12 +196,24 @@ const filterComboArb = fc.record({
  */
 function expectedMatches(filters) {
   return CANDIDATES.filter((c) => {
-    if (filters.type && c.type !== filters.type) return false;
-    if (filters.subType && c.subType !== filters.subType) return false;
-    if (filters.repository && c.repository !== filters.repository) return false;
-    if (filters.repositoryType && c.repositoryType !== filters.repositoryType) return false;
-    if (filters.namespace && c.namespace !== filters.namespace) return false;
-    if (Array.isArray(filters.ghusers) && filters.ghusers.length > 0 && !filters.ghusers.includes(c.owner)) return false;
+    if (filters.type && c.type !== filters.type) {
+      return false;
+    }
+    if (filters.subType && c.subType !== filters.subType) {
+      return false;
+    }
+    if (filters.repository && c.repository !== filters.repository) {
+      return false;
+    }
+    if (filters.repositoryType && c.repositoryType !== filters.repositoryType) {
+      return false;
+    }
+    if (filters.namespace && c.namespace !== filters.namespace) {
+      return false;
+    }
+    if (Array.isArray(filters.ghusers) && filters.ghusers.length > 0 && !filters.ghusers.includes(c.owner)) {
+      return false;
+    }
     return true;
   });
 }
@@ -242,11 +254,21 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 4: Filter soundnes
         // Direct soundness: every field the result shape carries is checked against
         // what was actually requested.
         for (const r of result.results) {
-          if (filters.type) expect(r.type).toBe(filters.type);
-          if (filters.subType) expect(r.subType).toBe(filters.subType);
-          if (filters.repository) expect(r.repository).toBe(filters.repository);
-          if (filters.repositoryType) expect(r.repositoryType).toBe(filters.repositoryType);
-          if (filters.namespace) expect(r.namespace).toBe(filters.namespace);
+          if (filters.type) {
+            expect(r.type).toBe(filters.type);
+          }
+          if (filters.subType) {
+            expect(r.subType).toBe(filters.subType);
+          }
+          if (filters.repository) {
+            expect(r.repository).toBe(filters.repository);
+          }
+          if (filters.repositoryType) {
+            expect(r.repositoryType).toBe(filters.repositoryType);
+          }
+          if (filters.namespace) {
+            expect(r.namespace).toBe(filters.namespace);
+          }
         }
 
         // Indirect soundness for ghusers/owner: totalResults must equal the count of

@@ -69,11 +69,11 @@ function convertFromMilliToMinutes(milliSeconds) {
  * const resetMinutes = nextIntervalInMinutes(60); // next top-of-hour
  */
 function nextIntervalInMinutes(intervalInMinutes) {
-  let timestampInMinutes = convertFromMilliToMinutes(Date.now());
-  let date = new Date(convertFromMinutesToMilli(timestampInMinutes));
-  let coeff = convertFromMinutesToMilli(intervalInMinutes);
-  let rounded = new Date(Math.ceil(date.getTime() / coeff) * coeff);
-  let nextInMinutes = convertFromMilliToMinutes(rounded.getTime());
+  const timestampInMinutes = convertFromMilliToMinutes(Date.now());
+  const date = new Date(convertFromMinutesToMilli(timestampInMinutes));
+  const coeff = convertFromMinutesToMilli(intervalInMinutes);
+  const rounded = new Date(Math.ceil(date.getTime() / coeff) * coeff);
+  const nextInMinutes = convertFromMilliToMinutes(rounded.getTime());
   return nextInMinutes;
 }
 

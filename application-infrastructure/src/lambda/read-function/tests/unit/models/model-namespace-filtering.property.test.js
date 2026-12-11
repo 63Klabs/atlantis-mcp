@@ -227,7 +227,6 @@ describe('Feature: add-namespace-filter-to-list-templates, Property 6: Model ski
   });
 });
 
-
 /* ------------------------------------------------------------------ */
 /*  Property 7: Non-existent namespace returns empty results without  */
 /*  error                                                              */

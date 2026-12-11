@@ -36,9 +36,15 @@ jest.mock('@63klabs/cache-data', () => {
         let body = null;
         const headers = {};
         return {
-          setStatusCode: jest.fn().mockImplementation((code) => { statusCode = code; }),
-          setBody: jest.fn().mockImplementation((b) => { body = b; }),
-          addHeader: jest.fn().mockImplementation((name, value) => { headers[name] = value; }),
+          setStatusCode: jest.fn().mockImplementation((code) => {
+            statusCode = code;
+          }),
+          setBody: jest.fn().mockImplementation((b) => {
+            body = b;
+          }),
+          addHeader: jest.fn().mockImplementation((name, value) => {
+            headers[name] = value;
+          }),
           finalize: jest.fn().mockImplementation(() => ({
             statusCode,
             headers: { 'Content-Type': 'application/json', ...headers },

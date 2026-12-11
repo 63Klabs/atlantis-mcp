@@ -88,7 +88,7 @@ describe('Shared-layer X-Ray instrumentation structure', () => {
   describe.each(INSTRUMENTED_LAYER_MODULES)(
     '$file',
     ({ file, requireText }) => {
-      it(`requires the shared ./xray-capture helper (not an inline/duplicated implementation)`, () => {
+      it('requires the shared ./xray-capture helper (not an inline/duplicated implementation)', () => {
         const sourcePath = path.join(LAYER_NODEJS_DIR, file);
         const source = fs.readFileSync(sourcePath, 'utf8');
 

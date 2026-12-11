@@ -64,7 +64,7 @@ testFiles.forEach(file => {
   // Replace simple mock structures with helper function calls
   content = content.replace(
     /const mockConn = \{ host: \[\], parameters: \{\} \};\s*const mockCacheProfile = \{ pathId: '[^']+' \};\s*Config\.getConnCacheProfile\.mockReturnValue\(\{\s*conn: mockConn,\s*cacheProfile: mockCacheProfile\s*\}\);/g,
-    `const mockConnCache = createMockConnCacheProfile();\n      Config.getConnCacheProfile.mockReturnValue(mockConnCache);`
+    'const mockConnCache = createMockConnCacheProfile();\n      Config.getConnCacheProfile.mockReturnValue(mockConnCache);'
   );
 
   // Replace mockConn references with mockConnCache.conn

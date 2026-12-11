@@ -39,14 +39,14 @@ const Models = require('../models');
  * const result = await Templates.list({ s3Buckets: ['bucket1', 'bucket2'] });
  */
 async function list(options = {}) {
-  const logName = "service.templates.list";
+  const logName = 'service.templates.list';
   const { category, s3Buckets, namespace } = options;
 
   // >! Get connection and cache profile from config
   const { conn, cacheProfile } = Config.getConnCacheProfile('s3-templates', 'templates-list');
 
   if (!conn || !cacheProfile) {
-    const errorMsg = `${logName}: Failed to get connection and/or cache profile for s3-templates/templates-list`
+    const errorMsg = `${logName}: Failed to get connection and/or cache profile for s3-templates/templates-list`;
     DebugAndLog.error(errorMsg);
     throw new Error(errorMsg);
   }
@@ -147,7 +147,7 @@ async function list(options = {}) {
  * });
  */
 async function get(options = {}) {
-  const logName = "service.templates.get";
+  const logName = 'service.templates.get';
   const { category, templateName, version, versionId, s3Buckets, namespace } = options;
 
   if (!category || !templateName) {
@@ -219,7 +219,7 @@ async function get(options = {}) {
     }
 
     // >! We need to wrap the list in a response format suitable for CacheableDataAccess
-    if ("errors" in template) {
+    if ('errors' in template) {
       DebugAndLog.warn(`${logName}.fetchFunction: Template data contains errors`, { errors: template.errors });
       return ApiRequest.error({body: template});
     } else {
@@ -256,7 +256,7 @@ async function get(options = {}) {
  * // Returns: { templateName, category, namespace, bucket, versions: [...] }
  */
 async function listVersions(options = {}) {
-  const logName = "service.templates.listVersions";
+  const logName = 'service.templates.listVersions';
   const { category, templateName, s3Buckets, namespace } = options;
 
   if (!category || !templateName) {
@@ -294,7 +294,7 @@ async function listVersions(options = {}) {
     const versionList = await Models.S3Templates.listVersions(connection, opts);
 
     // >! We need to wrap the list in a response format suitable for CacheableDataAccess
-    if ("errors" in versionList) {
+    if ('errors' in versionList) {
       DebugAndLog.warn(`${logName}.fetchFunction: Template version list contains errors`, { errors: versionList.errors });
       return ApiRequest.error({body: versionList});
     } else {
@@ -327,7 +327,7 @@ async function listVersions(options = {}) {
  * // ]
  */
 async function listCategories() {
-  const logName = "service.templates.listCategories";
+  const logName = 'service.templates.listCategories';
   // >! Use settings.templates.categories for category list
   const categories = Config.settings().templates.categories;
 
@@ -439,7 +439,7 @@ function extractSubcategories(templates) {
  * // ]
  */
 async function checkUpdates(options = {}) {
-  const logName = "service.templates.checkUpdates";
+  const logName = 'service.templates.checkUpdates';
   const { templates, s3Buckets, namespace } = options;
 
   if (!templates || !Array.isArray(templates) || templates.length === 0) {

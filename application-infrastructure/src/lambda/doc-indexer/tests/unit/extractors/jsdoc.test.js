@@ -89,7 +89,6 @@ describe('JSDoc Extractor', () => {
     });
   });
 
-
   describe('detectFunction', () => {
     it('detects standard function declaration', () => {
       const result = detectFunction('function getData(id) {\n  return id;\n}');
@@ -225,7 +224,6 @@ describe('JSDoc Extractor', () => {
       expect(result).not.toContain('@returns');
     });
   });
-
 
   describe('extract', () => {
     it('extracts a standard function with JSDoc', () => {

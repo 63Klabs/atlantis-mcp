@@ -302,9 +302,15 @@ function validateApplicationResource(name, options = {}) {
     }
 
     // Assign what we can
-    if (parts.length >= 1) components.prefix = parts[0];
-    if (parts.length >= 2) components.projectId = parts[1];
-    if (!isShared && parts.length >= 3) components.stageId = parts[2];
+    if (parts.length >= 1) {
+      components.prefix = parts[0];
+    }
+    if (parts.length >= 2) {
+      components.projectId = parts[1];
+    }
+    if (!isShared && parts.length >= 3) {
+      components.stageId = parts[2];
+    }
 
     // Still validate assigned components even in partial mode
     if (components.prefix && !prefix && !/^[a-z0-9]+$/i.test(components.prefix)) {
@@ -401,7 +407,9 @@ function validateApplicationResource(name, options = {}) {
  * @returns {{region: string, endIdx: number}|null} Matched region and end index, or null
  */
 function matchRegionAt(segments, startIdx) {
-  if (startIdx + 2 >= segments.length) return null;
+  if (startIdx + 2 >= segments.length) {
+    return null;
+  }
   const candidate = segments[startIdx] + '-' + segments[startIdx + 1] + '-' + segments[startIdx + 2];
   if (REGION_PATTERN.test(candidate)) {
     return { region: candidate, endIdx: startIdx + 2 };
@@ -508,7 +516,9 @@ function parsePrefixSegments(prefixStr, knownValues = {}) {
         }
       } else if (isShared || remSegments.length === 0) {
         // No stageId needed or nothing left
-        if (remaining) components.resourceName = remaining;
+        if (remaining) {
+          components.resourceName = remaining;
+        }
       } else {
         // Remaining could be resourceName if stageId is optional
         components.resourceName = remaining;
@@ -918,8 +928,12 @@ function validateServiceRoleResource(name, options = {}) {
     }
 
     // Assign what we can
-    if (parts.length >= 1) components.prefix = parts[0];
-    if (parts.length >= 2) components.projectId = parts[1];
+    if (parts.length >= 1) {
+      components.prefix = parts[0];
+    }
+    if (parts.length >= 2) {
+      components.projectId = parts[1];
+    }
 
     // Still validate prefix even in partial mode
     if (components.prefix && !prefix && !/^[A-Z][A-Z0-9]*$/.test(components.prefix)) {

@@ -66,10 +66,10 @@ const nextIntervalInMinutes = function (intervalInMinutes, offsetInMinutes = 0) 
   // Add offset so we can calculate from midnight local time — future use
   timestampInMinutes += offsetInMinutes;
   // Convert the minutes into a date
-  let date = new Date(convertFromMinutesToMilli(timestampInMinutes));
+  const date = new Date(convertFromMinutesToMilli(timestampInMinutes));
   // Round up to next interval boundary
-  let coeff = convertFromMinutesToMilli(intervalInMinutes);
-  let rounded = new Date(Math.ceil(date.getTime() / coeff) * coeff);
+  const coeff = convertFromMinutesToMilli(intervalInMinutes);
+  const rounded = new Date(Math.ceil(date.getTime() / coeff) * coeff);
   let nextInMinutes = convertFromMilliToMinutes(rounded.getTime());
   // Revert the offset so we are looking at UTC
   nextInMinutes -= offsetInMinutes;

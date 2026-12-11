@@ -48,7 +48,7 @@ const { handleJsonRpc } = require('../../utils/json-rpc-router');
 
 /** Wrap a raw event in a mock clientRequest for handleJsonRpc */
 function wrapEvent(event) {
-  return { getEvent: () => event, getProps: () => ({ path: "mcp/v1", method: "POST" }), addQueryLog: jest.fn() };
+  return { getEvent: () => event, getProps: () => ({ path: 'mcp/v1', method: 'POST' }), addQueryLog: jest.fn() };
 }
 const { JSON_RPC_ERRORS } = require('../../utils/mcp-protocol');
 
@@ -73,7 +73,11 @@ describe('Feature: get-integration-working, Property 4: Standard Error Codes for
     const nonJsonStringArb = fc.oneof(
       // Strings with unbalanced braces/brackets
       fc.string({ minLength: 1, maxLength: 100 }).filter(s => {
-        try { JSON.parse(s); return false; } catch { return true; }
+        try {
+          JSON.parse(s); return false;
+        } catch {
+          return true;
+        }
       }),
       // Strings with special characters that break JSON parsing
       fc.constantFrom(
@@ -133,14 +137,18 @@ describe('Feature: get-integration-working, Property 4: Standard Error Codes for
       idArb.chain(id =>
         methodArb.map(method => {
           const obj = { method };
-          if (id !== undefined) obj.id = id;
+          if (id !== undefined) {
+            obj.id = id;
+          }
           return obj;
         })
       ),
       // Missing method field entirely, has jsonrpc
       idArb.map(id => {
         const obj = { jsonrpc: '2.0' };
-        if (id !== undefined) obj.id = id;
+        if (id !== undefined) {
+          obj.id = id;
+        }
         return obj;
       }),
       // Wrong jsonrpc version (not "2.0")
@@ -150,13 +158,17 @@ describe('Feature: get-integration-working, Property 4: Standard Error Codes for
         idArb
       ).map(([version, method, id]) => {
         const obj = { jsonrpc: version, method };
-        if (id !== undefined) obj.id = id;
+        if (id !== undefined) {
+          obj.id = id;
+        }
         return obj;
       }),
       // jsonrpc is a number instead of string "2.0"
       fc.tuple(fc.integer(), methodArb, idArb).map(([version, method, id]) => {
         const obj = { jsonrpc: version, method };
-        if (id !== undefined) obj.id = id;
+        if (id !== undefined) {
+          obj.id = id;
+        }
         return obj;
       }),
       // Both jsonrpc and method missing (just random JSON object)

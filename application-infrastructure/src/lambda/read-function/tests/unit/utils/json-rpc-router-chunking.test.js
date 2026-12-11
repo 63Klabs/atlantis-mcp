@@ -58,7 +58,6 @@ const Controllers = require('../../../controllers');
 const ContentSizer = require('../../../utils/content-sizer');
 const ContentChunker = require('../../../utils/content-chunker');
 
-
 /**
  * Helper: build a JSON-RPC 2.0 tools/call event
  *

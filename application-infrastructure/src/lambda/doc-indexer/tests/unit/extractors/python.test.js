@@ -95,7 +95,6 @@ describe('Python Extractor', () => {
     });
   });
 
-
   describe('extractDocstring', () => {
     it('extracts single-line docstring with double quotes', () => {
       const lines = ['    """Does stuff."""'];
@@ -266,7 +265,6 @@ describe('Python Extractor', () => {
       expect(result.args[0].description).toContain('multiple lines');
     });
   });
-
 
   describe('buildContent', () => {
     it('combines signature, description, args, returns, and raises', () => {
@@ -505,9 +503,9 @@ describe('Python Extractor', () => {
 
     it('handles single-quote docstrings', () => {
       const code = [
-        "def greet(name):",
+        'def greet(name):',
         "    '''Say hello.'''",
-        "    pass"
+        '    pass'
       ].join('\n');
 
       const entries = extract(code, 'utils.py', context);

@@ -41,7 +41,7 @@ const Models = require('../models');
  * const result = await Starters.list({ namespace: 'my-namespace' });
  */
 async function list(options = {}) {
-  const logName = "service.starters.list";
+  const logName = 'service.starters.list';
   const { s3Buckets, namespace } = options;
 
   // >! Get connection and cache profile from config
@@ -134,7 +134,7 @@ async function list(options = {}) {
  * });
  */
 async function get(options = {}) {
-  const logName = "service.starters.get";
+  const logName = 'service.starters.get';
   const { starterName, s3Buckets, namespace } = options;
 
   if (!starterName) {
@@ -206,7 +206,7 @@ async function get(options = {}) {
     }
 
     // >! We need to wrap the result in a response format suitable for CacheableDataAccess
-    if ("errors" in starter) {
+    if ('errors' in starter) {
       DebugAndLog.warn(`${logName}.fetchFunction: Starter data contains errors`, { errors: starter.errors });
       return ApiRequest.error({body: starter});
     } else {
