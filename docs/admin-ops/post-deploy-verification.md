@@ -131,7 +131,7 @@ The outcome is the first rule below that applies. The exit code of the script is
 
 A green stage therefore always means the core was verified. A stage with outcome `passed` can still contain `WARN` and `SKIP` lines, so read them after changes to the edge or the key.
 
-If the verifier's own tests fail, the build stops earlier, in `pre_build`, before any post-deploy script runs. That failure is a code problem and is unrelated to the deployed stage.
+If a test in either test package (`tests/postdeploy-verify` or `tests/postdeploy`) fails, the build stops earlier, in `pre_build`, before any post-deploy script runs. The site is not published and `05-verify-deployment.sh` does not run for that deployment. That failure is a code problem and is unrelated to the deployed stage.
 
 ## Finding runs with Logs Insights
 

@@ -3,8 +3,9 @@
   "version": "0.0.1",
   "private": true,
   "description": "Post-deployment static generation tests",
+  "type": "module",
   "scripts": {
-    "test": "node ./node_modules/jest/bin/jest.js --config jest.config.js"
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js"
   },
   "devDependencies": {
     "@jest/globals": "30.5.2",

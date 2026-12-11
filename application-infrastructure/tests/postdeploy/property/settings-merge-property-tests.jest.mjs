@@ -1,8 +1,11 @@
 // Feature: production-domain, Property 1: Settings merge produces correct union with stage override
 // Validates: Requirements 2.2, 2.3, 2.4, 2.6
 
-const fc = require('fast-check');
-const { loadSettings } = require('../../../postdeploy-scripts/settings-loader');
+import { describe, it, test, expect } from '@jest/globals';
+import fc from 'fast-check';
+import { loadHelper } from '../helpers/load-helpers.mjs';
+
+const { loadSettings } = loadHelper('settings-loader');
 
 /**
  * Set of Object.prototype property names to exclude from generated keys.

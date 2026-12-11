@@ -2,10 +2,14 @@
 // Validates: The resolver script correctly handles API Gateway exports
 // containing null array entries, circular $ref pointers, and x-circular-ref markers.
 
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const os = require('os');
+import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
 const SCRIPT_PATH = path.resolve(
   __dirname,
@@ -15,6 +19,8 @@ const FIXTURE_PATH = path.resolve(
   __dirname,
   '../fixtures/openapi-sample.json'
 );
+// The expected page title comes from the fixture, so no stage-prefixed name is written here
+const FIXTURE_TITLE = JSON.parse(fs.readFileSync(FIXTURE_PATH, 'utf8')).info.title;
 
 describe('resolve-and-render-spec.js', () => {
   let tempDir;
@@ -116,7 +122,7 @@ describe('resolve-and-render-spec.js', () => {
     });
 
     const html = fs.readFileSync(outputPath, 'utf8');
-    expect(html).toContain('<title>prod63k-atlantis-mcp-test-WebApi</title>');
+    expect(html).toContain(`<title>${FIXTURE_TITLE}</title>`);
   });
 
   it('should substitute server URL template variables with their defaults', () => {

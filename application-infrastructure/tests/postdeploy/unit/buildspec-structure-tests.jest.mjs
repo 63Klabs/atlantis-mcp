@@ -1,9 +1,13 @@
 // Unit tests for buildspec-postdeploy.yml structure
 // Validates: Requirements 1.1, 1.2, 1.3, 1.4, 9.1, 9.4
 
-const fs = require('fs');
-const path = require('path');
-const yaml = require('js-yaml');
+import { describe, it, expect, beforeAll } from '@jest/globals';
+import fs from 'node:fs';
+import path from 'node:path';
+import yaml from 'js-yaml';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
 const BUILDSPEC_PATH = path.resolve(
   __dirname,
@@ -43,6 +47,54 @@ describe('buildspec-postdeploy.yml structure', () => {
         (cmd) => typeof cmd === 'string' && cmd.includes('pandoc')
       );
       expect(hasPandocInstall).toBe(true);
+    });
+  });
+
+  describe('pre_build phase', () => {
+    // 0-0-8-revive-postdeploy-tests Requirement 8.1: this package pins its own block
+    const VERIFIER_CD = 'cd "$CODEBUILD_SRC_DIR/application-infrastructure/tests/postdeploy-verify"';
+    // >! Exact string: includes('tests/postdeploy') also matches the verifier's postdeploy-verify path
+    const POSTDEPLOY_CD = 'cd "$CODEBUILD_SRC_DIR/application-infrastructure/tests/postdeploy"';
+    const POSTDEPLOY_BLOCK = [
+      POSTDEPLOY_CD,
+      'npm ci --include=dev',
+      'NODE_ENV=test npm test',
+      'cd "$CODEBUILD_SRC_DIR"'
+    ];
+    let preBuild;
+    let buildCommands;
+    let start;
+
+    beforeAll(() => {
+      preBuild = buildspec.phases.pre_build.commands.map(String);
+      buildCommands = buildspec.phases.build.commands.map(String);
+      start = preBuild.indexOf(POSTDEPLOY_CD);
+    });
+
+    it('runs the post-deploy script tests as consecutive commands', () => {
+      expect(start).toBeGreaterThanOrEqual(0);
+      expect(preBuild.slice(start, start + 4)).toEqual(POSTDEPLOY_BLOCK);
+    });
+
+    it('runs them after the verifier tests', () => {
+      const verifierCd = preBuild.indexOf(VERIFIER_CD);
+      expect(verifierCd).toBeGreaterThanOrEqual(0);
+      expect(preBuild[verifierCd + 2]).toBe('NODE_ENV=test npm test');
+      expect(start).toBeGreaterThan(verifierCd + 2);
+    });
+
+    it('runs them last in pre_build', () => {
+      expect(start + 4).toBe(preBuild.length);
+    });
+
+    it('labels the block for the build log', () => {
+      // The verification runbook finds the section in the build log by this line
+      expect(preBuild[start - 1]).toBe('echo "--- Testing Post-Deploy Scripts ---"');
+    });
+
+    it('does not run them in the build phase', () => {
+      expect(buildCommands).not.toContain(POSTDEPLOY_CD);
+      expect(buildCommands).not.toContain('NODE_ENV=test npm test');
     });
   });
 

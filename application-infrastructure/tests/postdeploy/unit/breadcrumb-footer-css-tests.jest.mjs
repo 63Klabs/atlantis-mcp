@@ -1,8 +1,12 @@
 // Unit tests for breadcrumb and footer CSS rules in the Pandoc stylesheet
 // Validates: Requirements 3.1, 3.2, 3.3
 
-const fs = require('fs');
-const path = require('path');
+import { describe, it, expect, beforeAll } from '@jest/globals';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
 const CSS_PATH = path.resolve(
   __dirname,

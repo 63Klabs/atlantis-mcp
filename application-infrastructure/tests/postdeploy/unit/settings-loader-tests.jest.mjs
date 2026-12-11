@@ -1,15 +1,17 @@
 // Unit tests for settings-loader.js
 // Validates: Requirements 2.2, 2.3, 2.4, 2.5, 2.6
 
-const { loadSettings } = require('../../../postdeploy-scripts/settings-loader');
-const settingsData = require('../../../src/static/settings.json');
+import { describe, it, expect } from '@jest/globals';
+import { loadHelper, readSettings } from '../helpers/load-helpers.mjs';
+
+const { loadSettings } = loadHelper('settings-loader');
+const settingsData = readSettings();
 
 describe('settings-loader – loadSettings()', () => {
   it('should merge default values with beta overrides for beta stage', () => {
     const result = loadSettings(settingsData, 'beta');
 
-    // beta has no overrides in settings.json, so result equals defaults
-    expect(result).toEqual(settingsData.default);
+    expect(result).toEqual({ ...settingsData.default, ...settingsData.beta });
   });
 
   it('should merge default values with prod domain for prod stage', () => {

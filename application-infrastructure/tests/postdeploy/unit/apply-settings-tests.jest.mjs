@@ -1,11 +1,18 @@
 // Unit tests for apply-settings.js
 // Validates: Requirements 2.5, 3.3, 4.1, 4.2, 4.5, 5.1, 5.2, 6.2, 6.4
 
-'use strict';
 
-const path = require('path');
-const { execFileSync } = require('child_process');
-const { replaceTokens, replaceApiGatewayUrl } = require('../../../postdeploy-scripts/apply-settings');
+import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { loadHelper } from '../helpers/load-helpers.mjs';
+
+const __dirname = fileURLToPath(new URL('.', import.meta.url));
+
+const { replaceTokens, replaceApiGatewayUrl } = loadHelper('apply-settings');
 
 const SCRIPT_PATH = path.resolve(__dirname, '../../../postdeploy-scripts/apply-settings.js');
 
@@ -101,10 +108,21 @@ describe('apply-settings – replaceApiGatewayUrl()', () => {
 });
 
 describe('apply-settings – CLI error handling', () => {
+  let targetDir;
+  beforeAll(() => {
+    // A private temporary directory, so the CLI could never rewrite files in a shared /tmp
+    targetDir = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-settings-test-'));
+  });
+  afterAll(() => {
+    if (targetDir) {
+      fs.rmSync(targetDir, { recursive: true, force: true });
+    }
+  });
   it('should exit non-zero when given an invalid settings file path', () => {
     expect(() => {
-      execFileSync('node', [SCRIPT_PATH, '/nonexistent/settings.json', '/tmp', 'prod'], {
-        stdio: 'pipe'
+      execFileSync('node', [SCRIPT_PATH, '/nonexistent/settings.json', targetDir, 'prod'], {
+        stdio: 'pipe',
+        timeout: 15000
       });
     }).toThrow();
   });

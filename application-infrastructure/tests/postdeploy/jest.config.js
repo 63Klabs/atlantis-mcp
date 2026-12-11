@@ -1,5 +1,6 @@
-module.exports = {
+export default {
   testEnvironment: 'node',
-  testMatch: ['**/*.property.test.js', '**/*.test.js'],
-  rootDir: '.'
+  testMatch: ['**/*.jest.mjs'],
+  testPathIgnorePatterns: ['/node_modules/'],
+  transform: {}
 };

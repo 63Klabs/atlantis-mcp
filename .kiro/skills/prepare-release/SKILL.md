@@ -33,6 +33,7 @@ Steps:
    | each `application-infrastructure/src/lambda/layers/*/` | `NODE_ENV=test npm test` | 600s |
    | `application-infrastructure/src/static` | `NODE_ENV=test npm test` | 600s |
    | `application-infrastructure/tests/postdeploy-verify` | `NODE_ENV=test npm test` | 600s |
+   | `application-infrastructure/tests/postdeploy` | `NODE_ENV=test npm test` | 300s |
    | `application-infrastructure/tests/kiro-skills` | `NODE_ENV=test npm test` | 300s |
    | `application-infrastructure/build-scripts` | `python3 -m unittest` | 120s |
 
