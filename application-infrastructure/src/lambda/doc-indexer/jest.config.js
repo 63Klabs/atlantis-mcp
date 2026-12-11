@@ -2,7 +2,7 @@ module.exports = {
   testEnvironment: 'node',
   setupFiles: ['./jest.setup.js'],
   testMatch: ['**/tests/**/*.test.js'],
-  testPathIgnorePatterns: ['/node_modules/', '/tests/performance/'],
+  testPathIgnorePatterns: ['/node_modules/'],
   collectCoverageFrom: [
     '**/*.js',
     '!**/node_modules/**',

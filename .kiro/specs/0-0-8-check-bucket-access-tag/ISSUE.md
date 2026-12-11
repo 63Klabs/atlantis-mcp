@@ -72,3 +72,22 @@ The Read function serves content only from configured buckets that carry `atlant
 - [0-0-8-lint-indent-and-code-style PLAN.md](../0-0-8-lint-indent-and-code-style/PLAN.md), Decision D10
 - [Multiple S3 buckets](../../../docs/admin-ops/deployment/multiple-s3-buckets.md)
 - [Agent asset layout](../../../docs/admin-ops/deployment/agent-asset-layout.md)
+
+## Handoff from 0-0-8-prune-tests-and-ensure-automation: skipped tests for `atlantis-mcp:IndexPriority`
+
+Added 2026-12-11 when the six skipped `read-function` suites were mapped and deleted (decision OD6 of [0-0-8-prune-tests-and-ensure-automation](../0-0-8-prune-tests-and-ensure-automation/requirements.md)). The suites were `describe.skip`, so none of these cases ran. Un-skipped, each failed or passed only because nothing was mocked.
+
+**State today.** `getIndexedNamespaces` in `models/s3-templates.js` and `models/s3-starters.js` does not read the `atlantis-mcp:IndexPriority` tag. It lists the root prefixes of the bucket (`ListObjectsV2` with `Delimiter: '/'`) and returns them in S3 order, and a `TODO` marks the tag read. The behavior below does not exist in the code. The Open points above ask whether the tag is also unchecked.
+
+Cases from `tests/integration/s3-integration.test.js`, `describe('15.6.2 Test namespace indexing (atlantis-mcp:IndexPriority tag)')`, each calling `getIndexedNamespaces('test-bucket')` with `GetBucketTaggingCommand` mocked to return the tag set shown:
+
+| Case | Tag set | Expected result |
+|------|---------|-----------------|
+| should index namespaces listed in IndexPriority tag | `atlantis-mcp:Allow=true`, `atlantis-mcp:IndexPriority=atlantis,finance,devops` | `['atlantis', 'finance', 'devops']` |
+| should return empty array when IndexPriority tag is missing | `atlantis-mcp:Allow=true` only | `[]` |
+| should handle single namespace in IndexPriority | `atlantis-mcp:IndexPriority=atlantis` | `['atlantis']` |
+| should respect namespace priority order | `atlantis-mcp:IndexPriority=priority1,priority2,priority3` | `priority1`, `priority2`, `priority3` in that order |
+
+Case from `tests/integration/multi-source-integration.test.js`, `describe('15.2.5 Namespace Discovery Across Buckets')`: "should discover namespaces from IndexPriority tag in each bucket". With three buckets tagged `atlantis,finance`, `devops,security`, and `atlantis`, `S3Templates.list` is expected to list the template prefix of each tagged namespace in each bucket (for example `bucket-2` with the prefixes `devops/` and `security/`).
+
+The five `atlantis-mcp:Allow` cases (`describe('15.6.1 …')`) are recorded in the Coverage map of the prune spec's `VERIFICATION.md`. The test of `S3Templates.list` that reads namespaces from the root prefixes, and that this change may replace, is `tests/unit/models/s3-templates-list-namespaces.test.js`.

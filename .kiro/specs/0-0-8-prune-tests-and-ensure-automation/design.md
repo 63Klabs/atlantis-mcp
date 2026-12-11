@@ -290,7 +290,7 @@ When revive is finished and the Sync is done, Phase 3 also records what revive d
 | `read-function/tests/fix-service-mocks.js`, `read-function/tests/integration/fix-integration-tests.js` | `git rm` | One-off rewrite scripts (`fs.writeFileSync` on test files); `git grep -n "fix-service-mocks\|fix-integration-tests"` finds no reference |
 | `read-function/tests/performance/lambda-performance.test.js` | `git rm` | `describe.skip` and in `testPathIgnorePatterns`, so it never ran; timing assertions; deployed performance is observed in CloudWatch |
 | `testPathIgnorePatterns` in the 7 configs that list `'/tests/performance/'` | Becomes `['/node_modules/']` | Matches nothing after the deletion |
-| `read-function/tests/index.test.js:3-6` | Delete the `if (tools.nodeVerMajor < 22) { … process.exit(0); }` block | Exiting from a test file makes Jest report a suite error; the suite's own test asserts Node ≥ 22 |
+| `read-function/tests/index.test.js:4-7` (`:3` is the `Testing Against Node version` log line and stays) | Delete the `if (tools.nodeVerMajor < 22) { … process.exit(0); }` block | Exiting from a test file makes Jest report a suite error; the suite's own test asserts Node ≥ 22 |
 | `read-function/tests/unit/models/s3-templates-dao.test.js:251,397,423` | `it.skip(` becomes `it(` | Suite passes 23 of 23 |
 
 ### 3.2 Coverage map for the six skipped suites (Requirement 6)
@@ -300,7 +300,6 @@ The suites and their test counts: `multi-source-integration` 14, `caching-integr
 **Method**, for each suite, in a test shell in `read-function`:
 
 1. Make a temporary un-skipped copy next to the original, so relative `require` paths still resolve, and run it alone with JSON output outside the repository:
-
    ```bash
    OUT=$(mktemp -d)
    f=tests/integration/s3-integration.test.js
@@ -310,16 +309,15 @@ The suites and their test counts: `multi-source-integration` 14, `caching-integr
    rm -f "$probe"
    node -e 'const r=require(process.argv[1]);for(const t of r.testResults.flatMap(s=>s.assertionResults))console.log(t.status+"\t"+t.fullName)' "$OUT/s3.json"
    ```
-
    `rate-limiting.test.js` crashes on load (`limitPerWindow` of undefined); record "suite error" for each of its tests. Delete `$OUT` at the end. `git status --short` must show no probe file.
 2. For each test, decide the disposition in this order:
-   - **handed off**: the five tests in `s3-integration.test.js` `describe('15.6.1 Test S3 bucket access checking (atlantis-mcp:Allow tag)')` (`:21-99`) go to `0-0-8-check-bucket-access-tag`. A rate-limit test goes to `0-0-8-rate-limit-record-shared-across-tiers` when that spec's `ISSUE.md` or `PLAN.md` (read only) says the behavior it asserts will change. The record names the spec and the asserted behavior.
-   - **covered**: an active test asserts the same behavior. Search the counterparts named in PLAN.md claim 13 (`unit/lambda/multi-bucket-handling`, `multi-github-org-handling`, `brown-out-support`, `cache-scenarios`, `unit/models/s3-templates-dao`, `s3-common`, `github-api-dao`, `unit/utils/rate-limiter` and its property tests) for the function under test and the asserted outcome; name the covering file and full test title.
-   - **moved**: no active test covers it and it passed un-skipped. Copy it into the counterpart `*.test.js` file, adapted to that file's existing mocks and setup, and run that file. It must pass there.
-   - **dropped**: it failed un-skipped and the behavior is covered (name the covering test).
-   
-   A test that failed un-skipped and whose behavior no active test covers has no disposition under Requirement 6.2. The agent records it as "uncovered, fails", does not delete that suite, and stops with a report for the owner.
-3. Write the map in `VERIFICATION.md` before any of the six files is deleted, then `git rm` them (no owner review, Requirement 6.6). The map also lists the Phase 1 timing test as dropped (Requirement 6.5).
+   - **handed off**: the five tests in `s3-integration.test.js` `describe('15.6.1 Test S3 bucket access checking (atlantis-mcp:Allow tag)')` (`:21-99`) and the `atlantis-mcp:IndexPriority` tag tests (`s3-integration` 15.6.2, `multi-source-integration` 15.2.5 "should discover namespaces from IndexPriority tag in each bucket") go to `0-0-8-check-bucket-access-tag` (OD6). The `IndexPriority` cases are listed in a short factual note in that spec's `ISSUE.md` (the one edit outside this spec's directory, staged by explicit path); the `Allow` cases are already named in that `ISSUE.md` and are recorded in the Coverage map. A rate-limit test goes to `0-0-8-rate-limit-record-shared-across-tiers` when that spec's `ISSUE.md` or `PLAN.md` (read only) says the behavior it asserts will change. The record names the spec and the asserted behavior.
+   - **covered**: an active test that **runs the real code** asserts the same behavior. Search the files that run the real DAO or limiter: `unit/models/s3-templates-dao`, `s3-templates-or-condition`, `s3-templates-nested`, `s3-starters-dao`, `s3-common`, `github-api-dao`, `integration/s3-modules-nested`, `unit/utils/rate-limiter` and its property tests, `property/tier-rate-limiting`, `unit/utils/client-address`, `unit/utils/settings-property`, `unit/lambda/read-handler` and `cache-scenarios`. Name the covering file and full test title. **Do not count** `unit/lambda/namespace-discovery`, `multi-bucket-handling`, and `brown-out-support`: the first has only `expect(true).toBe(true)` tests, and the other two mock `models/s3-templates` and `models/github-api` and assert the mock's own return value (found while running task 8.4, OD6). `multi-github-org-handling` is not counted either unless it was read and found to run the DAO. `cache-scenarios` asserts the arguments `services/templates` passes to `CacheableDataAccess.getData`, not caching behavior.
+   - **new real test**: no active test runs the real code, and the behavior exists in the code. Write an active `*.test.js` test (the Lambda packages discover only that pattern until task 9) that runs the real module and mocks only at the boundary: `global.fetch` and `Config.settings()` for `models/github-api.js`, the `AWS.s3.client` of `@63klabs/cache-data` for the S3 DAOs, `AWS.dynamo`, the salt, and `Date.now` for `utils/rate-limiter.js`. Never mock the code under test and never mock the DAO's own return value. Check each new test by temporarily breaking the behavior it asserts (remove the header, swallow the bucket error, and so on), seeing it fail, and restoring the code with `git status --short` showing no diff there. Record each check.
+   - **moved**: no active test covers it, it passed un-skipped, and it asserts real behavior (not a literal defined in the test). Copy it into the counterpart `*.test.js` file, adapted to that file's existing mocks and setup, and run that file. It must pass there.
+   - **dropped**: it asserts only a literal defined in the test, a retired API, a behavior the code does not have, or the behavior of a dependency (`@63klabs/cache-data`); it contradicts behavior an active test asserts; or it measures wall-clock time. Record the reason and the covering test for the current behavior, if there is one. A test that passed un-skipped but asserts only a test-local literal is dropped, not moved.
+   A failing test whose behavior does not exist and concerns bucket-tag access control is handed off. A failing test with no real-code coverage that fits none of the above is recorded as "uncovered, fails"; the agent does not delete that suite and stops with a report for the owner, with options.
+3. Write the map in `VERIFICATION.md` before any of the six files is deleted, then `git rm` them (no owner review, Requirement 6.7). The map also lists the Phase 1 timing test as dropped (Requirement 6.5), and the summary counts per disposition.
 
 Map format:
 
@@ -327,8 +325,9 @@ Map format:
 | Suite | Test (full title) | Un-skipped | Disposition | Evidence |
 |-------|-------------------|------------|-------------|----------|
 | s3-integration | 15.6.1 … should … | passed | handed off | 0-0-8-check-bucket-access-tag: `atlantis-mcp:Allow` tag check |
-| caching-integration | … | failed | dropped | covered by `unit/lambda/cache-scenarios.test.js` "…" |
-| rate-limiting-integration | … | passed | moved | to `unit/utils/rate-limiter.test.js`, passes |
+| caching-integration | … | failed | dropped | tests only `@63klabs/cache-data`; no code of this repository runs |
+| github-integration | … | failed | new real test | `tests/unit/models/github-api-auth-header.test.js` "…" |
+| s3-integration | … | failed | covered | `tests/unit/models/s3-templates-or-condition.test.js` "…" |
 ```
 
 ### 3.3 Lambda packages discover `*.jest.mjs` (Requirement 7)
@@ -354,7 +353,7 @@ and in `s3-vectors-provisioner` and the three layers:
 
 The ESLint configs already cover `**/*.jest.mjs`. `doc-ai-common/smoke/doc-ai-smoke.jest.js` is outside `tests/` and is a `.jest.js` file, so it stays undiscovered.
 
-Checks: per-package counts equal the count before the change, adjusted for 3.1, 3.2 (deleted, un-skipped, moved tests), with 0 failed (Requirement 7.4). A discovery probe proves the new pattern: create `$LAMBDA/layers/tier-common/tests/unit/esm-discovery-probe.jest.mjs` with one passing test that imports `describe`, `it`, `expect` from `@jest/globals` (installed there as a dependency of `jest`), run the package, confirm one more suite, then delete the file and confirm `git status` shows nothing for it. Record the result.
+Checks: per-package counts equal the count before the change, adjusted for 3.1, 3.2 (deleted, un-skipped, new, and moved tests), with 0 failed (Requirement 7.4). A discovery probe proves the new pattern: create `$LAMBDA/layers/tier-common/tests/unit/esm-discovery-probe.jest.mjs` with one passing test that imports `describe`, `it`, `expect` from `@jest/globals` (installed there as a dependency of `jest`), run the package, confirm one more suite, then delete the file and confirm `git status` shows nothing for it. Record the result.
 
 ### 3.4 Rename `tests/kiro-skills` to `tests/repo-checks` (Requirement 8)
 
@@ -931,7 +930,7 @@ Each commit is made after its own checks pass and a scan (R1). All stay local un
 
 | # | Window | Content | Checks before committing |
 |---|--------|---------|--------------------------|
-| C1 | yes | 3.1, 3.2 (moved tests, deleted suites), the Coverage map in `VERIFICATION.md` | read-function and the counterpart files pass; counts recorded |
+| C1 | yes | 3.1, 3.2 (new real tests, moved tests, deleted suites), the Coverage map in `VERIFICATION.md`, the handoff note in `0-0-8-check-bucket-access-tag/ISSUE.md` | read-function and the new test files pass; each new test has a recorded break-and-restore check; counts recorded |
 | C2 | yes | 3.3 (8 configs, 8 `package.json` files) | Every Lambda package's counts; the discovery probe |
 | C3 | yes | 3.4 (move, pins, lockfile, header comment; not the `SKILL.md` and `release-process.md` references) | Skill-format test 4 passed |
 | C4 | yes | 3.6 for `src/static` and `tests/repo-checks` (configs, lint scripts, `load-page.mjs` import, test-file fixes) | `npm run lint` exits 0 in both; `public/js/password-validator.js` unchanged; both packages' tests pass |
@@ -1327,7 +1326,7 @@ No stored data, API contract, cache key, template parameter, or IAM change. New 
 |---|--------|-------------|--------|
 | 1 | Requirement 9.2 lists the repo-checks items starting with `cd` | An `echo "--- Testing Repository Checks ---"` header comes first, and comment lines sit between items | Matches the other blocks' log headers; the Guard test matches the `cd` line, not the header |
 | 2 | Requirement 19.4 | An `origin/test` ancestor check after the Sync, and the Sync also before the first commit of a series | Stops before anything is pushed when `test` has commits `dev` lacks, which `git merge --ff-only dev` would refuse anyway; a Sync before the first commit keeps the common case a fast-forward |
-| 3 | Requirement 6.2 has four dispositions | A failing, uncovered skipped test stops the run | No disposition fits it; deleting it would lose coverage (L6) |
+| 3 | Requirement 6.2 had four dispositions | Five dispositions (OD6: covered, new real test, moved, handed off, dropped). A failing skipped test that fits none of them still stops the run | Task 8.4 found three failing tests with no real-code coverage (U1, U2, U3); the owner chose real tests for the two whose behavior exists and a handoff for the third |
 | 4 | Requirement 1.6 forbids only Revive files in window commits | The `postdeploy-scripts` lint fixes also wait for revive (C6) | Their check is that revive's suites, which run `01` to `04`, pass unchanged; those suites do not exist before revive is finished |
 | 5 | PLAN.md Section 6.8 names the CDN check as a skill step | A paragraph at the end of step 2, not a new numbered step | Keeps the step numbers that `release-process.md` and Requirement 14.3 refer to ("step 4") |
 
@@ -1376,4 +1375,6 @@ The two open points raised with the first version of this design were answered o
 
 A later open point, what to do when a Phase 1 Sync brings in a change to `buildspec.yml`, was answered the same day with option B and is recorded in requirements.md as OD4: no merge and no push, record the incoming commit SHAs and paths only, stop and report (Requirement 1.4; this design's sections 1.4 and 1.5 step 4, R4, R9, and Error Handling).
 
-A last open point, what to do when Phase 1 push 1 comes back green, was answered the same day with option A and is recorded in requirements.md as OD5: a green push 1 is a stop-and-report condition, not a Fix push. The agent records the run (execution ID, build UUID, statuses, the relevant log lines, no `.env` value), pushes nothing more, makes no Revert commit, reverts nothing, does not edit `buildspec.yml`, and stops for the owner. Requirement 1.4 stays as worded (Requirements 1.5, 4.8, 19.9, 19.10, 21.2, 21.4; this design's sections 1.4 and 1.5 step 5a, R8, R9, R11, Error Handling, and traceability). No open point remains.
+A last open point, what to do when Phase 1 push 1 comes back green, was answered the same day with option A and is recorded in requirements.md as OD5: a green push 1 is a stop-and-report condition, not a Fix push. The agent records the run (execution ID, build UUID, statuses, the relevant log lines, no `.env` value), pushes nothing more, makes no Revert commit, reverts nothing, does not edit `buildspec.yml`, and stops for the owner. Requirement 1.4 stays as worded (Requirements 1.5, 4.8, 19.9, 19.10, 21.2, 21.4; this design's sections 1.4 and 1.5 step 5a, R8, R9, R11, Error Handling, and traceability). No open point remains from the first design.
+
+The stop at task 8.4 (three failing skipped tests with no real-code coverage) was answered with OD6: real tests for U1 and U2, a handoff of U3 to `0-0-8-check-bucket-access-tag`, and the dispositions of 3.2 (Requirements 6.2 to 6.7, 23.4; this design's sections 3.2, 3.3, 3.15 and Deviations row 3).

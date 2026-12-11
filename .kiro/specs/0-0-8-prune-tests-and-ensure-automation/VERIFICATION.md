@@ -104,8 +104,299 @@ Stage health (one unkeyed `server/discover` POST to `${MCP_ENDPOINT}`): `http=20
 
 None. Cap used: 0 of 3.
 
+## Phase 3
+
+### Revive finished
+
+Checked 2026-12-11T19:21Z against the live state after `git fetch origin` (Task 7.1).
+
+- Revive record on `origin/dev`: present (`.kiro/specs/0-0-8-revive-postdeploy-tests/VERIFICATION.md`, in revive's record commit `b58027b`).
+- Revive's last `0-0-8-revive-postdeploy-tests:` commit on `origin/test`: `c4d7a21` (merge of `revive-push2` into `dev`).
+- Newest execution that contains `c4d7a21`: `d5c57a0a-b81d-4b28-995e-a4d504d9fb3d`, `Succeeded`. The execution before it (`44b6bae0-b1a8-44cf-bffc-5ea2fee16495`, source `268dc6f`) is `Failed`; revive's own record covers it. The one before that is this spec's push 2 (`13e3cb00-5570-46e5-956f-dccdd4268e32`, `Succeeded`).
+- Result: revive is finished. Task 7.3 (the not-finished branch) does not apply.
+- Revive's delivery against Requirement 11.1 is recorded at task 13.4.
+
+Sync at task 8.1 (`PHASE=3`): local `dev` (`b9d1de2`) had no local commits and was behind `origin/dev` by 6 commits, so the Sync was `git merge --ff-only origin/dev`; `dev` is now at `b58027b`. The incoming commits changed no `TODO.md`. `TODO.md` keeps the owner's uncommitted edit.
+
+Local gate after the Sync (R2 Lambda part with the all-scope critical audit, and the Python tests). Every lint exited 0, every test run exited 0, every production audit and every all-scope critical audit exited 0, and no Jest process was left. The counts equal the Phase 1 Local baseline:
+
+| Package | Suites | Tests |
+|---------|--------|-------|
+| auth-function | 45 passed of 45 | 559 passed of 559 |
+| cleanup-function | 2 passed of 2 | 18 passed of 18 |
+| doc-indexer | 36 passed of 36 | 561 passed of 561 |
+| read-function | 194 passed, 6 skipped of 200 | 2354 passed, 115 skipped of 2469 |
+| s3-vectors-provisioner | 2 passed of 2 | 36 passed of 36 |
+| layers/doc-ai-common | 12 passed of 12 | 247 passed of 247 |
+| layers/search-common | 3 passed of 3 | 40 passed of 40 |
+| layers/tier-common | 2 passed of 2 | 169 passed of 169 |
+
+Python: `Ran 127 tests`, `OK`.
+
+### Deleted files and evidence
+
+Applied in the working tree (Tasks 8.2 and 8.3) and committed in C1 (task 8.7).
+
+| Path | Evidence |
+|------|----------|
+| `application-infrastructure/tests/unit/models/s3-templates-or-condition.test.js` (and the empty `application-infrastructure/tests/unit/`) | Older copy of `read-function/tests/unit/models/s3-templates-or-condition.test.js`: the `grep -E "^\s*(it\|test)\("` title lists of both files are identical (5 titles each); it sits outside every package, so nothing installs its dependencies |
+| `read-function/tests/unit/utils/tool-catalog-revisions.test.jest.mjs` | Calls `hasRegistryEntry`, which `config/tool-metadata.js` does not export. Run directly with the Jest binary and `--testMatch`: `Tests: 15 failed, 15 total`. Its `.test.js` twin passes: `Tests: 18 passed, 18 total` |
+| `read-function/tests/fix-service-mocks.js`, `read-function/tests/integration/fix-integration-tests.js` | One-off rewrite scripts (`fs.writeFileSync` on test files, at `:76` and `:103`). `git grep -n "fix-service-mocks\|fix-integration-tests"` finds no reference outside `.kiro/specs` |
+| `read-function/tests/performance/lambda-performance.test.js` | `describe.skip` (`:27`) and the directory was in `testPathIgnorePatterns`, so it never ran. No other package has a `performance` directory. Deployed performance is observed in CloudWatch |
+| `'/tests/performance/'` in `testPathIgnorePatterns` | Removed from the 7 `jest.config.js` files that listed it; each now has `['/node_modules/']` (`s3-vectors-provisioner` already had it) |
+| `read-function/tests/index.test.js` | Removed the `if (tools.nodeVerMajor < 22) { ... process.exit(0); }` block (4 lines, `:4-7` at the start commit). The `Testing Against Node version` log line and the test's own `toBeGreaterThanOrEqual(22)` assertion stay |
+| `read-function/tests/unit/models/s3-templates-dao.test.js` | The three `it.skip(` (`:251`, `:397`, `:423`) became `it(`. The file and `tests/index.test.js` pass together: `Tests: 26 passed, 26 total` (23 in the DAO file) |
+
+### Coverage map
+
+Written at task 8.4 after the owner's decision OD6 (2026-12-11), which answered the earlier stop. The six suites are deleted in the same commit (task 8.6). Method as Design 3.2: each suite was run once as a temporary un-skipped copy, results to a `mktemp -d` directory outside the repository, the copy deleted, and `git status --short` showed no probe file. `unit/lambda/rate-limiting.test.js` crashes on load (`rate-limiter.js:435`, `limitPerWindow` of undefined), so its 26 tests are "suite error". Every "covered" and "new real test" citation below was checked by script: the cited title exists in the cited file.
+
+**Summary.** 112 tests in the six suites, plus the Phase 1 timing test:
+
+| Disposition | Tests |
+|-------------|-------|
+| covered (an active test that runs the real code) | 41 |
+| new real test | 39 |
+| moved | 0 |
+| handed off | 10 (5 `atlantis-mcp:Allow`, 4 `s3-integration` 15.6.2 `IndexPriority`, 1 `multi-source-integration` 15.2.5 `IndexPriority`; all to `0-0-8-check-bucket-access-tag`) |
+| dropped | 22 (plus the Phase 1 timing test, below) |
+| total | 112 |
+
+| Suite | Tests | covered | new real test | moved | handed off | dropped |
+|-------|-------|---------|---------------|-------|------------|---------|
+| multi-source-integration | 14 | 6 | 7 | 0 | 1 | 0 |
+| caching-integration | 13 | 0 | 0 | 0 | 0 | 13 |
+| s3-integration | 24 | 10 | 1 | 0 | 9 | 4 |
+| github-integration | 15 | 6 | 7 | 0 | 0 | 2 |
+| rate-limiting-integration | 20 | 8 | 12 | 0 | 0 | 0 |
+| unit/lambda/rate-limiting | 26 | 11 | 12 | 0 | 0 | 3 |
+
+No test is "moved". The tests that passed un-skipped either assert only a literal defined in the test (`multi-source-integration` 15.2.2 and 15.2.4, the `rate-limiting-integration` 429 and log tests), call the real handler and need a live DynamoDB path to fall back (`rate-limiting-integration` headers and reset tests, covered now by tests that mock `AWS.dynamo`), or passed because nothing was mocked and the DAO returned an empty result (`s3-integration` 15.6.2 "missing tag", 15.6.7). None asserts real behavior that no active test has. No rate-limit test is handed off to `0-0-8-rate-limit-record-shared-across-tiers`: that spec changes the record key (`hashClientIdentifier(identity, windowStart, salt)` and its tier sharing), and no skipped test asserts the key or the sharing.
+
+**Counterparts that do not count as coverage.** `unit/lambda/namespace-discovery.test.js` (3 tests, all `expect(true).toBe(true)`), and `multi-bucket-handling.test.js` and `brown-out-support.test.js` (both `jest.mock` `models/s3-templates` and `models/github-api`, set `S3Templates.list.mockResolvedValue({...})`, and assert the value the mock returned). `cache-scenarios.test.js` asserts how `services/templates` calls `CacheableDataAccess.getData`, not caching behavior. They were not used as covering tests (Design 3.2).
+
+#### New real tests (OD6)
+
+All are CommonJS `*.test.js` files under `application-infrastructure/src/lambda/read-function/tests/`. The design is silent on the name before task 9, and the package discovers only `*.test.js` until then (`jest.config.js` `testMatch`), so `*.test.js` was used (Requirement 4.1 gives the same reason for the probe). The code under test is not mocked; only the boundary is.
+
+| File | Tests | Asserts | Boundary mocked |
+|------|-------|---------|-----------------|
+| `unit/models/github-api-auth-header.test.js` (U1) | 12 | `Authorization: Bearer <token>` with the Accept and API version headers on every request of `listRepositories` (list, user fallback after a 404, custom property), `getRepository`, `getCustomProperty`, `getReadme`, `getReleases`, `getRepositoryStats`; the token is read from `Config.settings()` on each call; no token means a throw and no fetch; a 401 is a partial result with `errors[0].source`, `sourceType: 'github'`, and `401` in the message | `global.fetch`, `Config.settings()`, logger |
+| `unit/models/s3-templates-list-brown-out.test.js` (U2) | 5 | A failing bucket or namespace listing gives `partialData: true` and `errors[0]` with `source: 'bucket/namespace'`, `sourceType: 's3'`, the error message, and an ISO timestamp, while the other buckets' templates are returned; with a `namespace` parameter and with a single-string host; all buckets failing gives one error per bucket in priority order; no failure gives `partialData: false` and `errors` undefined | `AWS.s3.client.send` of `@63klabs/cache-data` (answered per bucket and prefix), logger |
+| `unit/models/s3-templates-list-namespaces.test.js` | 4 | The real `list` lists every discovered namespace's prefix per bucket in order, aggregates and tags templates with bucket, namespace, category, and name, keeps the first bucket's template for a repeated category and name, keeps the same name in another category, and reports a failing namespace | same |
+| `unit/models/github-api-list-multi-source.test.js` | 8 | Aggregation across users and organizations in priority order; first occurrence wins, case-insensitively; a failed organization is an `errors` entry; a 403 with no rate limit left says `rate limit exceeded`; a 429 is an error; one repository's failed property request does not drop the others; an empty property value excludes the repository and logs a warning that names it; a 404 on the properties excludes it | `global.fetch`, `Config.settings()`, logger |
+| `unit/models/s3-starters-sidecar-name.test.js` | 3 | `list` and `get` use the ZIP name, keep the sidecar fields, and warn when the sidecar `name` differs; no warning when equal | `AWS.s3.client.send`, logger |
+| `unit/utils/rate-limiter-request-flow.test.js` | 7 | `checkRateLimit` counts `X-RateLimit-Remaining` down by one per request (cache-hit path) with one reset time; refuses after the last request with `Retry-After` of 2400 s at 10:20 UTC; logs `Rate limit exceeded` with tier, limit, window, and `retryAfter`; counts each client separately; starts a full count in the next window; `createRateLimitResponse` gives a 429 with the rate limit headers, `Retry-After`, and a JSON content type, and a body with `error`, `message`, `retryAfter`, and `resetTime` | `AWS.dynamo` getter, salt setting, `Date.now`, logger |
+| `unit/utils/settings-rate-limit-defaults.test.js` | 1 | With no `MCP_*_RATE_LIMIT` or `*_TIME_RANGE_MINUTES` variable: public 50 per 60, registered 100 per 60, paid 3000 per 1440, private 6000 per 1440 | process environment |
+
+Total 40 new tests in 7 files; each file passes alone and `npm run lint` in `read-function` exits 0.
+
+**Break-and-restore checks.** Each behavior was broken in the code under test, the test file was run, the code was restored from a copy, and `git status --short` showed no diff in the code under test. Restored runs passed.
+
+| Test file | Break | Result |
+|-----------|-------|--------|
+| `github-api-auth-header` | the `Authorization` line removed at every call site (6 lines) | 9 failed, 3 passed |
+| | `Bearer` changed to `token` at every call site | 9 failed, 3 passed |
+| | the `Authorization` header removed only in `getReadme` | 1 failed, 11 passed |
+| | restored | 12 passed |
+| `s3-templates-list-brown-out` | the `errors.push(...)` of the namespace listing catch removed (error swallowed) | 4 failed, 1 passed |
+| | `partialData` forced to `false` | 4 failed, 1 passed |
+| | `sourceType: 's3'` of that entry changed to `'github'` | 3 failed, 2 passed |
+| | restored | 5 passed |
+| `s3-templates-list-namespaces` | only the first namespace listed | 3 failed, 1 passed |
+| | `deduplicateTemplates` skipped | 1 failed, 3 passed |
+| | namespace not passed to `parseTemplateMetadata` | 2 failed, 2 passed |
+| | restored | 4 passed |
+| `github-api-list-multi-source` | brown-out `errors.push` removed in `listRepositories` | 3 failed, 5 passed |
+| | `deduplicateRepositories` skipped | 1 failed, 7 passed |
+| | the `!customProperty` exclusion disabled | 2 failed, 6 passed |
+| | restored | 8 passed |
+| `s3-starters-sidecar-name` | the sidecar `name` allowed to override the ZIP name | 2 failed, 1 passed |
+| | the mismatch warning disabled | 2 failed, 1 passed |
+| | restored | 3 passed |
+| `rate-limiter-request-flow` | cache hit does not decrement | 3 failed, 4 passed |
+| | `error: 'Too Many Requests'` changed | 1 failed, 6 passed |
+| | the `Rate limit exceeded` warning removed | 1 failed, 6 passed |
+| | every client hashed with one identity | 1 failed, 6 passed |
+| | restored | 7 passed |
+| `settings-rate-limit-defaults` | public default `'50'` changed to `'100'` | 1 failed |
+| | restored | 1 passed |
+
+#### Findings from the map (not asserted by any test)
+
+- `S3Templates.list` skips a bucket without an `errors` entry when namespace discovery fails: `getIndexedNamespaces` catches the S3 error, logs it, and returns `[]`, so the bucket is silently empty and `partialData` stays `false`. The skipped U2 test expected `partialData: true` for a failing bucket; the code reports a failure only when a namespace's template listing fails. `s3-templates-dao.test.js` "should support brown-out when bucket fails" asserts the empty case as it is. The new tests assert the reachable error branch (the listing). The outer `catch` of `list` and the "Bucket access not allowed" entry are unreachable today: `checkBucketAccess` always returns `true` and `getIndexedNamespaces` swallows its errors. The last one is the subject of `0-0-8-check-bucket-access-tag`.
+- With the current async API, a configured limit of 0 lets the first request of a window through (`createInDynamo` stores `remaining = -1` and returns `allowed: true`). 0 is not a documented value. The skipped test asserted the retired synchronous API.
+- Not implemented in the code, so dropped: `result.rateLimit` on GitHub responses, an array `repositoryType` filter, and exclusion of starters without sidecar metadata (an active test asserts the opposite).
+
+#### Handoff
+
+`.kiro/specs/0-0-8-check-bucket-access-tag/ISSUE.md` has a new section "Handoff from 0-0-8-prune-tests-and-ensure-automation: skipped tests for `atlantis-mcp:IndexPriority`" (19 lines appended, no existing text changed). It lists the four 15.6.2 cases with their tag sets and expected results, the 15.2.5 case, and the fact that `getIndexedNamespaces` does not read the tag. The five `Allow` cases (the whole `describe('15.6.1 …')`) were already named in that `ISSUE.md` as tests to update and are recorded in the map below.
+
+#### Map
+
+| Suite | Test (full title) | Un-skipped | Disposition | Evidence |
+|-------|-------------------|------------|-------------|----------|
+| multi-source-integration | 15.2.1 Multiple S3 Bucket Aggregation should aggregate templates from multiple S3 buckets | failed | covered | `unit/models/s3-templates-dao.test.js` "should list templates from multiple buckets with priority ordering"; `unit/models/s3-templates-list-namespaces.test.js` "aggregates the templates of all namespaces across all buckets and tags each one" |
+| multi-source-integration | 15.2.1 Multiple S3 Bucket Aggregation should handle partial failures with brown-out support | failed | new real test | `unit/models/s3-templates-list-brown-out.test.js` "returns the templates of the buckets that answer and reports the failing bucket" (U2, OD6) |
+| multi-source-integration | 15.2.2 Multiple GitHub Org Aggregation should aggregate repositories from multiple GitHub orgs | passed | new real test | test asserts only a test-local object, no product code runs. Real test: `unit/models/github-api-list-multi-source.test.js` "aggregates repositories from several users and organizations in priority order" |
+| multi-source-integration | 15.2.2 Multiple GitHub Org Aggregation should handle GitHub org failures with brown-out support | passed | new real test | test asserts only a test-local filter. Real test: `unit/models/github-api-list-multi-source.test.js` "returns the other organizations and reports the one that failed" |
+| multi-source-integration | 15.2.3 Bucket Priority Ordering should search buckets in priority order | failed | covered | `unit/models/s3-templates-dao.test.js` "should list templates from multiple buckets with priority ordering" (first bucket wins, result order); `unit/models/s3-templates-list-namespaces.test.js` "lists the template prefix of every namespace a bucket has" asserts the listing order bucket-1, bucket-2 |
+| multi-source-integration | 15.2.3 Bucket Priority Ordering should use template from highest priority bucket when duplicates exist | failed | covered | `unit/models/s3-templates-dao.test.js` "should list templates from multiple buckets with priority ordering"; `unit/models/s3-templates-list-namespaces.test.js` "keeps the first bucket template for a repeated category and name and reports the failing namespace" |
+| multi-source-integration | 15.2.4 GitHub User/Org Priority Ordering should search GitHub orgs in priority order | passed | new real test | test asserts only a test-local array. Real test: `unit/models/github-api-list-multi-source.test.js` "aggregates repositories from several users and organizations in priority order" |
+| multi-source-integration | 15.2.4 GitHub User/Org Priority Ordering should use repository from highest priority org when duplicates exist | passed | new real test | test asserts only a test-local loop. Real test: `unit/models/github-api-list-multi-source.test.js` "keeps the repository from the higher priority organization when names repeat" |
+| multi-source-integration | 15.2.5 Namespace Discovery Across Buckets should discover namespaces from IndexPriority tag in each bucket | failed | handed off | `0-0-8-check-bucket-access-tag` (OD6, U3): `atlantis-mcp:IndexPriority` tag is not read by `getIndexedNamespaces`; cases are listed in that spec's ISSUE.md |
+| multi-source-integration | 15.2.5 Namespace Discovery Across Buckets should aggregate templates from all namespaces across all buckets | failed | new real test | `unit/models/s3-templates-list-namespaces.test.js` "aggregates the templates of all namespaces across all buckets and tags each one" |
+| multi-source-integration | 15.2.6 Template Deduplication Across Buckets should deduplicate templates with same name from multiple buckets | failed | covered | `unit/models/s3-templates-dao.test.js` "should list templates from multiple buckets with priority ordering"; `unit/models/s3-templates-dao.test.js` "should deduplicate templates by category and name" |
+| multi-source-integration | 15.2.6 Template Deduplication Across Buckets should keep templates with different names from multiple buckets | failed | covered | `unit/models/s3-templates-dao.test.js` "should list templates from multiple buckets with priority ordering" (template-vpc kept from bucket2); `unit/models/s3-templates-list-namespaces.test.js` "keeps a template with the same name in a different category from another bucket" |
+| multi-source-integration | 15.2.6 Template Deduplication Across Buckets should deduplicate based on category and name combination | failed | covered | `unit/models/s3-templates-dao.test.js` "should deduplicate templates by category and name"; `unit/models/s3-templates-list-namespaces.test.js` "keeps a template with the same name in a different category from another bucket" |
+| multi-source-integration | Integration: End-to-End Multi-Source Scenarios should handle complex multi-source scenario with all features | failed | new real test | `unit/models/s3-templates-list-namespaces.test.js` "keeps the first bucket template for a repeated category and name and reports the failing namespace" |
+| caching-integration | 15.3.1 Test cache hit scenario should return cached data when cache hit occurs | failed | dropped | calls only `CacheableDataAccess.getData` of `@63klabs/cache-data` with mocked DynamoDB and S3 clients (imports at `caching-integration.test.js:10-13`); no code of this repository runs. The package has its own tests. This repository's use of `getData` is asserted by `unit/lambda/cache-scenarios.test.js` |
+| caching-integration | 15.3.1 Test cache hit scenario should use in-memory cache for subsequent requests | failed | dropped | calls only `CacheableDataAccess.getData` of `@63klabs/cache-data` with mocked DynamoDB and S3 clients (imports at `caching-integration.test.js:10-13`); no code of this repository runs. The package has its own tests. This repository's use of `getData` is asserted by `unit/lambda/cache-scenarios.test.js` |
+| caching-integration | 15.3.2 Test cache miss scenario should fetch data and cache it when cache miss occurs | failed | dropped | calls only `CacheableDataAccess.getData` of `@63klabs/cache-data` with mocked DynamoDB and S3 clients (imports at `caching-integration.test.js:10-13`); no code of this repository runs. The package has its own tests. This repository's use of `getData` is asserted by `unit/lambda/cache-scenarios.test.js` |
+| caching-integration | 15.3.2 Test cache miss scenario should handle fetch errors gracefully | failed | dropped | calls only `CacheableDataAccess.getData` of `@63klabs/cache-data` with mocked DynamoDB and S3 clients (imports at `caching-integration.test.js:10-13`); no code of this repository runs. The package has its own tests. This repository's use of `getData` is asserted by `unit/lambda/cache-scenarios.test.js` |
+| caching-integration | 15.3.3 Test cache expiration should refetch data when cache entry is expired | failed | dropped | calls only `CacheableDataAccess.getData` of `@63klabs/cache-data` with mocked DynamoDB and S3 clients (imports at `caching-integration.test.js:10-13`); no code of this repository runs. The package has its own tests. This repository's use of `getData` is asserted by `unit/lambda/cache-scenarios.test.js` |
+| caching-integration | 15.3.3 Test cache expiration should respect custom TTL values | failed | dropped | calls only `CacheableDataAccess.getData` of `@63klabs/cache-data` with mocked DynamoDB and S3 clients (imports at `caching-integration.test.js:10-13`); no code of this repository runs. The package has its own tests. This repository's use of `getData` is asserted by `unit/lambda/cache-scenarios.test.js` |
+| caching-integration | 15.3.4 Test cache key generation should generate unique cache keys for different connections | failed | dropped | calls only `CacheableDataAccess.getData` of `@63klabs/cache-data` with mocked DynamoDB and S3 clients (imports at `caching-integration.test.js:10-13`); no code of this repository runs. The package has its own tests. This repository's use of `getData` is asserted by `unit/lambda/cache-scenarios.test.js` |
+| caching-integration | 15.3.4 Test cache key generation should generate same cache key for identical connections | failed | dropped | calls only `CacheableDataAccess.getData` of `@63klabs/cache-data` with mocked DynamoDB and S3 clients (imports at `caching-integration.test.js:10-13`); no code of this repository runs. The package has its own tests. This repository's use of `getData` is asserted by `unit/lambda/cache-scenarios.test.js` |
+| caching-integration | 15.3.4 Test cache key generation should include host array in cache key | failed | dropped | calls only `CacheableDataAccess.getData` of `@63klabs/cache-data` with mocked DynamoDB and S3 clients (imports at `caching-integration.test.js:10-13`); no code of this repository runs. The package has its own tests. This repository's use of `getData` is asserted by `unit/lambda/cache-scenarios.test.js` |
+| caching-integration | 15.3.5 Test downstream caching (indexed patterns) should support conditional headers for downstream caching | failed | dropped | calls only `CacheableDataAccess.getData` of `@63klabs/cache-data` with mocked DynamoDB and S3 clients (imports at `caching-integration.test.js:10-13`); no code of this repository runs. The package has its own tests. This repository's use of `getData` is asserted by `unit/lambda/cache-scenarios.test.js` |
+| caching-integration | 15.3.5 Test downstream caching (indexed patterns) should handle 304 Not Modified responses | failed | dropped | calls only `CacheableDataAccess.getData` of `@63klabs/cache-data` with mocked DynamoDB and S3 clients (imports at `caching-integration.test.js:10-13`); no code of this repository runs. The package has its own tests. This repository's use of `getData` is asserted by `unit/lambda/cache-scenarios.test.js` |
+| caching-integration | 15.3.5 Test downstream caching (indexed patterns) should support cache-control headers | failed | dropped | calls only `CacheableDataAccess.getData` of `@63klabs/cache-data` with mocked DynamoDB and S3 clients (imports at `caching-integration.test.js:10-13`); no code of this repository runs. The package has its own tests. This repository's use of `getData` is asserted by `unit/lambda/cache-scenarios.test.js` |
+| caching-integration | 15.3.5 Test downstream caching (indexed patterns) should generate etag for responses without one | failed | dropped | calls only `CacheableDataAccess.getData` of `@63klabs/cache-data` with mocked DynamoDB and S3 clients (imports at `caching-integration.test.js:10-13`); no code of this repository runs. The package has its own tests. This repository's use of `getData` is asserted by `unit/lambda/cache-scenarios.test.js` |
+| s3-integration | 15.6.1 Test S3 bucket access checking (atlantis-mcp:Allow tag) should allow access when atlantis-mcp:Allow=true tag is present | passed | handed off | `0-0-8-check-bucket-access-tag`: the `atlantis-mcp:Allow` tag check (`checkBucketAccess` is a stub that returns `true`); listed in that spec's ISSUE.md as a test to update |
+| s3-integration | 15.6.1 Test S3 bucket access checking (atlantis-mcp:Allow tag) should deny access when atlantis-mcp:Allow tag is missing | failed | handed off | `0-0-8-check-bucket-access-tag`: the `atlantis-mcp:Allow` tag check (`checkBucketAccess` is a stub that returns `true`); listed in that spec's ISSUE.md as a test to update |
+| s3-integration | 15.6.1 Test S3 bucket access checking (atlantis-mcp:Allow tag) should deny access when atlantis-mcp:Allow=false | failed | handed off | `0-0-8-check-bucket-access-tag`: the `atlantis-mcp:Allow` tag check (`checkBucketAccess` is a stub that returns `true`); listed in that spec's ISSUE.md as a test to update |
+| s3-integration | 15.6.1 Test S3 bucket access checking (atlantis-mcp:Allow tag) should handle bucket tagging errors gracefully | failed | handed off | `0-0-8-check-bucket-access-tag`: the `atlantis-mcp:Allow` tag check (`checkBucketAccess` is a stub that returns `true`); listed in that spec's ISSUE.md as a test to update |
+| s3-integration | 15.6.1 Test S3 bucket access checking (atlantis-mcp:Allow tag) should skip buckets without Allow tag in list operations | failed | handed off | `0-0-8-check-bucket-access-tag`: the `atlantis-mcp:Allow` tag check (`checkBucketAccess` is a stub that returns `true`); listed in that spec's ISSUE.md as a test to update |
+| s3-integration | 15.6.2 Test namespace indexing (atlantis-mcp:IndexPriority tag) should index namespaces listed in IndexPriority tag | failed | handed off | `0-0-8-check-bucket-access-tag` (OD6, U3): `atlantis-mcp:IndexPriority` tag is not read by `getIndexedNamespaces`; cases are listed in that spec's ISSUE.md |
+| s3-integration | 15.6.2 Test namespace indexing (atlantis-mcp:IndexPriority tag) should return empty array when IndexPriority tag is missing | passed | handed off | `0-0-8-check-bucket-access-tag` (OD6, U3): `atlantis-mcp:IndexPriority` tag is not read by `getIndexedNamespaces`; cases are listed in that spec's ISSUE.md |
+| s3-integration | 15.6.2 Test namespace indexing (atlantis-mcp:IndexPriority tag) should handle single namespace in IndexPriority | failed | handed off | `0-0-8-check-bucket-access-tag` (OD6, U3): `atlantis-mcp:IndexPriority` tag is not read by `getIndexedNamespaces`; cases are listed in that spec's ISSUE.md |
+| s3-integration | 15.6.2 Test namespace indexing (atlantis-mcp:IndexPriority tag) should respect namespace priority order | failed | handed off | `0-0-8-check-bucket-access-tag` (OD6, U3): `atlantis-mcp:IndexPriority` tag is not read by `getIndexedNamespaces`; cases are listed in that spec's ISSUE.md |
+| s3-integration | 15.6.3 Test template version retrieval (Human_Readable_Version) should retrieve template by Human_Readable_Version | failed | covered | `unit/models/s3-templates-or-condition.test.js` "should work with only version parameter (no versionId)" |
+| s3-integration | 15.6.3 Test template version retrieval (Human_Readable_Version) should skip templates that do not match requested version | passed | covered | `unit/models/s3-templates-or-condition.test.js` "should return null when neither version nor versionId matches"; `unit/models/s3-templates-dao.test.js` "filterByVersion should filter correctly" |
+| s3-integration | 15.6.4 Test template version retrieval (S3_VersionId) should retrieve template by S3_VersionId | failed | covered | `unit/models/s3-templates-or-condition.test.js` "should work with only versionId parameter (no version)" |
+| s3-integration | 15.6.4 Test template version retrieval (S3_VersionId) should list all versions using ListObjectVersions | failed | covered | `integration/s3-modules-nested.test.js` "should return version history for a nested module template" (versionId, version, isLatest, order) |
+| s3-integration | 15.6.5 Test OR condition for version and versionId should return template when version matches (versionId does not) | failed | covered | `unit/models/s3-templates-or-condition.test.js` "should return template when version matches (both version and versionId provided)" |
+| s3-integration | 15.6.5 Test OR condition for version and versionId should return template when versionId matches (version does not) | failed | covered | `unit/models/s3-templates-or-condition.test.js` "should return template when versionId matches (both version and versionId provided)" |
+| s3-integration | 15.6.5 Test OR condition for version and versionId should return template when both version and versionId match | failed | covered | `unit/models/s3-templates-or-condition.test.js` "should return template when version matches (both version and versionId provided)"; `unit/models/s3-templates-or-condition.test.js` "should return template when versionId matches (both version and versionId provided)" (either criterion returns the template) |
+| s3-integration | 15.6.5 Test OR condition for version and versionId should return null when neither version nor versionId match | passed | covered | `unit/models/s3-templates-or-condition.test.js` "should return null when neither version nor versionId matches" |
+| s3-integration | 15.6.6 Test sidecar metadata retrieval should retrieve sidecar metadata for app starter | failed | covered | `unit/models/s3-starters-dao.test.js` "get() with sidecar metadata flows categorized structure through" |
+| s3-integration | 15.6.6 Test sidecar metadata retrieval should include all metadata fields from sidecar | failed | covered | `unit/models/s3-starters-dao.test.js` "should parse valid categorized JSON with all fields"; `unit/models/s3-starters-sidecar-name.test.js` "list() uses the ZIP name, keeps the sidecar fields, and warns when the sidecar name differs" |
+| s3-integration | 15.6.6 Test sidecar metadata retrieval should verify ZIP file name matches GitHub repository name | failed | new real test | `unit/models/s3-starters-sidecar-name.test.js` "get() uses the ZIP name, keeps the sidecar fields, and warns when the sidecar name differs"; `unit/models/s3-starters-sidecar-name.test.js` "list() uses the ZIP name, keeps the sidecar fields, and warns when the sidecar name differs" |
+| s3-integration | 15.6.7 Test starter exclusion when sidecar metadata missing should skip starter when sidecar metadata file is missing | passed | dropped | asserts that a starter without sidecar metadata is excluded; the code lists it with a fallback object (`hasSidecarMetadata: false`) and `get()` returns it, as asserted by `unit/models/s3-starters-dao.test.js` "list() fallback object uses categorized structure and camelCase when no sidecar metadata" and `unit/models/s3-starters-dao.test.js` "get() fallback object uses categorized structure and camelCase when no sidecar metadata". The behavior the test asserts does not exist (the two that passed un-skipped passed because nothing was mocked, so the DAO returned an empty result) |
+| s3-integration | 15.6.7 Test starter exclusion when sidecar metadata missing should log warning when starter is skipped due to missing metadata | failed | dropped | asserts that a starter without sidecar metadata is excluded; the code lists it with a fallback object (`hasSidecarMetadata: false`) and `get()` returns it, as asserted by `unit/models/s3-starters-dao.test.js` "list() fallback object uses categorized structure and camelCase when no sidecar metadata" and `unit/models/s3-starters-dao.test.js` "get() fallback object uses categorized structure and camelCase when no sidecar metadata". The behavior the test asserts does not exist (the two that passed un-skipped passed because nothing was mocked, so the DAO returned an empty result) |
+| s3-integration | 15.6.7 Test starter exclusion when sidecar metadata missing should include starters with valid metadata and skip those without | failed | dropped | asserts that a starter without sidecar metadata is excluded; the code lists it with a fallback object (`hasSidecarMetadata: false`) and `get()` returns it, as asserted by `unit/models/s3-starters-dao.test.js` "list() fallback object uses categorized structure and camelCase when no sidecar metadata" and `unit/models/s3-starters-dao.test.js` "get() fallback object uses categorized structure and camelCase when no sidecar metadata". The behavior the test asserts does not exist (the two that passed un-skipped passed because nothing was mocked, so the DAO returned an empty result) |
+| s3-integration | 15.6.7 Test starter exclusion when sidecar metadata missing should return null when getting starter without sidecar metadata | passed | dropped | asserts that a starter without sidecar metadata is excluded; the code lists it with a fallback object (`hasSidecarMetadata: false`) and `get()` returns it, as asserted by `unit/models/s3-starters-dao.test.js` "list() fallback object uses categorized structure and camelCase when no sidecar metadata" and `unit/models/s3-starters-dao.test.js` "get() fallback object uses categorized structure and camelCase when no sidecar metadata". The behavior the test asserts does not exist (the two that passed un-skipped passed because nothing was mocked, so the DAO returned an empty result) |
+| github-integration | 15.5.1 GitHub API Authentication should authenticate with GitHub using token from SSM | failed | new real test | `unit/models/github-api-auth-header.test.js` "listRepositories sends the Bearer token on the repository list and the custom property requests" and the five tests for the other functions (U1, OD6) |
+| github-integration | 15.5.1 GitHub API Authentication should handle authentication failure | failed | new real test | `unit/models/github-api-auth-header.test.js` "listRepositories reports a 401 response as a partial result for that user or organization" |
+| github-integration | 15.5.2 GitHub Custom Property Retrieval should retrieve custom properties for repositories | failed | covered | `unit/models/github-api-dao.test.js` "should list repositories from organization" (`atlantis_repository_type` from the properties API). The skipped test reads `customProperties.atlantis_repository_type`, a shape the DAO does not return |
+| github-integration | 15.5.2 GitHub Custom Property Retrieval should handle custom property API errors gracefully | failed | new real test | `unit/models/github-api-list-multi-source.test.js` "keeps the other repositories when one repository custom property request fails" |
+| github-integration | 15.5.3 GitHub Rate Limit Handling should respect rate limit headers | failed | dropped | asserts `result.rateLimit`; `models/github-api.js` returns no `rateLimit` field (`grep rateLimit` finds nothing), so the behavior does not exist. The rate limit handling the DAO has (a 403 with `X-RateLimit-Remaining: 0` becomes an error) is covered by `unit/models/github-api-dao.test.js` "should throw error when rate limit exceeded" and `unit/models/github-api-list-multi-source.test.js` "reports a 403 with no rate limit left as a rate limit error for that organization" |
+| github-integration | 15.5.3 GitHub Rate Limit Handling should handle rate limit exceeded (429) | failed | new real test | `unit/models/github-api-list-multi-source.test.js` "reports a 429 response as an error for that organization" (the `result.rateLimit` part of the skipped test does not exist in the code) |
+| github-integration | 15.5.3 GitHub Rate Limit Handling should return cached data when rate limited | failed | new real test | `unit/models/github-api-list-multi-source.test.js` "reports a 429 response as an error for that organization" (errors and `partialData: true`; caching is the cache-data layer's) |
+| github-integration | 15.5.4 Repository Filtering by Custom Property should filter repositories by atlantis_repository_type | failed | covered | `unit/models/github-api-dao.test.js` "should filter repositories by custom property" |
+| github-integration | 15.5.4 Repository Filtering by Custom Property should support multiple repository type filters | failed | dropped | passes `repositoryType` as an array; `listRepositories` compares one string (`customProperty !== repositoryType`), so a multi-type filter is not implemented. Not implemented behavior, not a regression |
+| github-integration | 15.5.5 Repository Exclusion When Custom Property Missing should exclude repositories without atlantis_repository_type | failed | covered | `unit/models/github-api-dao.test.js` "should skip repositories without custom property" |
+| github-integration | 15.5.5 Repository Exclusion When Custom Property Missing should log warning when repository is excluded | failed | new real test | `unit/models/github-api-list-multi-source.test.js` "excludes a repository with no custom property value and logs a warning that names it" |
+| github-integration | 15.5.5 Repository Exclusion When Custom Property Missing should handle custom property API returning 404 | failed | covered | `unit/models/github-api-dao.test.js` "should return null if custom property not set" (404); `unit/models/github-api-list-multi-source.test.js` "excludes a repository whose custom properties request returns 404" |
+| github-integration | 15.5.5 Repository Exclusion When Custom Property Missing should exclude repositories with null or undefined custom property value | failed | covered | `unit/models/github-api-dao.test.js` "should return null if atlantis_repository-type not in properties" (absent); `unit/models/github-api-list-multi-source.test.js` "excludes a repository with no custom property value and logs a warning that names it" (null) |
+| github-integration | Integration: Multi-User GitHub API should aggregate repositories from multiple users/orgs | failed | new real test | `unit/models/github-api-list-multi-source.test.js` "aggregates repositories from several users and organizations in priority order" |
+| github-integration | Integration: Multi-User GitHub API should continue with other users when one fails (brown-out) | failed | covered | `unit/models/github-api-dao.test.js` "should support brown-out when user/org fails"; `unit/models/github-api-list-multi-source.test.js` "returns the other organizations and reports the one that failed" |
+| rate-limiting-integration | 15.4.1 Rate Limit Enforcement should allow requests within rate limit | failed | covered | `unit/lambda/read-handler.test.js` "should include rate limit headers via addHeader"; `unit/utils/rate-limiter.test.js` "X-RateLimit-Limit equals limitPerWindow (Requirement 9.1)" |
+| rate-limiting-integration | 15.4.1 Rate Limit Enforcement should track rate limits per IP address | failed | new real test | `unit/utils/rate-limiter-request-flow.test.js` "counts each client address separately" |
+| rate-limiting-integration | 15.4.1 Rate Limit Enforcement should return 429 when rate limit exceeded | passed | covered | `unit/lambda/read-handler.test.js` "should return 429 when rate limit exceeded"; `unit/utils/rate-limiter-request-flow.test.js` "refuses the request after the last allowed one and adds Retry-After" |
+| rate-limiting-integration | 15.4.1 Rate Limit Enforcement should apply rate limit globally across all resources | failed | covered | the limiter takes only the client identity and tier (`checkRateLimit(event, limits, authInfo)`), no resource or path; `unit/utils/rate-limiter-request-flow.test.js` "counts X-RateLimit-Remaining down by one on each request and keeps one reset time" |
+| rate-limiting-integration | 15.4.2 Rate Limit Headers should include X-RateLimit-Limit header | failed | covered | `unit/utils/rate-limiter.test.js` "X-RateLimit-Limit equals limitPerWindow (Requirement 9.1)" |
+| rate-limiting-integration | 15.4.2 Rate Limit Headers should include X-RateLimit-Remaining header | passed | covered | `unit/utils/rate-limiter.test.js` "X-RateLimit-Remaining is a non-negative integer (Requirement 9.2)" |
+| rate-limiting-integration | 15.4.2 Rate Limit Headers should include X-RateLimit-Reset header | passed | covered | `unit/utils/rate-limiter.test.js` "X-RateLimit-Reset is a valid future Unix timestamp (Requirement 9.3)" |
+| rate-limiting-integration | 15.4.2 Rate Limit Headers should decrement X-RateLimit-Remaining on each request | failed | new real test | `unit/utils/rate-limiter-request-flow.test.js` "counts X-RateLimit-Remaining down by one on each request and keeps one reset time" |
+| rate-limiting-integration | 15.4.2 Rate Limit Headers should include rate limit headers in error responses | failed | covered | `unit/lambda/read-handler.test.js` "should include rate limit headers via addHeader"; `index.js:180-183` adds the headers to the Response before `Routes.process`, so routed error responses carry them |
+| rate-limiting-integration | 15.4.3 Rate Limit Reset should reset request counts every hour | passed | new real test | `unit/utils/rate-limiter-request-flow.test.js` "starts a full count in the next window"; `unit/utils/rate-limiter.test.js` "window transition returns fresh state (Requirement 7.1)" |
+| rate-limiting-integration | 15.4.3 Rate Limit Reset should maintain same reset time across requests in same window | passed | new real test | `unit/utils/rate-limiter-request-flow.test.js` "counts X-RateLimit-Remaining down by one on each request and keeps one reset time" |
+| rate-limiting-integration | 15.4.3 Rate Limit Reset should restore full rate limit after reset | passed | new real test | `unit/utils/rate-limiter-request-flow.test.js` "starts a full count in the next window" |
+| rate-limiting-integration | 15.4.4 429 Response Format should return HTTP 429 status code when rate limit exceeded | passed | new real test | test asserts a literal defined in the test, no product code runs (integration) or uses the retired synchronous API (unit). Real test: `unit/utils/rate-limiter-request-flow.test.js` "builds a 429 with the rate limit headers, Retry-After, and a JSON content type" |
+| rate-limiting-integration | 15.4.4 429 Response Format should include Retry-After header in 429 response | passed | new real test | Real test: `unit/utils/rate-limiter-request-flow.test.js` "builds a 429 with the rate limit headers, Retry-After, and a JSON content type"; `unit/utils/rate-limiter-property.test.js` "for any exhausted client, checkRateLimit returns allowed: false and createRateLimitResponse produces 429 with positive Retry-After" |
+| rate-limiting-integration | 15.4.4 429 Response Format should include error message in 429 response body | passed | new real test | Real test: `unit/utils/rate-limiter-request-flow.test.js` "builds a JSON body with the error, a message that names the wait, the retry time, and the reset time" |
+| rate-limiting-integration | 15.4.4 429 Response Format should include rate limit headers in 429 response | passed | new real test | Real test: `unit/utils/rate-limiter-request-flow.test.js` "builds a 429 with the rate limit headers, Retry-After, and a JSON content type" |
+| rate-limiting-integration | 15.4.4 429 Response Format should return JSON content type in 429 response | passed | new real test | Real test: `unit/utils/rate-limiter-request-flow.test.js` "builds a 429 with the rate limit headers, Retry-After, and a JSON content type" |
+| rate-limiting-integration | 15.4.4 429 Response Format should log rate limit violations to CloudWatch | passed | new real test | test asserts a literal log entry defined in the test. Real test: `unit/utils/rate-limiter-request-flow.test.js` "logs a warning for a refused request" |
+| rate-limiting-integration | Rate Limiting Configuration should respect PUBLIC_RATE_LIMIT environment variable | failed | covered | `unit/utils/settings-property.test.js` "public rate limit env vars override defaults" (the variable is now `MCP_PUBLIC_RATE_LIMIT`) |
+| rate-limiting-integration | Rate Limiting Configuration should use default rate limit of 100 if not configured | failed | new real test | `unit/utils/settings-rate-limit-defaults.test.js` "gives each tier its documented limit and window when no variable is set" (the default is 50 for the public tier, not 100) |
+| unit/lambda/rate-limiting | Rate Limiting Rate Limit Enforcement should allow requests within rate limit | suite error | covered | `unit/lambda/read-handler.test.js` "should include rate limit headers via addHeader"; `unit/utils/rate-limiter.test.js` "X-RateLimit-Limit equals limitPerWindow (Requirement 9.1)" |
+| unit/lambda/rate-limiting | Rate Limiting Rate Limit Enforcement should block requests exceeding rate limit | suite error | new real test | `unit/utils/rate-limiter-request-flow.test.js` "refuses the request after the last allowed one and adds Retry-After" |
+| unit/lambda/rate-limiting | Rate Limiting Rate Limit Enforcement should track rate limits per IP address | suite error | new real test | `unit/utils/rate-limiter-request-flow.test.js` "counts each client address separately" |
+| unit/lambda/rate-limiting | Rate Limiting Rate Limit Enforcement should handle missing sourceIp gracefully | suite error | covered | `unit/utils/rate-limiter.test.js` "is refused with the rate-limit headers and Retry-After" |
+| unit/lambda/rate-limiting | Rate Limiting Rate Limit Enforcement should respect configurable rate limit | suite error | covered | `unit/utils/settings-property.test.js` "public rate limit env vars override defaults"; `property/tier-rate-limiting.property.test.js` "all responses include X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset with valid numeric values" |
+| unit/lambda/rate-limiting | Rate Limiting Rate Limit Headers should include X-RateLimit-Limit header | suite error | covered | `unit/utils/rate-limiter.test.js` "X-RateLimit-Limit equals limitPerWindow (Requirement 9.1)" |
+| unit/lambda/rate-limiting | Rate Limiting Rate Limit Headers should include X-RateLimit-Remaining header | suite error | covered | `unit/utils/rate-limiter.test.js` "X-RateLimit-Remaining is a non-negative integer (Requirement 9.2)" |
+| unit/lambda/rate-limiting | Rate Limiting Rate Limit Headers should include X-RateLimit-Reset header | suite error | covered | `unit/utils/rate-limiter.test.js` "X-RateLimit-Reset is a valid future Unix timestamp (Requirement 9.3)" |
+| unit/lambda/rate-limiting | Rate Limiting Rate Limit Headers should decrement X-RateLimit-Remaining on each request | suite error | new real test | `unit/utils/rate-limiter-request-flow.test.js` "counts X-RateLimit-Remaining down by one on each request and keeps one reset time" |
+| unit/lambda/rate-limiting | Rate Limiting Rate Limit Headers should set X-RateLimit-Remaining to 0 when limit exceeded | suite error | covered | `property/tier-rate-limiting.property.test.js` "429 responses include Retry-After header when rate limit exceeded" (asserts Remaining `0`); `unit/utils/rate-limiter-request-flow.test.js` "refuses the request after the last allowed one and adds Retry-After" |
+| unit/lambda/rate-limiting | Rate Limiting Rate Limit Reset should reset rate limit after time window | suite error | new real test | `unit/utils/rate-limiter-request-flow.test.js` "starts a full count in the next window"; `unit/utils/rate-limiter.test.js` "window transition returns fresh state (Requirement 7.1)" |
+| unit/lambda/rate-limiting | Rate Limiting Rate Limit Reset should calculate correct reset time | suite error | new real test | `unit/utils/rate-limiter-request-flow.test.js` "starts a full count in the next window"; `unit/utils/rate-limiter.test.js` "window transition returns fresh state (Requirement 7.1)" |
+| unit/lambda/rate-limiting | Rate Limiting Rate Limit Reset should maintain same reset time within window | suite error | new real test | `unit/utils/rate-limiter-request-flow.test.js` "counts X-RateLimit-Remaining down by one on each request and keeps one reset time" |
+| unit/lambda/rate-limiting | Rate Limiting 429 Response Format should create proper 429 response when limit exceeded | suite error | new real test | test asserts a literal defined in the test, no product code runs (integration) or uses the retired synchronous API (unit). Real test: `unit/utils/rate-limiter-request-flow.test.js` "builds a 429 with the rate limit headers, Retry-After, and a JSON content type" |
+| unit/lambda/rate-limiting | Rate Limiting 429 Response Format should include Retry-After header in 429 response | suite error | new real test | Real test: `unit/utils/rate-limiter-request-flow.test.js` "builds a 429 with the rate limit headers, Retry-After, and a JSON content type"; `unit/utils/rate-limiter-property.test.js` "for any exhausted client, checkRateLimit returns allowed: false and createRateLimitResponse produces 429 with positive Retry-After" |
+| unit/lambda/rate-limiting | Rate Limiting 429 Response Format should include rate limit headers in 429 response | suite error | new real test | Real test: `unit/utils/rate-limiter-request-flow.test.js` "builds a 429 with the rate limit headers, Retry-After, and a JSON content type" |
+| unit/lambda/rate-limiting | Rate Limiting 429 Response Format should include error message in 429 response body | suite error | new real test | Real test: `unit/utils/rate-limiter-request-flow.test.js` "builds a JSON body with the error, a message that names the wait, the retry time, and the reset time" |
+| unit/lambda/rate-limiting | Rate Limiting 429 Response Format should include retry information in 429 response body | suite error | new real test | Real test: `unit/utils/rate-limiter-request-flow.test.js` "builds a JSON body with the error, a message that names the wait, the retry time, and the reset time" |
+| unit/lambda/rate-limiting | Rate Limiting Edge Cases should handle rate limit of 0 (block all requests) | suite error | dropped | asserts the retired synchronous API `checkRateLimit(event, 0)`. Observation: with the current async API a configured limit of 0 lets the first request of a window through (`createInDynamo` stores `remaining = -1` and returns `allowed: true`); 0 is not a documented configuration, and no test asserts either way |
+| unit/lambda/rate-limiting | Rate Limiting Edge Cases should handle very high rate limits | suite error | covered | `unit/utils/rate-limiter-property.test.js` "for any valid config and event, headers are valid numbers, Limit equals limitPerWindow, Remaining >= 0, Reset > now" (limits up to 10000) |
+| unit/lambda/rate-limiting | Rate Limiting Edge Cases should handle rapid successive requests | suite error | new real test | `unit/utils/rate-limiter-request-flow.test.js` "counts X-RateLimit-Remaining down by one on each request and keeps one reset time" |
+| unit/lambda/rate-limiting | Rate Limiting Edge Cases should handle concurrent requests from same IP | suite error | covered | `unit/utils/rate-limiter-property.test.js` "when remaining is 0, atomic update fails and returns allowed: false" (the DynamoDB condition is what makes concurrent requests safe) |
+| unit/lambda/rate-limiting | Rate Limiting Edge Cases should handle IPv6 addresses | suite error | covered | `unit/utils/client-address.test.js` "returns the same /64 for the upper-case, zero-padded, expanded spelling" and the other `toBucketKey` IPv6 tests |
+| unit/lambda/rate-limiting | Rate Limiting Edge Cases should handle malformed IP addresses | suite error | covered | `unit/utils/client-address.test.js` "returns null for a non-address string" and the other `toBucketKey` null tests; `unit/utils/rate-limiter.test.js` "is refused with the rate-limit headers and Retry-After" |
+| unit/lambda/rate-limiting | Rate Limiting Performance should check rate limit quickly | suite error | dropped | wall-clock timing assertion on the retired synchronous API; same kind of test as the Phase 1 timing test (Requirement 2.2). No product behavior is checked |
+| unit/lambda/rate-limiting | Rate Limiting Performance should handle many different IPs efficiently | suite error | dropped | wall-clock timing assertion on the retired synchronous API; same kind of test as the Phase 1 timing test (Requirement 2.2). No product behavior is checked |
+
+Phase 1 timing test, deleted in the Gate commit `9c30423`:
+
+| Suite | Test (full title) | Un-skipped | Disposition | Evidence |
+|-------|-------------------|------------|-------------|----------|
+| read-function `tests/unit/lambda/cache-scenarios.test.js` | Cache Performance should be faster on cache hit than cache miss | not skipped | dropped | measures the mock's own 100 ms delay with `Date.now()`; checks no product behavior. The sibling test "should handle concurrent requests efficiently" stays |
+
+#### Local result after the deletion (task 8.6)
+
+`read-function` (Jest binary, `NODE_ENV=test`, `timeout 900s`): `Test Suites: 201 passed, 201 total`, `Tests: 2397 passed, 2397 total`, no skipped test, `Snapshots: 1 passed`. `npm run lint` exits 0. This is the package's new Local baseline. Check of the count: 194 passed suites after the six deletions, plus 7 new suites; 2354 + 3 un-skipped + 40 new tests = 2397. No Jest process was left.
+
+Local gate before C1 (Lambda part of R2 with the all-scope critical audit; every lint, test run, production audit, and critical audit exited 0; no Jest process left; the gate changed no tracked file). This is the Local baseline after C1:
+
+| Package | Suites | Tests |
+|---------|--------|-------|
+| auth-function | 45 passed of 45 | 559 passed of 559 |
+| cleanup-function | 2 passed of 2 | 18 passed of 18 |
+| doc-indexer | 36 passed of 36 | 561 passed of 561 |
+| read-function | 201 passed of 201 | 2397 passed of 2397 |
+| s3-vectors-provisioner | 2 passed of 2 | 36 passed of 36 |
+| layers/doc-ai-common | 12 passed of 12 | 247 passed of 247 |
+| layers/search-common | 3 passed of 3 | 40 passed of 40 |
+| layers/tier-common | 2 passed of 2 | 169 passed of 169 |
+
+### Discovery probe, rename check, lint listing for postdeploy-scripts, mutation checks
+
+Not reached.
+
+### Dependabot local validation
+
+Not reached.
+
+### Documentation check (docs/admin-ops, docs/end-user)
+
+Not reached.
+
+### Phase 3 push
+
+Not reached. Fix pushes: none. Cap used: 0 of 3.
+
 ## Deviations
 
 - The secrets scan reported `skipped, empty: NETWORK_STACK_NAME` on every run: `NETWORK_STACK_NAME` is set to an empty value in `.env`, so nothing was scanned for it. Every other variable on the list was scanned and matched nothing. No `.env` value was recorded.
 - This spec's `PLAN.md`, `requirements.md`, `design.md`, and `tasks.md` were untracked at the start. `tasks.md` says when to commit them (task 6.2, the Phase 1 Record commit), so they went in that commit and no other commit touched them. The Record commit does not touch `application-infrastructure/buildspec.yml`.
 - Helper functions for the AWS shell (R0, R1) were kept in a script outside the repository, under `/tmp`, so each tool call could load them. The script holds no `.env` value.
+- Task 8.3 and Design 3.1 give the `process.exit(0)` block of `read-function/tests/index.test.js` as `:3-6`. In the file at the start commit the `if (tools.nodeVerMajor < 22) {` block is `:4-7` (`:3` is the `Testing Against Node version` log line, which stays). It was deleted by its text.
+- Task 8.1's Sync ran before any Phase 3 commit exists and, with revive finished, brought in revive's 6 commits by fast-forward. The Sync in task 13.2 will then have nothing to merge unless `origin/dev` has moved again.
+- The run stopped at task 8.4 under the stop rule (three failing skipped tests with no real-code coverage: U1, U2, U3). The owner answered with OD6 (recorded in requirements.md); the run resumed at 8.4. Task 8.2 and 8.3's edits were kept as they were. Requirement 6, Design 3.2 and 3.15, Deviations row 3, and tasks 8.4 to 8.7 were updated to match OD6.
+- The `process.exit(0)` block line numbers in Requirement 5.5, Design 3.1, and task 8.3 now read `:4-7` (the earlier deviation above is fixed in the spec files; the edit to `index.test.js` itself was already correct).
+- New tests created in task 8.4 are `*.test.js`, not `*.jest.mjs`: the Lambda packages discover only `*.test.js` until task 9, and the design is silent on the name before it (the Probe file of Requirement 4.1 follows the same rule).
+- Task 8.4 edited one file outside this spec's directory, as OD6 allows: the handoff note in `.kiro/specs/0-0-8-check-bucket-access-tag/ISSUE.md` (appended section, no existing text changed).
+- The Allow tests (5) are handed off by naming them in the Coverage map, as the design says; that spec's `ISSUE.md` already lists the skipped file as a test to update. The `IndexPriority` cases are listed in the note, which the owner asked for (OD6).

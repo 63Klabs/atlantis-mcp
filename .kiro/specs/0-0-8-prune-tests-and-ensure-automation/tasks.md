@@ -10,7 +10,7 @@ This plan implements [design.md](design.md) so that every test runs in a pipelin
 
 Owner-only checks are in a separate section at the end. Agents do not execute them.
 
-Paths are relative to the repository root. `LAMBDA` means `application-infrastructure/src/lambda`. "Design 1.2", "Design 3.11", "R4", and so on refer to sections of [design.md](design.md). Requirement numbers refer to [requirements.md](requirements.md); L1 to L23 are PLAN.md decisions and OD1 to OD5 are owner decisions recorded in requirements.md. Line numbers were read at `6714bc0`; find each edit by its text.
+Paths are relative to the repository root. `LAMBDA` means `application-infrastructure/src/lambda`. "Design 1.2", "Design 3.11", "R4", and so on refer to sections of [design.md](design.md). Requirement numbers refer to [requirements.md](requirements.md); L1 to L23 are PLAN.md decisions and OD1 to OD6 are owner decisions recorded in requirements.md. Line numbers were read at `6714bc0`; find each edit by its text.
 
 ### Rules for the whole plan
 
@@ -183,12 +183,12 @@ A test-stage pipeline run took 6 to 10 minutes in recent executions.
 
 ### Gate between the phases
 
-- [ ] 7. Check whether revive is finished, and apply the window rule
-  - [ ] 7.1 Run the revive-finished check
+- [x] 7. Check whether revive is finished, and apply the window rule
+  - [x] 7.1 Run the revive-finished check
     - In an AWS shell (R0), run the check in Design, Gate between the phases: `origin/dev` holds `.kiro/specs/0-0-8-revive-postdeploy-tests/VERIFICATION.md`, and the newest pipeline execution that contains revive's last `0-0-8-revive-postdeploy-tests:` commit on `origin/test` is `Succeeded`
     - Record the result in `VERIFICATION.md` (Phase 3, "Revive finished"): record present or not, the last revive commit SHA, the execution ID and status
     - _Requirements: 1.7, 21.3_
-  - [ ] 7.2 If revive is finished
+  - [x] 7.2 If revive is finished
     - Continue with tasks 8 to 18 in order. Task 13 runs the Sync that brings revive's result into `dev`
     - _Requirements: 1.1, 1.7_
   - [ ] 7.3 If revive is not finished
@@ -199,34 +199,36 @@ A test-stage pipeline run took 6 to 10 minutes in recent executions.
 
 ### Phase 3: prune, discover, lint, gate, guard, document, push
 
-- [ ] 8. C1: prune dead files and map the skipped suites (Phase 3, window-safe)
-  - [ ] 8.1 Sync before the series
+- [x] 8. C1: prune dead files and map the skipped suites (Phase 3, window-safe)
+  - [x] 8.1 Sync before the series
     - Sync (R4) with `PHASE=3` before the first Phase 3 commit; the Phase 1 `buildspec.yml` checks no longer apply. With no local commits it only fast-forwards. If it brought in commits, run the local gate for the Lambda packages and the Python tests (R2)
     - _Requirements: 19.4_
-  - [ ] 8.2 Delete the dead and duplicate files
+  - [x] 8.2 Delete the dead and duplicate files
     - Apply the Design 3.1 table: `git rm` `application-infrastructure/tests/unit/models/s3-templates-or-condition.test.js` (and the empty `application-infrastructure/tests/unit/`), `LAMBDA/read-function/tests/unit/utils/tool-catalog-revisions.test.jest.mjs`, `tests/fix-service-mocks.js`, `tests/integration/fix-integration-tests.js`, and `tests/performance/lambda-performance.test.js`
     - Collect the evidence in Design 3.1 for each (same 5 titles; `hasRegistryEntry` not exported and 15 failing tests; no reference found by `git grep`; never ran) and record it in `VERIFICATION.md`
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.7_
-  - [ ] 8.3 Un-skip and clean up
+  - [x] 8.3 Un-skip and clean up
     - Change `testPathIgnorePatterns` to `['/node_modules/']` in the 7 Lambda `jest.config.js` files that list `'/tests/performance/'`
-    - Delete the `process.exit(0)` block at `LAMBDA/read-function/tests/index.test.js:3-6`; keep the Node-version assertion
+    - Delete the `process.exit(0)` block at `LAMBDA/read-function/tests/index.test.js:4-7` (`:3` is the log line and stays); keep the Node-version assertion
     - Change the three `it.skip(` at `s3-templates-dao.test.js:251`, `:397`, `:423` to `it(`; the file passes 23 of 23
     - _Requirements: 5.4, 5.5, 5.6_
-  - [ ] 8.4 Build the Coverage map before deleting any skipped suite
+  - [x] 8.4 Build the Coverage map before deleting any skipped suite
     - Follow Design 3.2 for each of the six `describe.skip` suites in `read-function`: run a temporary un-skipped copy next to the original with JSON output to a `mktemp -d` directory, record each test's status, delete the copy, and confirm `git status --short` shows no probe file
-    - Give each test one disposition in this order: handed off (the five `atlantis-mcp:Allow` tests to `0-0-8-check-bucket-access-tag`; rate-limit behaviors that `0-0-8-rate-limit-record-shared-across-tiers` will change, judged from that spec's `ISSUE.md` or `PLAN.md`, read only), covered (name the active file and full test title), moved, or dropped (failed un-skipped and covered)
-    - **Stop rule.** A test that fails un-skipped and that no active test covers has no disposition. Record it as "uncovered, fails", do not delete its suite, and stop with a report for the owner (Design, Deviations row 3)
-    - _Requirements: 6.1, 6.2, 6.3, 6.5_
-  - [ ] 8.5 Move uncovered passing tests
-    - Copy each "moved" test into its active CommonJS `*.test.js` counterpart, adapted to that file's mocks, and run that file alone under `timeout 300s`; it must pass
-    - _Requirements: 6.4_
-  - [ ] 8.6 Write the map, then delete the six suites
-    - Write the Coverage map into `VERIFICATION.md` in the Design 3.2 format, including the Phase 1 timing test as dropped. Then `git rm` the six files
+    - Give each test one disposition (Design 3.2, Requirement 6.2, OD6): **covered** (an active test that runs the real code; name the file and full title; `namespace-discovery`, `multi-bucket-handling`, and `brown-out-support` do not count), **new real test**, **moved**, **handed off** (the five `atlantis-mcp:Allow` tests and the `IndexPriority` tag tests to `0-0-8-check-bucket-access-tag`; rate-limit behaviors that `0-0-8-rate-limit-record-shared-across-tiers` will change, judged from that spec's `ISSUE.md` or `PLAN.md`, read only), or **dropped** (reason recorded)
+    - **New real tests (OD6).** U1 `models/github-api.js` sends `Authorization: Bearer <token>`: `tests/unit/models/github-api-auth-header.test.js`, mocking `global.fetch` and `Config.settings()` only. U2 the error branches of `S3Templates.list`: `tests/unit/models/s3-templates-list-brown-out.test.js`, mocking only the `AWS.s3.client` of `@63klabs/cache-data`. Any other failing skipped test whose behavior exists in the code gets a real test the same way, named after the module it tests, as `*.test.js` (the Lambda packages discover only that pattern until task 9). Check each new test by breaking the behavior it asserts, seeing the test fail, and restoring the code (`git status --short` shows no diff in the code under test); record each check in `VERIFICATION.md`
+    - **Handoff (OD6).** Add a short factual note to `.kiro/specs/0-0-8-check-bucket-access-tag/ISSUE.md` that lists the `IndexPriority` test cases (intended behavior, taken from the skipped suite before it is deleted) and states that the DAO does not read the tag today. Change no existing text there. This is the only edit outside this spec's directory; stage it by explicit path
+    - **Stop rule.** A failing test that no active test covers, whose behavior does not exist and does not concern bucket-tag access control, and that is neither a literal-only test nor a retired API (so it fits no disposition), is recorded as "uncovered, fails". Do not delete its suite; stop with a report for the owner, with options (Design, Deviations row 3)
+    - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6_
+  - [x] 8.5 Move uncovered passing tests
+    - Copy each "moved" test into its active CommonJS `*.test.js` counterpart, adapted to that file's mocks, and run that file alone under `timeout 300s`; it must pass. With the map found in 8.4 no test is "moved" (the tests that passed un-skipped asserted only literals defined in the test, or passed because nothing was mocked); record that
+    - _Requirements: 6.2_
+  - [x] 8.6 Write the map, then delete the six suites
+    - Write the Coverage map into `VERIFICATION.md` in the Design 3.2 format, one row per test, with the summary counts per disposition, including the Phase 1 timing test as dropped. Confirm every row has a disposition. Then `git rm` the six files
     - Run `read-function` (R2): 0 failed; record the new counts as its Local baseline
-    - _Requirements: 6.5, 6.6, 7.4_
-  - [ ] 8.7 Scan and commit
-    - Stage the deleted and edited paths and `VERIFICATION.md` by path; confirm no Revive file is staged. Commit through R1: `0-0-8-prune-tests-and-ensure-automation: phase 3 C1, prune dead tests and map the skipped suites`
-    - _Requirements: 1.2, 1.6, 18.11_
+    - _Requirements: 6.5, 6.7, 7.4_
+  - [x] 8.7 Scan and commit
+    - Stage the deleted, edited, and new paths, `VERIFICATION.md`, and `.kiro/specs/0-0-8-check-bucket-access-tag/ISSUE.md` by explicit path; confirm no Revive file and no other spec's file is staged. Commit through R1: `0-0-8-prune-tests-and-ensure-automation: phase 3 C1, prune dead tests and map the skipped suites`
+    - _Requirements: 1.2, 1.6, 1.9, 18.11, 23.4_
 
 - [ ] 9. C2: Lambda packages discover `*.jest.mjs` (Phase 3, window-safe)
   - [ ] 9.1 Change the configs and scripts

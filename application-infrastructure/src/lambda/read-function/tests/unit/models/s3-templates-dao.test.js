@@ -248,7 +248,7 @@ describe('S3 Templates DAO', () => {
   describe('11.5.2 - get() function', () => {
     // NOTE: This test fails due to implementation bug in parseCloudFormationTemplate()
     // The code uses yaml.Schema.create() which doesn't exist in js-yaml 4.x
-    it.skip('should get specific template', async () => {
+    it('should get specific template', async () => {
       mockS3Send.mockResolvedValueOnce({
         CommonPrefixes: [{ Prefix: 'atlantis/' }]
       });
@@ -394,7 +394,7 @@ Outputs:
     // NOTE: These tests fail due to implementation bug in s3-templates.js
     // The code uses yaml.Schema.create() which doesn't exist in js-yaml 4.x
     // Should use: new yaml.Schema({ include: [yaml.DEFAULT_SCHEMA], explicit: cfnTypes })
-    it.skip('should parse valid CloudFormation template', () => {
+    it('should parse valid CloudFormation template', () => {
       const templateContent = `# Version: v1.0.0/2024-01-01
 AWSTemplateFormatVersion: '2010-09-09'
 Description: Test template
@@ -420,7 +420,7 @@ Resources:
       expect(result.Resources).toHaveProperty('Bucket');
     });
 
-    it.skip('should handle template without version comment', () => {
+    it('should handle template without version comment', () => {
       const templateContent = `AWSTemplateFormatVersion: '2010-09-09'
 Description: Test template
 `;

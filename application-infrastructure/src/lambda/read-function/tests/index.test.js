@@ -1,10 +1,6 @@
 const { tools } = require('@63klabs/cache-data');
 
 console.log(`Testing Against Node version ${tools.nodeVerMajor} (${tools.nodeVer})`);
-if (tools.nodeVerMajor < 22) {
-  console.log('Node version is too low, skipping tests');
-  process.exit(0);
-}
 
 console.log(`Node ${tools.AWS.NODE_VER} MAJOR ${tools.AWS.NODE_VER_MAJOR} MINOR ${tools.AWS.NODE_VER_MINOR} PATCH ${tools.AWS.NODE_VER_PATCH} MAJOR MINOR ${tools.AWS.NODE_VER_MAJOR_MINOR} SDK ${tools.AWS.SDK_VER} REGION ${tools.AWS.REGION} V2 ${tools.AWS.SDK_V2} V3 ${tools.AWS.SDK_V3}`, tools.AWS.nodeVersionArray);
 console.log('tools.AWS.INFO', tools.AWS.INFO);
