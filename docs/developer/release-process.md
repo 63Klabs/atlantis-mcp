@@ -40,7 +40,7 @@ Before it changes anything, the skill checks that the branch is `dev` and that t
 It then:
 
 1. Runs these skills in order, each applying its updates in the working tree without committing: `audit-update-npm-packages`, `update-aws-lambda-layers`, and [`update-mcp-schemas`](../../.kiro/skills/update-mcp-schemas/SKILL.md).
-2. Runs every test suite, one at a time with a timeout: each Lambda function and layer, the static site, `tests/postdeploy-verify`, `tests/kiro-skills`, and the Python unit tests in `build-scripts`. It stops at the first failure.
+2. Runs every test suite, one at a time with a timeout: each Lambda function and layer, the static site, `tests/postdeploy-verify`, `tests/postdeploy`, `tests/kiro-skills`, and the Python unit tests in `build-scripts`. It stops at the first failure.
 3. Checks the changed files against the allow-list below.
 
 ### Prepare-pass allow-list
@@ -137,11 +137,11 @@ Add new entries only under that header. Never edit text under a dated version. S
 
 ## Dev-tool overrides
 
-Eleven `package.json` files carry an `overrides` entry that raises a transitive dev dependency above what its parents declare. The entries exist to clear Dependabot alerts that no parent release fixes yet. They affect test and lint tooling only; no deployed Lambda, layer, or page contains these packages.
+Twelve `package.json` files carry an `overrides` entry that raises a transitive dev dependency above what its parents declare. The entries exist to clear Dependabot alerts that no parent release fixes yet. They affect test and lint tooling only; no deployed Lambda, layer, or page contains these packages.
 
 | Override | Projects | Why | Remove when |
 |----------|----------|-----|-------------|
-| `"minimatch": "^11.0.1"` | All 11 projects with a `package.json` and lockfile: the 8 under `application-infrastructure/src/lambda/` (functions and layers), `src/static`, `tests/kiro-skills`, and `tests/postdeploy-verify` | `eslint`, `@eslint/config-array`, `glob`, and `test-exclude` cap `minimatch` at 10.x or 9.x, and versions before 11.0.1 are affected by [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) | The latest `eslint`, `@eslint/config-array`, `test-exclude`, and the `glob` that `@jest/reporters` uses all declare a `minimatch` range that includes 11.x |
+| `"minimatch": "^11.0.12"` | All 12 projects with a `package.json` and lockfile: the 8 under `application-infrastructure/src/lambda/` (functions and layers), `src/static`, `tests/kiro-skills`, `tests/postdeploy-verify`, and `tests/postdeploy` | `eslint`, `@eslint/config-array`, `glob`, and `test-exclude` cap `minimatch` at 10.x or 9.x, and versions before 11.0.1 are affected by [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) | The latest `eslint`, `@eslint/config-array`, `test-exclude`, and the `glob` that `@jest/reporters` uses all declare a `minimatch` range that includes 11.x |
 
 Because an override is not a dependency entry, `npm audit fix` leaves it alone, and the `audit-update-npm-packages` skill neither updates nor removes it. Check it by hand in each prepare pass:
 
@@ -152,7 +152,7 @@ npm view test-exclude dependencies.minimatch
 npm view glob dependencies.minimatch
 ```
 
-When every parent accepts 11.x, delete the `overrides` key from the 11 files, run `npm install --include=dev` in each project, and confirm with `npm ls minimatch` and `npm audit`.
+When every parent accepts 11.x, delete the `overrides` key from the 12 files, run `npm install --include=dev` in each project, and confirm with `npm ls minimatch` and `npm audit`.
 
 The 11 Dependabot alerts for `deepmerge` ([GHSA-gcqx-w48m-w2h4](https://github.com/advisories/GHSA-gcqx-w48m-w2h4)) were dismissed as a tolerable risk, because no patched release exists and the only caller is `jest-config` merging maintainer-written configuration. GitHub does not reopen a dismissed alert when a fix appears, so check at each release:
 
