@@ -4,6 +4,15 @@
   "private": true,
   "description": "Post-deployment static generation tests",
   "scripts": {
-    "test": "../../src/node_modules/.bin/jest --config jest.config.js"
+    "test": "node ./node_modules/jest/bin/jest.js --config jest.config.js"
+  },
+  "devDependencies": {
+    "@jest/globals": "30.5.2",
+    "fast-check": "4.10.2",
+    "jest": "30.5.2",
+    "js-yaml": "4.3.2"
+  },
+  "overrides": {
+    "minimatch": "^11.0.12"
   }
 }

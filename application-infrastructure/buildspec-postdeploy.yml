@@ -67,6 +67,14 @@ phases:
       - NODE_ENV=test npm test
       - cd "$CODEBUILD_SRC_DIR"
 
+      # Post-deploy scripts: install pinned test dependencies and test the scripts and
+      # helpers before any of them runs (NODE_ENV=production requires --include=dev)
+      - echo "--- Testing Post-Deploy Scripts ---"
+      - cd "$CODEBUILD_SRC_DIR/application-infrastructure/tests/postdeploy"
+      - npm ci --include=dev
+      - NODE_ENV=test npm test
+      - cd "$CODEBUILD_SRC_DIR"
+
   build:
     commands:
       # >! Define PUBLIC_DOC_DIRS as a configurable variable controlling which doc directories are published.
