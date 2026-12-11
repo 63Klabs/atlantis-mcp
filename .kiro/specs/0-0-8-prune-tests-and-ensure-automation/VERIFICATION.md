@@ -411,6 +411,30 @@ A first attempt renamed all three `mockImplementation((code, password, callbacks
 
 Deviation from Design 3.6 (see Deviations): it names the unused `basename` import as the only change to `load-page.mjs`. With `--max-warnings 0` the file also needed one quote-style fix and the removal of two `// eslint-disable-next-line no-new-func` directives, which ESLint 10 reports as unused (warnings). No logic changed.
 
+#### Login test uses the real page (C5, task 12)
+
+`src/static/tests/login-unverified-tests.jest.mjs` now loads `public/login/index.html` with `loadPage`, installs the Cognito mock with `setupCognitoMock` before `executePageScripts` runs the page's scripts, and observes the redirect through jsdom's `Not implemented: navigation` report (Design 3.12). It keeps its `describe` titles and the 12 `it` titles, restores timers, spies, and `window.AmazonCognitoIdentity` in `afterEach`, and adds one test that `#login-btn` is enabled after the page scripts run. The page was not edited.
+
+| # | Behavior (test title) | Result on the real page |
+|---|-----------------------|-------------------------|
+| 1 | should disable email input when UserNotConfirmedException is received | same as the old copy, passes |
+| 2 | should disable password input when UserNotConfirmedException is received | same, passes |
+| 3 | should disable login button when UserNotConfirmedException is received | same, passes |
+| 4 | should call resendConfirmationCode when UserNotConfirmedException is received | same, passes (now asserts exactly one call) |
+| 5 | should show info message when resend succeeds | same text and `alert-info` and `visible`, passes |
+| 6 | should redirect after 2 seconds when resend succeeds | no navigation at 1999 ms, one at 2000 ms, passes |
+| 7 | should encode email with encodeURIComponent in redirect URL | `/register/?verify=user%2Bspecial%40test.com`, passes |
+| 8 | should include the correct email in the verify query parameter | `/register/?verify=another%40example.org`, passes |
+| 9 | should re-enable email input when resend fails | same, passes |
+| 10 | should re-enable password input when resend fails | same, passes |
+| 11 | should re-enable login button with "Log In" text when resend fails | same, passes |
+| 12 | should show error message when resend fails | same message and `visible`, passes |
+| 13 (new) | enables the login button once the page scripts have run | passes |
+
+No difference between the real page and the old copy in any of the 12 behaviors. Run alone: `Tests: 13 passed, 13 total`. The `src/static` package: `Test Suites: 15 passed`, `Tests: 312 passed` (311 plus the new test); `npm run lint` exits 0.
+
+Check that the suite follows the page: the redirect delay `2000` in `public/login/index.html` changed to `3000` made 3 tests fail (redirect after 2 seconds, and the two `verify` URL tests); the resend failure message shortened made 1 test fail; the page was restored with a file copy and `git status --short` shows no change to `public/`.
+
 #### Lint listing for postdeploy-scripts, mutation checks
 
 Not reached.

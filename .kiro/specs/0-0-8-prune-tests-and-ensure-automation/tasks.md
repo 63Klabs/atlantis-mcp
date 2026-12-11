@@ -273,17 +273,17 @@ A test-stage pipeline run took 6 to 10 minutes in recent executions.
     - Stage by path; commit: `0-0-8-prune-tests-and-ensure-automation: phase 3 C4, lint src/static and tests/repo-checks`
     - _Requirements: 1.2, 18.11_
 
-- [ ] 12. C5: the login test uses the real page (Phase 3, window-safe)
-  - [ ] 12.1 Rewrite the suite
+- [x] 12. C5: the login test uses the real page (Phase 3, window-safe)
+  - [x] 12.1 Rewrite the suite
     - Rewrite `application-infrastructure/src/static/tests/login-unverified-tests.jest.mjs` as in Design 3.12: load `public/login/index.html` with `loadPage`, install the Cognito mock first, run `executePageScripts`, keep the `describe` titles and the 12 `it` titles, and use `navigationReports`, `scheduledRedirect`, and `expectRedirectTo`. Restore timers, mocks, and globals in `afterEach`
     - Assert once that `#login-btn` is enabled after the page scripts run
     - _Requirements: 16.1, 16.2, 16.3_
-  - [ ] 12.2 Check
+  - [x] 12.2 Check
     - Run the file alone, then the whole `src/static` package (`timeout 300s`): all pass; `npm run lint` exits 0
     - If the real page behaves differently from the old copy in any of the 12 behaviors, record the difference and stop. Do not edit the page
     - List the 12 behaviors and their results in `VERIFICATION.md`
     - _Requirements: 16.1, 16.2_
-  - [ ] 12.3 Scan and commit
+  - [x] 12.3 Scan and commit
     - Stage the suite and `VERIFICATION.md` by path; commit: `0-0-8-prune-tests-and-ensure-automation: phase 3 C5, login test loads the real page`
     - If revive was not finished at task 7, stop here as task 7.3 says
     - _Requirements: 1.2, 1.7, 18.11_
