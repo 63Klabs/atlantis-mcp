@@ -30,7 +30,7 @@
  * This test spans the whole repository's `.kiro/skills/` directory, which is
  * not scoped to any single Lambda function/layer, so it is NOT placed inside a
  * per-resource `tests/unit/<layer>/` directory. It lives in its own minimal
- * Jest package at `application-infrastructure/tests/kiro-skills/`, mirroring
+ * Jest package at `application-infrastructure/tests/repo-checks/`, mirroring
  * the existing `application-infrastructure/tests/postdeploy/` precedent (its
  * own `package.json` + `jest.config.js`, run directly via the Jest binary per
  * the test-execution-monitoring steering, never through `npm test` from within

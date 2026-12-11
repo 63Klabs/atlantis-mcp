@@ -243,17 +243,17 @@ A test-stage pipeline run took 6 to 10 minutes in recent executions.
     - Stage the 16 files by path; commit through R1: `0-0-8-prune-tests-and-ensure-automation: phase 3 C2, Lambda packages discover *.jest.mjs`
     - _Requirements: 1.2, 18.11_
 
-- [ ] 10. C3: rename `tests/kiro-skills` to `tests/repo-checks` (Phase 3, window-safe)
-  - [ ] 10.1 Move and pin
+- [x] 10. C3: rename `tests/kiro-skills` to `tests/repo-checks` (Phase 3, window-safe)
+  - [x] 10.1 Move and pin
     - `git mv application-infrastructure/tests/kiro-skills application-infrastructure/tests/repo-checks`
     - Write `package.json` and `jest.config.js` as in Design 3.4. Take `jest` and `@jest/globals` from the version `tests/postdeploy-verify/package.json` pins now (30.5.2 at design time) and `eslint` from the version the Lambda lockfiles resolve now (10.14.0); keep `fast-check` 3.23.2, `js-yaml` 4.3.2, and the `minimatch` override
     - Update the header comment at `skill-format-conformance.property.test.js:33`. Do **not** edit `SKILL.md` or `release-process.md` now; they are Revive files and go into C8
     - _Requirements: 8.1, 8.2, 8.3, 8.4_
-  - [ ] 10.2 Regenerate the lockfile and check
+  - [x] 10.2 Regenerate the lockfile and check
     - In a test shell: `timeout 300s npm install --include=dev` once, then `rm -rf node_modules && timeout 300s npm ci --include=dev --ignore-scripts`. `package-lock.json` names the package `repo-checks` at `:2` and `:8`
     - `NODE_ENV=test timeout 300s npm test`: the skill-format test reports 4 passed
     - _Requirements: 8.1, 8.6, 10.7_
-  - [ ] 10.3 Scan and commit
+  - [x] 10.3 Scan and commit
     - `git mv` already staged the move. Stage the edited `package.json`, `package-lock.json`, `jest.config.js`, and `skill-format-conformance.property.test.js` under `tests/repo-checks` by path; confirm with `git diff --cached --name-only` that `node_modules` is not staged. R1 scans the moved files in full. Commit: `0-0-8-prune-tests-and-ensure-automation: phase 3 C3, rename tests/kiro-skills to tests/repo-checks with exact pins`
     - _Requirements: 1.2, 1.6, 18.11_
 

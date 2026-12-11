@@ -393,7 +393,15 @@ Per-package counts after C2 equal the C1 counts, with 0 failed, and every lint, 
 
 Probe: `layers/tier-common/tests/unit/esm-discovery-probe.jest.mjs` (one passing test importing `describe`, `it`, `expect` from `@jest/globals`) was created, `npm test` reported `Test Suites: 3 passed, 3 total` and `Tests: 170 passed, 170 total` (169 plus one) with `PASS tests/unit/esm-discovery-probe.jest.mjs`, then the file was deleted. After the deletion the package reports `Test Suites: 2 passed, 2 total` and `Tests: 169 passed`, and `git status --short` shows no probe file.
 
-#### Rename check, lint listing for postdeploy-scripts, mutation checks
+#### Rename check (C3, task 10)
+
+`git mv application-infrastructure/tests/kiro-skills application-infrastructure/tests/repo-checks` (the ignored `node_modules` moved with the directory and was then replaced). `package.json` is as in Design 3.4: name `repo-checks`, `test` through the Jest binary with `--experimental-vm-modules`, `lint` `eslint . --max-warnings 0` (the ESLint config arrives in C4), exact pins `jest` and `@jest/globals` 30.5.2 (the version `tests/postdeploy-verify` pins today), `eslint` 10.14.0 (resolved by the Lambda lockfiles today), `fast-check` 3.23.2, `js-yaml` 4.3.2, and the `minimatch` override. `jest.config.js` has `testMatch` `['**/*.test.js', '**/*.jest.mjs']`. The header comment at `skill-format-conformance.property.test.js:33` names `application-infrastructure/tests/repo-checks/`.
+
+Lockfile: `npm install --include=dev` once, then `rm -rf node_modules && npm ci --include=dev --ignore-scripts`, both exit 0. `package-lock.json` names the package `repo-checks` (`:2`, `:8`) and resolves `jest` 30.5.2, `@jest/globals` 30.5.2, `eslint` 10.14.0, `fast-check` 3.23.2, `js-yaml` 4.3.2, `minimatch` 11.0.12. `NODE_ENV=test npm test`: `Test Suites: 1 passed`, `Tests: 4 passed`.
+
+References left for C8 (they are Revive files, Requirement 1.6): `.kiro/skills/prepare-release/SKILL.md:37`, `docs/developer/release-process.md:43` and `:144`. `git grep -n "kiro-skills" -- . ':!.kiro/specs'` lists only those three lines now.
+
+#### Lint listing for postdeploy-scripts, mutation checks
 
 Not reached.
 

@@ -1,0 +1,20 @@
+{
+  "name": "repo-checks",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Repository checks: skill format conformance and the pipeline guard test",
+  "scripts": {
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
+    "lint": "eslint . --max-warnings 0"
+  },
+  "devDependencies": {
+    "@jest/globals": "30.5.2",
+    "eslint": "10.14.0",
+    "fast-check": "3.23.2",
+    "jest": "30.5.2",
+    "js-yaml": "4.3.2"
+  },
+  "overrides": {
+    "minimatch": "^11.0.12"
+  }
+}
