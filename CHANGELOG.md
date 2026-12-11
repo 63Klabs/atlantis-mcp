@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - TODO
 
+### Changed
+
+- **Lambda packages: 2-space indentation and a lint gate in the Build stage** - All 8 packages under `application-infrastructure/src/lambda/` now use 2-space indentation and pass `npm run lint` with no errors or warnings. The functions behave as before. The Build stage now runs `npm run lint` (`eslint . --max-warnings 0`) in every function and layer before its tests, and any lint error or warning fails the build. Run `npm run lint` in each package you change before pushing, and run `git config blame.ignoreRevsFile .git-blame-ignore-revs` so `git blame` skips the reindent commit. See [Code style and lint](docs/developer/code-style.md). [Spec: 0-0-8-lint-indent-and-code-style](.kiro/specs/0-0-8-lint-indent-and-code-style/)
+  - `auth-function`: the two Cognito trigger log lines (`Post-Confirmation trigger error`, `Unhandled Cognito trigger source`) are now written through `DebugAndLog`, so their format changes. No metric filter matches them.
+  - `doc-indexer`: no longer logs the SSM parameter path of the GitHub token on each token fetch.
+  - New root `.editorconfig` for JavaScript files.
+
 ## v0.0.7 (2026-11-12)
 
 ### Breaking Changes
