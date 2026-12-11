@@ -260,9 +260,10 @@ describe('Auth Lambda handler — event dispatch', () => {
 
     it('should NOT call postConfirmationHandler for an API Gateway event', async () => {
       const event = buildApiGatewayEvent('POST', '/mcp/auth/key/regenerate');
+      const context = buildContext();
       mockRoutesProcess.mockResolvedValue(undefined);
 
-      await handler(event, context = buildContext());
+      await handler(event, context);
 
       expect(mockPostConfirmationHandler).not.toHaveBeenCalled();
     });

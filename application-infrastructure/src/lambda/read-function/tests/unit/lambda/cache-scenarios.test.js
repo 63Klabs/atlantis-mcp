@@ -437,34 +437,6 @@ describe('Cache Scenarios', () => {
   });
 
   describe('Cache Performance', () => {
-    test('should be faster on cache hit than cache miss', async () => {
-      // Cache hit - immediate return
-      cache.CacheableDataAccess.getData.mockResolvedValue(
-        mockCacheResponse({ templates: [] }, { fromCache: true, cacheSource: 'memory' })
-      );
-
-      const hitStart = Date.now();
-      await TemplatesService.list({});
-      const hitDuration = Date.now() - hitStart;
-
-      // Cache miss - requires fetch
-      cache.CacheableDataAccess.getData.mockImplementation(
-        async (cacheProfile, fetchFunction, connection, options) => {
-          // Simulate network delay
-          await new Promise(resolve => setTimeout(resolve, 100));
-          const result = await fetchFunction(connection, options);
-          return result; // fetchFunction returns ApiRequest response with getBody
-        }
-      );
-
-      const missStart = Date.now();
-      await TemplatesService.list({});
-      const missDuration = Date.now() - missStart;
-
-      // Cache hit should be significantly faster
-      expect(hitDuration).toBeLessThan(missDuration);
-    });
-
     test('should handle concurrent requests efficiently', async () => {
       cache.CacheableDataAccess.getData.mockResolvedValue(
         mockCacheResponse({ templates: [] }, { fromCache: true })

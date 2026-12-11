@@ -80,7 +80,10 @@ phases:
           # Lint gate (0-0-8-lint-indent-and-code-style): keep before the tests so style errors fail fast
           npm run lint || exit 1
           # Run Test under test environment
-          NODE_ENV=test npm test
+          # 0-0-8-prune-tests-and-ensure-automation
+          # >! CodeBuild judges a multi-line entry by its last command, so a command in the
+          # >! middle of this loop fails the build only through its own `|| exit 1`.
+          NODE_ENV=test npm test || exit 1
 
           # Clean up test artifacts and reinstall only production dependencies to reduce Lambda package size
           rm -rf __tests__ tests coverage node_modules
@@ -95,7 +98,9 @@ phases:
           # Gate on production dependencies only. Dev dependencies (jest, babel, etc.)
           # are removed above and never deployed, so their advisories must not fail the
           # build. This matches the --omit=dev scope of the audit fix on the line above.
-          npm audit --omit=dev --audit-level=high
+          # 0-0-8-prune-tests-and-ensure-automation
+          # >! Fails the build through `|| exit 1`, as the test line above does.
+          npm audit --omit=dev --audit-level=high || exit 1
 
           cd "$CODEBUILD_SRC_DIR"
         done
@@ -114,7 +119,10 @@ phases:
               # Lint gate (0-0-8-lint-indent-and-code-style): keep before the tests so style errors fail fast
               npm run lint || exit 1
               # Run Test under test environment
-              NODE_ENV=test npm test
+              # 0-0-8-prune-tests-and-ensure-automation
+              # >! CodeBuild judges a multi-line entry by its last command, so a command in the
+              # >! middle of this loop fails the build only through its own `|| exit 1`.
+              NODE_ENV=test npm test || exit 1
 
               # Clean up test artifacts and reinstall only production dependencies to reduce Lambda package size
               rm -rf __tests__ tests coverage node_modules
@@ -125,7 +133,9 @@ phases:
               npm audit fix --force --omit=dev
               # Gate on production dependencies only (dev deps are removed and never
               # deployed); matches the --omit=dev scope of the audit fix above.
-              npm audit --omit=dev --audit-level=high
+              # 0-0-8-prune-tests-and-ensure-automation
+              # >! Fails the build through `|| exit 1`, as the test line above does.
+              npm audit --omit=dev --audit-level=high || exit 1
 
               cd "$CODEBUILD_SRC_DIR"
             fi
