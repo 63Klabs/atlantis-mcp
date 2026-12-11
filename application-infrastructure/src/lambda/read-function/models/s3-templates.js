@@ -11,7 +11,7 @@
  * @module models/s3-templates
  */
 
-const { GetObjectCommand, ListObjectsV2Command, ListObjectVersionsCommand, GetObjectTaggingCommand } = require('@aws-sdk/client-s3');
+const { GetObjectCommand, ListObjectsV2Command, ListObjectVersionsCommand } = require('@aws-sdk/client-s3');
 const { tools: { DebugAndLog, AWS } } = require('@63klabs/cache-data');
 const yaml = require('js-yaml');
 const ErrorHandler = require('../utils/error-handler');
@@ -24,11 +24,6 @@ const ErrorHandler = require('../utils/error-handler');
  */
 async function checkBucketAccess(bucketName) {
   try {
-    const command = new GetObjectTaggingCommand({
-      Bucket: bucketName,
-      Key: '' // Bucket-level tags
-    });
-
     // Note: Bucket tags require GetBucketTagging permission
     // For now, we'll assume access is allowed if bucket exists
     // TODO: Implement proper bucket tagging check when permissions are configured
@@ -396,10 +391,10 @@ function parseTemplateMetadata(s3Object, bucketName, namespace) {
  * @param {string} connection.path - S3 object key prefix (e.g., "templates/v2")
  * @param {Object} connection.parameters - Query parameters
  * @param {string} connection.parameters.category - Template category filter
- * @param {Object} options - Reserved for future use (not in cache key)
+ * @param {Object} _options - Reserved for future use (not in cache key)
  * @returns {Promise<Object>} { templates: Array, errors: Array, partialData: boolean }
  */
-async function list(connection, options = {}) {
+async function list(connection, _options = {}) {
   const { category, namespace } = connection.parameters || {};
   const basePath = connection.path || 'templates/v2';
 
@@ -510,10 +505,10 @@ async function list(connection, options = {}) {
  * @param {string} connection.parameters.templateName - Template name
  * @param {string} connection.parameters.version - Human_Readable_Version (optional)
  * @param {string} connection.parameters.versionId - S3 VersionId (optional)
- * @param {Object} options - Reserved for future use
+ * @param {Object} _options - Reserved for future use
  * @returns {Promise<Object|null>} Template details or null
  */
-async function get(connection, options = {}) {
+async function get(connection, _options = {}) {
   const { category, templateName, version, versionId, namespace } = connection.parameters || {};
   const basePath = connection.path || 'templates/v2';
 
@@ -696,10 +691,10 @@ async function get(connection, options = {}) {
  * @param {Object} connection.parameters - Query parameters
  * @param {string} connection.parameters.category - Template category
  * @param {string} connection.parameters.templateName - Template name
- * @param {Object} options - Reserved for future use
+ * @param {Object} _options - Reserved for future use
  * @returns {Promise<Object>} Version history with versions array
  */
-async function listVersions(connection, options = {}) {
+async function listVersions(connection, _options = {}) {
   const { category, templateName, namespace } = connection.parameters || {};
   const basePath = connection.path || 'templates/v2';
 

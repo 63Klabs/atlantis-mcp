@@ -284,15 +284,15 @@ async function fetchFromDynamo(pk) {
  *
  * @private
  * @param {string} pk - Partition key (hashed client identifier)
- * @param {number} ttl - TTL Unix timestamp in seconds
- * @param {number} limitPerWindow - Max requests for reference
+ * @param {number} _ttl - TTL Unix timestamp in seconds
+ * @param {number} _limitPerWindow - Max requests for reference
  * @returns {Promise<{remaining: number, allowed: boolean}>}
  * @example
  * // In tests only via TestHarness
  * const { decrementInDynamo } = TestHarness.getInternals();
  * const result = await decrementInDynamo('abc123hash', 1700000000, 50);
  */
-async function decrementInDynamo(pk, ttl, limitPerWindow) {
+async function decrementInDynamo(pk, _ttl, _limitPerWindow) {
   try {
     const result = await AWS.dynamo.update({
       TableName: settings.dynamoDbSessionsTable,
@@ -409,7 +409,7 @@ async function checkRateLimit(event, limits, authInfo) {
 
   // Determine tier from authInfo (default to public for backward compatibility)
   const tier = (authInfo && authInfo.tier) ? authInfo.tier : 'public';
-  const isPublic = !authInfo || !authInfo.isAuthenticated;
+  const _isPublic = !authInfo || !authInfo.isAuthenticated;
   const tierConfig = limits[tier] || limits.public;
   const limitPerWindow = tierConfig.limitPerWindow;
   const windowInMinutes = tierConfig.windowInMinutes;
@@ -436,7 +436,7 @@ async function checkRateLimit(event, limits, authInfo) {
   let salt;
   try {
     salt = settings.sessionHashSalt ? await settings.sessionHashSalt.getValue() : null;
-  } catch (err) {
+  } catch {
     salt = null;
   }
 

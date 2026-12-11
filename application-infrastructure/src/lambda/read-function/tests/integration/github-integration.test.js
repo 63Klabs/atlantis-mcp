@@ -23,8 +23,6 @@ jest.mock('../../config', () => ({
   isInitialized: () => true
 }));
 
-const { SSMClient, GetParameterCommand } = require('@aws-sdk/client-ssm');
-
 // Skip these tests - they need AWS SDK v3 migration
 describe.skip('GitHub Integration Tests', () => {
   let GitHubAPI;

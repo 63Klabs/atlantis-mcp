@@ -62,7 +62,7 @@ jest.mock('../../utils/window-calculator', () => ({
   computeSessionKey: mockComputeSessionKey
 }));
 
-const { getProfile, computeEffectiveTier, TestHarness } = require('../../services/profile');
+const { getProfile, computeEffectiveTier } = require('../../services/profile');
 const { USER_NOT_FOUND_STATUS } = require('../../utils/status-codes');
 const { tools: { DebugAndLog } } = require('@63klabs/cache-data');
 

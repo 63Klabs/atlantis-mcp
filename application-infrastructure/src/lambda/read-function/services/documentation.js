@@ -81,14 +81,6 @@ const DISCOVERY_SEARCH_EVENT = 'DISCOVERY_SEARCH';
 const DISCOVERY_SEARCH_EMPTY_TOKEN = 'DISCOVERY_SEARCH_EMPTY';
 
 /**
- * Stable, machine-parseable prefix for the discovery-observability `discovery_tool_call` log
- * line (spec 0-0-7, Requirement 12.2/12.3), emitted once per `tools/call` dispatch.
- *
- * @constant {string}
- */
-const DISCOVERY_TOOL_CALL_EVENT = 'DISCOVERY_TOOL_CALL';
-
-/**
  * Stable, machine-parseable prefix for the discovery-observability `discovery_manifest_degraded`
  * log line (spec 0-0-7, Requirement 12.1; design section 13). Emitted by
  * {@link logManifestDegraded}, called from the corpus-manifest degradation ladder once task
@@ -244,34 +236,6 @@ function logDiscoverySearch({
     // >! CloudWatch Logs metric filter substring match (see template.yml contract comment).
     const emptySuffix = payload.emptyResult ? ` ${DISCOVERY_SEARCH_EMPTY_TOKEN}` : '';
     DebugAndLog.info(`${DISCOVERY_SEARCH_EVENT} ${JSON.stringify(payload)}${emptySuffix}`);
-  } catch {
-    // >! Best-effort telemetry: swallow any logging error so it can never fail the request.
-  }
-}
-
-/**
- * Emit the structured `discovery_tool_call` observability log event (Requirement 12.2, 12.3).
- *
- * Intended to be called once per `tools/call` dispatch from the shared JSON-RPC router
- * injection point (`utils/json-rpc-router.js` `handleToolsCall`), NOT duplicated per
- * controller, so tool-selection frequency and first-tool-in-session are derivable from one
- * log line per call regardless of which tool was invoked.
- *
- * `firstInSession` is a per-container (per warm Lambda execution environment) signal, not a
- * true per-client-session signal: the MCP server is stateless across requests, so "session"
- * here means "the first tool call this container has observed since its last cold start" —
- * an honest, documented limitation (design section 13) rather than a synthetic session id.
- *
- * @param {string} toolName - Invoked tool name.
- * @param {boolean} firstInSession - Whether this is the first tool call this container has
- *   observed since cold start.
- * @example
- * logDiscoveryToolCall('search_documentation', true);
- */
-function logDiscoveryToolCall(toolName, firstInSession) {
-  try {
-    const payload = { toolName, firstInSession: firstInSession === true };
-    DebugAndLog.info(`${DISCOVERY_TOOL_CALL_EVENT} ${JSON.stringify(payload)}`);
   } catch {
     // >! Best-effort telemetry: swallow any logging error so it can never fail the request.
   }

@@ -72,7 +72,7 @@ async function handler(event, context) {
       try {
         return await postConfirmationHandler.handler(event);
       } catch (error) {
-        console.error('Post-Confirmation trigger error:', error);
+        DebugAndLog.error(`Post-Confirmation trigger error: ${error.message}`, error.stack);
         // >! Re-throw to reject the Cognito confirmation
         throw error;
       }
@@ -80,7 +80,7 @@ async function handler(event, context) {
 
     // >! Any other trigger source (e.g. PostConfirmation_ConfirmForgotPassword) is not
     // >! handled by this function. Echo the event so Cognito completes the operation.
-    console.log(`Unhandled Cognito trigger source: ${event.triggerSource}`);
+    DebugAndLog.warn(`Unhandled Cognito trigger source: ${event.triggerSource}`);
     return event;
   }
 
@@ -131,7 +131,7 @@ async function handler(event, context) {
       // >! Error occurred before Response creation — create standalone
       try {
         response = new Response(new ClientRequest(event, context));
-      } catch (innerError) {
+      } catch {
         // >! If ClientRequest also fails, create minimal response
         return {
           statusCode: 500,

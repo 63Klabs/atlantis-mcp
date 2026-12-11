@@ -11,7 +11,7 @@
  * @module models/s3-starters
  */
 
-const { GetObjectCommand, ListObjectsV2Command, GetObjectTaggingCommand } = require('@aws-sdk/client-s3');
+const { GetObjectCommand, ListObjectsV2Command } = require('@aws-sdk/client-s3');
 const { tools: { DebugAndLog, AWS } } = require('@63klabs/cache-data');
 
 /**
@@ -22,11 +22,6 @@ const { tools: { DebugAndLog, AWS } } = require('@63klabs/cache-data');
  */
 async function checkBucketAccess(bucketName) {
   try {
-    const command = new GetObjectTaggingCommand({
-      Bucket: bucketName,
-      Key: '' // Bucket-level tags
-    });
-
     // Note: Bucket tags require GetBucketTagging permission
     // For now, we'll assume access is allowed if bucket exists
     // TODO: Implement proper bucket tagging check when permissions are configured
@@ -230,10 +225,10 @@ function deduplicateStarters(starters) {
  * @param {Array<string>|string} connection.host - S3 bucket name(s)
  * @param {string} connection.path - S3 object key prefix (e.g., "app-starters/v2")
  * @param {Object} connection.parameters - Query parameters (reserved for future filtering)
- * @param {Object} options - Reserved for future use (not in cache key)
+ * @param {Object} _options - Reserved for future use (not in cache key)
  * @returns {Promise<Object>} { starters: Array, errors: Array, partialData: boolean }
  */
-async function list(connection, options = {}) {
+async function list(connection, _options = {}) {
   const basePath = connection.path || 'app-starters/v2';
 
   // Ensure host is an array
@@ -393,10 +388,10 @@ async function list(connection, options = {}) {
  * @param {string} connection.path - S3 object key prefix
  * @param {Object} connection.parameters - Query parameters
  * @param {string} connection.parameters.starterName - App starter name
- * @param {Object} options - Reserved for future use
+ * @param {Object} _options - Reserved for future use
  * @returns {Promise<Object|null>} Starter metadata or null
  */
-async function get(connection, options = {}) {
+async function get(connection, _options = {}) {
   const { starterName } = connection.parameters || {};
   const basePath = connection.path || 'app-starters/v2';
 

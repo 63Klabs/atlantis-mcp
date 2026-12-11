@@ -370,7 +370,7 @@ describe('Starters Controller', () => {
       Services.Starters.get.mockRejectedValue(notFoundError);
 
       // Act
-      const result = await StartersController.get(props);
+      await StartersController.get(props);
 
       // Assert
       expect(MCPProtocol.errorResponse).toHaveBeenCalledWith(

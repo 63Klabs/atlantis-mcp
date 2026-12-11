@@ -26,7 +26,7 @@ describe('Tool Catalog - Revision-Dependent Title/Annotations', () => {
   beforeAll(() => {
     // Identify tools that have registry entries (will have title/annotations when allowed)
     // and tools that don't (will not have title/annotations even when allowed)
-    const { generateTitles, generateAnnotations } = require('../../../config/tool-metadata');
+    const { generateTitles } = require('../../../config/tool-metadata');
 
     toolsWithRegistryEntry = settings.tools.availableToolsList.filter(tool => {
       return generateTitles(tool.name) !== undefined;

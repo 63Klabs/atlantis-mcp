@@ -16,7 +16,6 @@ import { buildToolCatalog } from '../../../utils/tool-catalog.js';
 
 describe('tool-catalog revision-dependent title/annotations', () => {
   let toolsWithRegistry;
-  let toolsWithoutRegistry;
 
   beforeAll(async () => {
     // Import the tool metadata registry to determine which tools have registry entries
@@ -25,7 +24,6 @@ describe('tool-catalog revision-dependent title/annotations', () => {
 
     const manifest = settings.default.tools.availableToolsList;
     toolsWithRegistry = manifest.filter(tool => hasRegistryEntry(tool.name));
-    toolsWithoutRegistry = manifest.filter(tool => !hasRegistryEntry(tool.name));
   });
 
   describe('2024-11-05 (baseline legacy revision)', () => {

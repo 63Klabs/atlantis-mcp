@@ -9,7 +9,6 @@ const {
   resetRateLimitState,
   getRateLimitState,
   sleep,
-  githubRequest,
   clearCache,
   MAX_RETRIES,
   BASE_BACKOFF_MS

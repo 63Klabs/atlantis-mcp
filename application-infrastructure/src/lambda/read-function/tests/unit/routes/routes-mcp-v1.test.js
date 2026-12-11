@@ -56,7 +56,6 @@ const Routes = require('../../../routes');
 describe('/mcp/v1 Routing', () => {
   let mockClientRequest;
   let mockResponse;
-  const mockContext = { requestId: 'test-req-id' };
 
   beforeEach(() => {
     jest.clearAllMocks();

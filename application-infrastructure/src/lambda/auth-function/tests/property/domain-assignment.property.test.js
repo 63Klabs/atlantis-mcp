@@ -18,8 +18,6 @@ const fc = require('fast-check');
 const { TestHarness } = require('../../handlers/post-confirmation');
 
 const {
-  extractDomain,
-  parseList,
   checkBlockedDomains,
   checkAllowedDomains,
   checkCountryRestrictions,

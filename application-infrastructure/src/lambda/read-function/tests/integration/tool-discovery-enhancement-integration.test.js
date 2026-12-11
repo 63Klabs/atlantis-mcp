@@ -15,22 +15,20 @@ jest.mock('@aws-sdk/client-s3');
 jest.mock('@aws-sdk/client-dynamodb');
 
 describe('Tool Discovery Enhancement Integration Tests', () => {
-  let toolsList;
   let buildToolCatalog;
 
   beforeAll(async () => {
     // Import after mocking - modules will be loaded with mocks in place
     try {
-      const toolsListModule = await import('../../utils/tools-list.js');
-      toolsList = toolsListModule.default;
-    } catch (e) {
+      await import('../../utils/tools-list.js');
+    } catch {
       // Module may not exist yet - that's OK for this test scaffolding
     }
 
     try {
       const catalogModule = await import('../../utils/tool-catalog.js');
       buildToolCatalog = catalogModule.buildToolCatalog;
-    } catch (e) {
+    } catch {
       // Module may not exist yet
     }
   });
@@ -80,13 +78,6 @@ describe('Tool Discovery Enhancement Integration Tests', () => {
         {
           id: 'doc-1',
           repository: 'cache-data',
-          repositoryType: 'package'
-        }
-      ];
-
-      const mockIndexedRepos = [
-        {
-          name: 'cache-data',
           repositoryType: 'package'
         }
       ];

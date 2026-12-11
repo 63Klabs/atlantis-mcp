@@ -23,7 +23,6 @@ const {
   writeCorpusManifest,
   updateVersionPointer,
   setTtlOnPreviousVersion,
-  computeTtl,
   SEVEN_DAYS_SECONDS
 } = require('./dynamo-writer');
 const { loadDocAiSettings } = require('./settings');
@@ -142,7 +141,6 @@ function generateVersion() {
 async function getGitHubToken(paramStorePath) {
   const paramName = `${paramStorePath}GitHubToken`;
   const sessionToken = process.env.AWS_SESSION_TOKEN;
-  console.log(paramName);
 
   return new Promise((resolve, reject) => {
     const options = {
@@ -189,7 +187,6 @@ async function getGitHubToken(paramStorePath) {
  * @returns {{extract: function}|null} Extractor module or null
  */
 function getExtractor(filePath) {
-  const ext = filePath.split('.').pop().toLowerCase();
   const baseName = filePath.split('/').pop().toLowerCase();
 
   if (filePath.endsWith('.md')) {
@@ -968,7 +965,7 @@ async function build(options = {}) {
     if (pointerResult.Item) {
       previousVersion = pointerResult.Item.version || null;
     }
-  } catch (err) {
+  } catch {
     // No previous version — first build (or a transient read failure; either way,
     // proceed with previousVersion = null rather than failing the build).
   }

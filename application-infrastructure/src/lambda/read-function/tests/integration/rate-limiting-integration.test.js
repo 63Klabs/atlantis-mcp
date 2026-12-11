@@ -54,25 +54,6 @@ describe.skip('Rate Limiting Integration Tests', () => {
     it('should return 429 when rate limit exceeded', async () => {
       // Note: This test assumes rate limit is configured low enough for testing
       // In production, rate limit is 100 requests per hour
-      const event = {
-        httpMethod: 'POST',
-        path: '/mcp',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Forwarded-For': '192.168.1.103'
-        },
-        body: JSON.stringify({
-          tool: 'list_templates',
-          input: {}
-        }),
-        requestContext: {
-          requestId: 'test-request-rate-limit',
-          identity: {
-            sourceIp: '192.168.1.103'
-          }
-        }
-      };
-
       // Make requests up to the limit
       // This test should be configured with a low rate limit for testing
       const rateLimit = parseInt(process.env.PUBLIC_RATE_LIMIT || '100', 10);

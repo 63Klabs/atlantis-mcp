@@ -102,7 +102,7 @@ function setupMocks() {
     templates: { categories: [] }
   });
 
-  CacheableDataAccess.getData.mockImplementation(async (cacheProfile, fetchFunction, conn) => {
+  CacheableDataAccess.getData.mockImplementation(async (_cacheProfile, _fetchFunction, _conn) => {
     return {
       getBody: () => ({ templates: [], templateName: 'tpl', version: 'v1.0.0/2024-01-01' }),
       body: { templates: [] }

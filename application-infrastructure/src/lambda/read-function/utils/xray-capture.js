@@ -56,7 +56,7 @@ const initializeXRay = () => {
       // >! broken module degrades to no instrumentation instead of failing the request
       // >! (Requirement 7.2).
       AWSXRay = require('aws-xray-sdk-core');
-    } catch (error) {
+    } catch {
       AWSXRay = null;
     }
     xrayInitialized = true;
@@ -105,7 +105,7 @@ function captureClient(client) {
       value: true, enumerable: false, writable: false, configurable: true
     });
     return captured;
-  } catch (error) {
+  } catch {
     return client;
   }
 }

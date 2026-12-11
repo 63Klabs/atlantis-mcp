@@ -21,7 +21,7 @@
 
 const { Config } = require('../config');
 const NamingRules = require('../utils/naming-rules');
-const { tools: { DebugAndLog, AWS } } = require('@63klabs/cache-data');
+const { tools: { DebugAndLog } } = require('@63klabs/cache-data');
 
 /**
  * Validate resource name against Atlantis naming conventions

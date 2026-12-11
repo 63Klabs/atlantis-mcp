@@ -160,8 +160,6 @@ const TOOL_TO_CONTROLLER = {
   get_agent_asset_chunk: Controllers.AgentAssets.getChunk
 };
 
-const KNOWN_TOOL_NAMES = Object.keys(TOOL_TO_CONTROLLER);
-
 describe('Bugfix: Prototype Chain Tool Name Rejection — Property 2: Preservation', () => {
 
   beforeEach(() => {

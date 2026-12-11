@@ -17,7 +17,7 @@
 process.env.PARAM_STORE_PATH = process.env.PARAM_STORE_PATH || '/test/';
 
 // Import the module under test
-const { negotiateProtocol, ALLOWED_REVISIONS } = require('../../../utils/mcp-protocol');
+const { negotiateProtocol } = require('../../../utils/mcp-protocol');
 
 // Explicit literal (not derived from the module) so an accidental change to the advertised
 // set fails here. Phase 4: '2026-07-28' is advertised once its required fields are implemented.

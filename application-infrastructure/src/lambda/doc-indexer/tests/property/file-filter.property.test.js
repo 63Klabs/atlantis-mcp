@@ -2,7 +2,6 @@
 'use strict';
 
 const fc = require('fast-check');
-const path = require('path');
 const { isIndexable, EXCLUDED_FILES } = require('../../lib/file-filter');
 
 /**

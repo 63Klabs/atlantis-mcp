@@ -50,7 +50,6 @@ describe('Feature: get-integration-working, Property 7: JSON-RPC 2.0 Round-Trip'
           body: JSON.stringify({ jsonrpc: '2.0', method: 'tools/list', id }),
           headers: { 'Content-Type': 'application/json' }
         };
-        const context = {};
 
         // Send through the JSON-RPC router
         const result = await handleJsonRpc(wrapEvent(event));

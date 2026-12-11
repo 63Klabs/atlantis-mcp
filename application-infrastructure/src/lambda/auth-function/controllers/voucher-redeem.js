@@ -71,7 +71,7 @@ class VoucherRedeemController {
           ? JSON.parse(rawBody || '{}')
           : (rawBody || {});
         voucherCode = body.code;
-      } catch (parseError) {
+      } catch {
         response.setStatusCode(400);
         response.setBody({ error: 'Voucher code is required' });
         return;

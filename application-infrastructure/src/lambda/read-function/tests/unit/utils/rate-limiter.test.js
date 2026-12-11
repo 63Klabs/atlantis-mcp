@@ -374,7 +374,7 @@ describe('checkRateLimit', () => {
   // ---- Window transition returns fresh state with full remaining ----
 
   test('window transition returns fresh state (Requirement 7.1)', async () => {
-    const { convertFromMinutesToMilli, nextIntervalInMinutes } = TestHarness.getInternals();
+    TestHarness.getInternals();
 
     // Pre-populate cache with an entry from a past window
     const salt = 'test-salt-value';

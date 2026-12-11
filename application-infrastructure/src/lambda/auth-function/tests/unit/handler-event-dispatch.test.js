@@ -227,9 +227,9 @@ describe('Auth Lambda handler — event dispatch', () => {
       expect(mockRoutesProcess).not.toHaveBeenCalled();
     });
 
-    it('should log the trigger source value via console.log', async () => {
-      // jest.setup.js suppresses console output globally; spy to capture the call
-      const consoleSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    it('should log the trigger source value via DebugAndLog.warn', async () => {
+      // DebugAndLog is mocked above; read the mock to capture the call
+      const { DebugAndLog } = require('@63klabs/cache-data').tools;
 
       const triggerSource = 'PreSignUp_AdminCreateUser';
       const event = buildCognitoEvent(triggerSource);
@@ -237,11 +237,9 @@ describe('Auth Lambda handler — event dispatch', () => {
       await handler(event, buildContext());
 
       // The handler logs the unhandled trigger source
-      expect(consoleSpy).toHaveBeenCalledWith(
+      expect(DebugAndLog.warn).toHaveBeenCalledWith(
         expect.stringContaining(triggerSource)
       );
-
-      consoleSpy.mockRestore();
     });
   });
 
@@ -312,7 +310,7 @@ describe('Auth Lambda handler — event dispatch', () => {
         finalize: mockFinalize
       }));
 
-      const result = await handler(event, context);
+      await handler(event, context);
 
       expect(mockSetStatusCode).toHaveBeenCalledWith(400);
       expect(mockRoutesProcess).not.toHaveBeenCalled();

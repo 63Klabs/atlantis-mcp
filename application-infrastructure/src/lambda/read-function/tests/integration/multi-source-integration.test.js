@@ -11,17 +11,15 @@ const { mockClient } = require('aws-sdk-client-mock');
 const {
   S3Client,
   GetBucketTaggingCommand,
-  ListObjectsV2Command,
-  GetObjectCommand
+  ListObjectsV2Command
 } = require('@aws-sdk/client-s3');
-const { Readable } = require('stream');
 
 // Mock AWS SDK clients
 const s3Mock = mockClient(S3Client);
 
 // Import modules under test
 const S3TemplatesDAO = require('../../models/s3-templates');
-const TemplatesService = require('../../services/templates');
+require('../../services/templates');
 const { Config } = require('../../config');
 
 // Skip these tests - they need AWS SDK v3 migration

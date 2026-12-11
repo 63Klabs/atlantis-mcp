@@ -10,7 +10,7 @@
  */
 
 const DocIndex = require('../../../models/doc-index');
-const { Config } = require('../../../config');
+require('../../../config');
 
 // Mock Config
 jest.mock('../../../config', () => ({

@@ -58,7 +58,7 @@ function parseSkillFrontmatter(skillPath) {
       name: frontmatter.name,
       description: frontmatter.description
     };
-  } catch (error) {
+  } catch {
     return null;
   }
 }
@@ -143,9 +143,6 @@ describe('Feature: 0-0-7-tool-discovery-enhancement, Property 13: Skill format c
     }
 
     if (failures.length > 0) {
-      const failureSummary = failures.map(f =>
-        `  - ${f.directory}: ${f.error}`
-      ).join('\n');
       expect(failures).toEqual([]);
     }
   });

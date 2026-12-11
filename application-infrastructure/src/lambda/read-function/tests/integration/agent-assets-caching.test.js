@@ -101,7 +101,7 @@ describe('Agent Assets - pass-through caching integration', () => {
       };
 
       // >! Simulate a cache HIT: getData resolves WITHOUT invoking fetchFunction
-      CacheableDataAccess.getData.mockImplementation(async (cacheProfile, fetchFunction, conn, opts) => {
+      CacheableDataAccess.getData.mockImplementation(async (_cacheProfile, _fetchFunction, _conn, _opts) => {
         return { getBody: (parse) => (parse ? cachedResult : JSON.stringify(cachedResult)) };
       });
 
@@ -157,7 +157,7 @@ describe('Agent Assets - pass-through caching integration', () => {
       };
 
       // >! Simulate a cache HIT: getData resolves WITHOUT invoking fetchFunction
-      CacheableDataAccess.getData.mockImplementation(async (cacheProfile, fetchFunction, conn, opts) => {
+      CacheableDataAccess.getData.mockImplementation(async (_cacheProfile, _fetchFunction, _conn, _opts) => {
         return { getBody: (parse) => (parse ? cachedAsset : JSON.stringify(cachedAsset)) };
       });
 

@@ -376,7 +376,7 @@ describe('Templates Controller', () => {
       Services.Templates.get.mockRejectedValue(notFoundError);
 
       // Act
-      const result = await TemplatesController.get(props);
+      await TemplatesController.get(props);
 
       // Assert
       expect(MCPProtocol.errorResponse).toHaveBeenCalledWith(
@@ -508,7 +508,7 @@ describe('Templates Controller', () => {
       });
 
       // Act
-      const result = await TemplatesController.listVersions(props);
+      await TemplatesController.listVersions(props);
 
       // Assert
       expect(MCPProtocol.errorResponse).toHaveBeenCalledWith(
@@ -538,7 +538,7 @@ describe('Templates Controller', () => {
       Services.Templates.listVersions.mockRejectedValue(serviceError);
 
       // Act
-      const result = await TemplatesController.listVersions(props);
+      await TemplatesController.listVersions(props);
 
       // Assert
       expect(MCPProtocol.errorResponse).toHaveBeenCalledWith(
@@ -638,7 +638,7 @@ describe('Templates Controller', () => {
       });
 
       // Act
-      const result = await TemplatesController.listCategories(props);
+      await TemplatesController.listCategories(props);
 
       // Assert
       expect(MCPProtocol.errorResponse).toHaveBeenCalledWith(
@@ -661,7 +661,7 @@ describe('Templates Controller', () => {
       Services.Templates.listCategories.mockRejectedValue(serviceError);
 
       // Act
-      const result = await TemplatesController.listCategories(props);
+      await TemplatesController.listCategories(props);
 
       // Assert
       expect(MCPProtocol.errorResponse).toHaveBeenCalledWith(

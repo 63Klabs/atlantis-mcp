@@ -46,7 +46,7 @@ function extractArchive(buffer) {
     try {
       const content = entry.getData().toString('utf8');
       results.push({ path: entryPath, content });
-    } catch (err) {
+    } catch {
       // Skip files that cannot be read as UTF-8 (binary files)
       continue;
     }

@@ -21,7 +21,7 @@ function processWithResilience(items, processor) {
     try {
       const result = processor(item);
       successes.push(result);
-    } catch (err) {
+    } catch {
       failures.push(item.name);
     }
   }

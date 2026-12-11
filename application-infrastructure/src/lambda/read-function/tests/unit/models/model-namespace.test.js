@@ -137,7 +137,7 @@ describe('Model Layer Namespace Filtering', () => {
         parameters: { namespace: 'turbo-kiln' }
       };
 
-      const result = await S3Templates.list(connection, {});
+      await S3Templates.list(connection, {});
 
       // Verify the S3 prefix used the provided namespace
       const callInput = mockS3Send.mock.calls[0][0]?.input || {};

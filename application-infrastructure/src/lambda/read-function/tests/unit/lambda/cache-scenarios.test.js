@@ -10,8 +10,8 @@
  */
 
 const { mockClient } = require('aws-sdk-client-mock');
-const { DynamoDBDocumentClient, GetCommand, PutCommand } = require('@aws-sdk/lib-dynamodb');
-const { S3Client, GetObjectCommand, PutObjectCommand } = require('@aws-sdk/client-s3');
+const { DynamoDBDocumentClient } = require('@aws-sdk/lib-dynamodb');
+const { S3Client } = require('@aws-sdk/client-s3');
 
 // Mock AWS SDK clients
 const ddbMock = mockClient(DynamoDBDocumentClient);
@@ -130,7 +130,7 @@ describe('Cache Scenarios', () => {
         mockCacheResponse({ templates: [] }, { fromCache: true, cacheSource: 'memory' })
       );
 
-      const result = await TemplatesService.list({});
+      await TemplatesService.list({});
 
       expect(cache.CacheableDataAccess.getData).toHaveBeenCalled();
       // Cache hit should be fast - no S3 calls
@@ -182,12 +182,6 @@ describe('Cache Scenarios', () => {
 
   describe('Cache Miss Scenarios', () => {
     test('should fetch from source on cache miss', async () => {
-      const sourceData = {
-        templates: [
-          { name: 'template1', version: 'v1.0.0' }
-        ]
-      };
-
       // Mock cache miss - getData calls fetch function and returns result
       cache.CacheableDataAccess.getData.mockImplementation(
         async (cacheProfile, fetchFunction, connection, options) => {
@@ -196,7 +190,7 @@ describe('Cache Scenarios', () => {
         }
       );
 
-      const result = await TemplatesService.list({});
+      await TemplatesService.list({});
 
       expect(cache.CacheableDataAccess.getData).toHaveBeenCalled();
     });

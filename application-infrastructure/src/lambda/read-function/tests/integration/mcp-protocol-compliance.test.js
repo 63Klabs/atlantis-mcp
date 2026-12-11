@@ -148,7 +148,7 @@ jest.mock('../../controllers', () => ({
 }));
 
 const { handler } = require('../../index');
-const { createMockContext, createMCPToolRequest, createMockEvent } = require('./test-helpers');
+const { createMockContext } = require('./test-helpers');
 
 /**
  * JSON-RPC 2.0 MCP Protocol Compliance Tests

@@ -12,11 +12,6 @@ const { ERROR_MESSAGES } = TestHarness.getInternals();
 
 const nonEmptyStringArb = fc.string({ minLength: 1, maxLength: 256 });
 
-// Generate passwords of specific lengths for boundary testing
-const shortPasswordArb = fc.string({ minLength: 1, maxLength: 7 });
-const validLengthPasswordArb = fc.string({ minLength: 8, maxLength: 256 });
-const longPasswordArb = fc.string({ minLength: 257, maxLength: 300 });
-
 /* ------------------------------------------------------------------ */
 /*  Property 2: Policy violation correspondence                       */
 /* ------------------------------------------------------------------ */

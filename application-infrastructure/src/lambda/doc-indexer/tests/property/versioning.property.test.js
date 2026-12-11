@@ -42,7 +42,6 @@ const entryArb = fc.record({
  */
 function buildVersionedItems(entries, version) {
   const ttl = computeTtl();
-  const now = new Date().toISOString();
   const items = [];
 
   for (const entry of entries) {
@@ -186,7 +185,7 @@ describe('Property 11: Failed build leaves version pointer unchanged', () => {
             // Step 2: Write main index
             // Step 3: Update version pointer (only reached on success)
             currentPointer = newVersion;
-          } catch (err) {
+          } catch {
             // Build failed — pointer should remain unchanged
           }
 
@@ -211,7 +210,7 @@ describe('Property 11: Failed build leaves version pointer unchanged', () => {
           throw new Error('Simulated failure');
 
           currentPointer = newVersion;
-        } catch (err) {
+        } catch {
           // Pointer stays null
         }
 
@@ -239,7 +238,7 @@ describe('Property 11: Failed build leaves version pointer unchanged', () => {
             }
             // All steps succeeded
             currentPointer = newVersion;
-          } catch (err) {
+          } catch {
             // Build failed — pointer unchanged
           }
 

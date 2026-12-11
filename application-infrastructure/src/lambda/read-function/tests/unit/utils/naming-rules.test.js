@@ -14,8 +14,7 @@ const {
   detectResourceType,
   isValidStageId,
   checkPascalCase,
-  AWS_NAMING_RULES,
-  STAGE_ID_PATTERN
+  AWS_NAMING_RULES
 } = require('../../../utils/naming-rules');
 
 const settings = require('../../../config/settings');

@@ -79,7 +79,7 @@ function setupMocks() {
   });
 
   // Capture conn without calling fetchFunction
-  CacheableDataAccess.getData.mockImplementation(async (cacheProfile, fetchFunction, conn) => {
+  CacheableDataAccess.getData.mockImplementation(async (_cacheProfile, _fetchFunction, _conn) => {
     return {
       getBody: () => ({ templates: [] }),
       body: { templates: [] }

@@ -18,10 +18,10 @@ const { Config } = require('../config');
  * @param {Array<string>|string} connection.host - GitHub user/org name(s)
  * @param {Object} connection.parameters - Query parameters
  * @param {string} [connection.parameters.repositoryType] - Filter by atlantis_repository-type
- * @param {Object} options - Reserved for future use (not in cache key)
+ * @param {Object} _options - Reserved for future use (not in cache key)
  * @returns {Promise<Object>} { repositories: Array, errors: Array, partialData: boolean }
  */
-const listRepositories = async (connection, options = {}) => {
+const listRepositories = async (connection, _options = {}) => {
   const { repositoryType } = connection.parameters || {};
 
   // Ensure host is an array
@@ -107,10 +107,10 @@ const listRepositories = async (connection, options = {}) => {
  * @param {Array<string>|string} connection.host - GitHub user/org name(s)
  * @param {Object} connection.parameters - Query parameters
  * @param {string} connection.parameters.repositoryName - Repository name
- * @param {Object} options - Reserved for future use
+ * @param {Object} _options - Reserved for future use
  * @returns {Promise<Object|null>} Repository metadata or null if not found
  */
-const getRepository = async (connection, options = {}) => {
+const getRepository = async (connection, _options = {}) => {
   const { repositoryName } = connection.parameters || {};
 
   if (!repositoryName) {

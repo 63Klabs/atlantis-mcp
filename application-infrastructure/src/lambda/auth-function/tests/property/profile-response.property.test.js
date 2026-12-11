@@ -75,7 +75,7 @@ jest.mock('../../models/user', () => ({
   updateUserTier: jest.fn()
 }));
 
-const { getProfile, computeEffectiveTier } = require('../../services/profile');
+const { getProfile } = require('../../services/profile');
 
 /* ------------------------------------------------------------------ */
 /*  Arbitraries                                                       */

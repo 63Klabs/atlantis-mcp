@@ -64,7 +64,7 @@ const jsdocFunctionArb = fc.tuple(
   fc.array(paramArb, { minLength: 0, maxLength: 4 }),
   fc.option(returnsArb, { nil: undefined }),
   fc.array(identifierArb, { minLength: 0, maxLength: 4 })
-).map(([funcName, description, paramLines, returnsLine, paramNames]) => {
+).map(([funcName, description, paramLines, returnsLine]) => {
   // Use param names from the @param tags for the function signature
   const paramNamesFromTags = paramLines.map(line => {
     const match = line.match(/@param\s+\{[^}]+\}\s+(\w+)/);

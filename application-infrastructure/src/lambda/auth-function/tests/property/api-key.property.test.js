@@ -2,7 +2,7 @@
 'use strict';
 
 const fc = require('fast-check');
-const { generateApiKey, hashApiKey, TestHarness } = require('../../utils/api-key');
+const { generateApiKey, hashApiKey } = require('../../utils/api-key');
 
 describe('Property 1: API key generation format', () => {
 

@@ -27,12 +27,6 @@ describe.skip('S3 Integration Tests', () => {
         ]
       });
 
-      const connection = {
-        host: 'test-bucket',
-        path: 'templates/v2',
-        parameters: {}
-      };
-
       const hasAccess = await S3TemplatesDAO.checkBucketAccess('test-bucket');
       expect(hasAccess).toBe(true);
     });

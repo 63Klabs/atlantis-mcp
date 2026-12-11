@@ -120,8 +120,7 @@ describe('DocIndex.batchGetMetadata()', () => {
 
   it('retries only UnprocessedKeys and resolves them on a later attempt', async () => {
     let call = 0;
-    const client = createMockClient((requestItems) => {
-      const keys = requestItems['test-doc-index-table'].Keys;
+    const client = createMockClient((_requestItems) => {
       call++;
       if (call === 1) {
         // Process h1; leave h2 unprocessed for a retry.

@@ -14,8 +14,6 @@ const {
   validateS3Bucket,
   validateNaming,
   detectResourceType,
-  isValidStageId,
-  checkPascalCase,
   AWS_NAMING_RULES
 } = require('../../../utils/naming-rules');
 const SchemaValidator = require('../../../utils/schema-validator');

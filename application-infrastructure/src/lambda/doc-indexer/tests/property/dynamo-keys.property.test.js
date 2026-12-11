@@ -73,7 +73,7 @@ describe('Property 7: Content entries use correct DynamoDB key format', () => {
 
   it('metadata and content items share the same pk for the same entry', () => {
     fc.assert(
-      fc.property(entryArb, versionArb, (entry, version) => {
+      fc.property(entryArb, versionArb, (entry, _version) => {
         const hash = hashContentPath(entry.contentPath);
 
         const metadataPk = `content:${hash}`;

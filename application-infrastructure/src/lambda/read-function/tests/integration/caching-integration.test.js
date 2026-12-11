@@ -7,9 +7,9 @@
  * NOTE: These tests require AWS SDK v3 migration - skipped for quick fix
  */
 
-const { Cache, CacheableDataAccess } = require('@63klabs/cache-data');
+const { CacheableDataAccess } = require('@63klabs/cache-data');
 const { mockClient } = require('aws-sdk-client-mock');
-const { DynamoDBClient, GetItemCommand, PutItemCommand } = require('@aws-sdk/client-dynamodb');
+const { DynamoDBClient, GetItemCommand } = require('@aws-sdk/client-dynamodb');
 const { S3Client } = require('@aws-sdk/client-s3');
 
 // Mock AWS SDK v3 clients

@@ -10,9 +10,6 @@
 const fc = require('fast-check');
 const { validate } = require('../../../utils/schema-validator');
 
-const NAMESPACE_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
-const MAX_NAMESPACE_LENGTH = 63;
-
 const TOOLS_WITH_NAMESPACE = [
   'list_templates',
   'get_template',

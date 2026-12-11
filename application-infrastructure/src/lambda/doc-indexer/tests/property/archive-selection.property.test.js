@@ -2,7 +2,7 @@
 'use strict';
 
 const fc = require('fast-check');
-const { getLatestRelease } = require('../../lib/github-client');
+require('../../lib/github-client');
 
 /**
  * Arbitrary that generates a valid GitHub owner name.

@@ -35,7 +35,7 @@ jest.mock('@63klabs/cache-data', () => ({
 const { resolveAuth, TestHarness } = require('../../utils/auth-resolver');
 const { toBucketKey } = require('../../utils/client-address');
 const { extractApiKey, computeEffectiveTier } = TestHarness.getInternals();
-const { tools: { AWS, CachedSsmParameter } } = require('@63klabs/cache-data');
+const { tools: { AWS } } = require('@63klabs/cache-data');
 
 /* ------------------------------------------------------------------ */
 /*  Property 4: Header extraction consistency                         */

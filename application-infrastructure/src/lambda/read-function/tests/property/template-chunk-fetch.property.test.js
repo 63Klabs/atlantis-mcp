@@ -26,9 +26,6 @@ const ContentChunker = require('../../utils/content-chunker');
 // Set required env var before loading modules
 process.env.PARAM_STORE_PATH = '/test/';
 
-// Track the captured fetch function
-let capturedFetchFn = null;
-
 // Mock Services.Templates.get to return whatever template we provide
 const mockTemplatesGet = jest.fn();
 
@@ -46,7 +43,6 @@ jest.mock('@63klabs/cache-data', () => ({
   cache: {
     CacheableDataAccess: {
       getData: jest.fn(async (cacheProfile, fetchFn, conn, opts) => {
-        capturedFetchFn = fetchFn;
         const result = await fetchFn(conn, opts);
         return {
           getBody: (parse) => {
@@ -162,7 +158,6 @@ describe('Feature: template-chunk-internal-cache, Property 1: Fetch function pro
 
   beforeEach(() => {
     jest.clearAllMocks();
-    capturedFetchFn = null;
   });
 
   /**
@@ -215,7 +210,6 @@ describe('Feature: template-chunk-internal-cache, Property 2: Out-of-range chunk
 
   beforeEach(() => {
     jest.clearAllMocks();
-    capturedFetchFn = null;
   });
 
   /**

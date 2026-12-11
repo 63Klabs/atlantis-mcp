@@ -63,7 +63,7 @@ const TemplatesController = require('../../../controllers/templates');
 const StartersController = require('../../../controllers/starters');
 const Services = require('../../../services');
 const SchemaValidator = require('../../../utils/schema-validator');
-const MCPProtocol = require('../../../utils/mcp-protocol');
+require('../../../utils/mcp-protocol');
 
 describe('Bug Condition: Null Service Result Crashes Controller', () => {
   beforeEach(() => {

@@ -54,7 +54,7 @@ function fetchJwks(userPoolId) {
             keyMap[key.kid] = key;
           }
           resolve(keyMap);
-        } catch (err) {
+        } catch {
           reject(new Error('Failed to parse JWKS response'));
         }
       });
@@ -275,7 +275,7 @@ async function validateJwt(props, userPoolId) {
   try {
     header = JSON.parse(base64urlDecode(parts[0]).toString('utf8'));
     payload = JSON.parse(base64urlDecode(parts[1]).toString('utf8'));
-  } catch (err) {
+  } catch {
     throw { statusCode: 401, message: 'Malformed token' };
   }
 

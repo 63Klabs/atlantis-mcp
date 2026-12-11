@@ -95,13 +95,13 @@ function parseParams(paramStr) {
  *
  * @param {Array<string>} lines - All file lines
  * @param {number} startLine - Line index after the def/class line
- * @param {number} baseIndent - Indentation level of the function body
+ * @param {number} _baseIndent - Indentation level of the function body
  * @returns {{raw: string, endLine: number}|null} Raw docstring text and ending line index
  * @example
  * extractDocstring(['    """Does stuff."""'], 0, 4);
  * // { raw: 'Does stuff.', endLine: 0 }
  */
-function extractDocstring(lines, startLine, baseIndent) {
+function extractDocstring(lines, startLine, _baseIndent) {
   if (startLine >= lines.length) {
     return null;
   }

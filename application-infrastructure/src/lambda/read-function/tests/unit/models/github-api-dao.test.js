@@ -11,7 +11,7 @@
  */
 
 const GitHubAPI = require('../../../models/github-api');
-const { Config } = require('../../../config');
+require('../../../config');
 
 // Mock Config
 jest.mock('../../../config', () => ({

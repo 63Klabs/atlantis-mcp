@@ -394,7 +394,7 @@ async function getChunk(props) {
     conn.parameters = { templateName, category, chunkIndex, version, versionId, s3Buckets, namespace };
 
     // >! Define fetch function that reads all parameters from connection.parameters
-    const fetchFunction = async (connection, opts) => {
+    const fetchFunction = async (connection, _opts) => {
       const {
         templateName, category, chunkIndex,
         version, versionId, s3Buckets, namespace

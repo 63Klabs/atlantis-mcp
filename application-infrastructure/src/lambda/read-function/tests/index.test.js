@@ -1,6 +1,4 @@
 const { tools } = require('@63klabs/cache-data');
-const path = require('path');
-const { readFileSync } = require('fs');
 
 console.log(`Testing Against Node version ${tools.nodeVerMajor} (${tools.nodeVer})`);
 if (tools.nodeVerMajor < 22) {

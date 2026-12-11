@@ -25,12 +25,10 @@ process.env.PARAM_STORE_PATH = '/test/';
 
 // Track the conn object passed to CacheableDataAccess.getData
 let capturedConn = null;
-let capturedCacheProfile = null;
 
 // Mock CacheableDataAccess.getData to capture conn and return a stub result
-const mockGetData = jest.fn(async (cacheProfile, fetchFn, conn, opts) => {
+const mockGetData = jest.fn(async (cacheProfile, fetchFn, conn, _opts) => {
   capturedConn = JSON.parse(JSON.stringify(conn)); // deep copy to capture state
-  capturedCacheProfile = cacheProfile;
   return {
     getBody: () => ({
       chunkIndex: conn.parameters.chunkIndex,
@@ -158,7 +156,6 @@ describe('Feature: template-chunk-internal-cache, Property 3: Controller sets co
   beforeEach(() => {
     jest.clearAllMocks();
     capturedConn = null;
-    capturedCacheProfile = null;
   });
 
   /**
@@ -275,7 +272,6 @@ describe('Feature: template-chunk-internal-cache, Property 4: Controller output 
   beforeEach(() => {
     jest.clearAllMocks();
     capturedConn = null;
-    capturedCacheProfile = null;
   });
 
   /**

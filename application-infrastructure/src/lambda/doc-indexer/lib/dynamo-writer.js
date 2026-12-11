@@ -494,10 +494,10 @@ async function updateVersionPointer(tableName, newVersion, previousVersion, embe
  *
  * @param {string} tableName - DynamoDB table name
  * @param {string|null} previousVersion - Previous version identifier
- * @param {number} ttlTimestamp - Unix timestamp for TTL expiration
+ * @param {number} _ttlTimestamp - Unix timestamp for TTL expiration
  * @returns {Promise<void>}
  */
-async function setTtlOnPreviousVersion(tableName, previousVersion, ttlTimestamp) {
+async function setTtlOnPreviousVersion(tableName, previousVersion, _ttlTimestamp) {
   if (!previousVersion) {
     return;
   }

@@ -123,9 +123,6 @@ describe('config/tool-descriptions', () => {
 
   describe('validateDescriptions warning (Req 5.2)', () => {
     test('should log a warning when an unmatched key is present', () => {
-      // Save original state
-      const originalValue = extendedDescriptions['nonexistent_tool'];
-
       // Add a fake key
       extendedDescriptions['nonexistent_tool'] = 'Fake description for testing.';
 

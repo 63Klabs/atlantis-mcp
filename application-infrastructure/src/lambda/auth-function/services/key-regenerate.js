@@ -14,7 +14,6 @@
 
 'use strict';
 
-const { tools: { DebugAndLog } } = require('@63klabs/cache-data');
 const { Config } = require('../config');
 const UserDao = require('../models/user');
 const CognitoService = require('./cognito');

@@ -83,7 +83,7 @@ function extractKeywords(text) {
 function parseTemplate(content) {
   try {
     return yaml.load(content, { schema: CFN_SCHEMA });
-  } catch (err) {
+  } catch {
     return null;
   }
 }

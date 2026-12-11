@@ -15,7 +15,6 @@
 
 'use strict';
 
-const { tools: { DebugAndLog } } = require('@63klabs/cache-data');
 const UserDao = require('../models/user');
 const VoucherDao = require('../models/voucher');
 const CognitoService = require('./cognito');
@@ -39,13 +38,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * Validate that a voucher exists, is not expired, and has uses remaining.
  *
  * @param {Object|null} voucher - Voucher record from DynamoDB or null
- * @param {string} code - Voucher code (for error messages)
+ * @param {string} _code - Voucher code (for error messages)
  * @returns {{statusCode: number, message: string}|null} Error object or null if valid
  * @example
  * const error = validateVoucher(voucher, 'SUMMER2025');
  * if (error) throw error;
  */
-function validateVoucher(voucher, code) {
+function validateVoucher(voucher, _code) {
   if (!voucher) {
     return { statusCode: 400, message: 'Invalid voucher code' };
   }

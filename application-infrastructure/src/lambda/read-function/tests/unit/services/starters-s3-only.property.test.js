@@ -129,7 +129,7 @@ function setupMocks() {
   CacheableDataAccess.getData.mockImplementation(async (cacheProfile, fetchFunction, conn) => {
     const result = await fetchFunction(conn, {});
     return {
-      getBody: (raw) => result?.body ?? null
+      getBody: (_raw) => result?.body ?? null
     };
   });
 
@@ -264,7 +264,7 @@ describe('Bug Condition Exploration: Starters Tools Use GitHub API Instead of S3
     return fc.assert(
       fc.property(
         starterNameArb,
-        (starterName) => {
+        (_starterName) => {
           // The EXPECTED (correct) behavior: get_starter_info schema has s3Buckets
           // On UNFIXED code: schema has ghusers, so s3Buckets would be unknown
           const schemaProps = getStarterInfoTool.inputSchema.properties;

@@ -152,7 +152,7 @@ describe('Post-Confirmation Handler', () => {
     mockCognitoSend.mockResolvedValue({});
 
     const event = createEvent();
-    const result = await handler(event);
+    await handler(event);
 
     const record = mockPutUserRecord.mock.calls[0][0];
     expect(record.tier).toBe('private');
@@ -187,7 +187,7 @@ describe('Post-Confirmation Handler', () => {
     mockCognitoSend.mockResolvedValue({});
 
     const event = createEvent();
-    const result = await handler(event);
+    await handler(event);
 
     expect(mockPutUserRecord).toHaveBeenCalledTimes(1);
   });
@@ -223,7 +223,7 @@ describe('Post-Confirmation Handler', () => {
     const event = createEvent();
     delete event.request.clientMetadata;
 
-    const result = await handler(event);
+    await handler(event);
 
     expect(mockPutUserRecord).toHaveBeenCalledTimes(1);
   });

@@ -81,7 +81,7 @@ jest.mock('../../../config/tool-metadata', () => ({
 const ToolsController = require('../../../controllers/tools');
 const SchemaValidator = require('../../../utils/schema-validator');
 const settings = require('../../../config/settings');
-const { extendedDescriptions } = require('../../../config/tool-descriptions');
+require('../../../config/tool-descriptions');
 const { tools: { DebugAndLog } } = require('@63klabs/cache-data');
 
 describe('Tools Controller', () => {

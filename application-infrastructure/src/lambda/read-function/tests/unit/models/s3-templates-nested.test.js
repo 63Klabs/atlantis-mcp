@@ -194,8 +194,6 @@ describe('findModuleTemplateKey()', () => {
   });
 
   it('should issue ListObjectsV2Command with correct prefix', async () => {
-    const { ListObjectsV2Command } = require('@aws-sdk/client-s3');
-
     mockS3Send.mockResolvedValueOnce({ Contents: [] });
 
     await findModuleTemplateKey(

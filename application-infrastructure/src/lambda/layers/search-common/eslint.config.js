@@ -1,6 +1,6 @@
-export default [
+module.exports = [
   {
-    files: ['**/*.js'],
+    files: ['**/*.js', '**/*.mjs', '**/*.cjs'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
@@ -29,7 +29,7 @@ export default [
       'no-alert': 'error',
       'prefer-const': 'error',
       'no-var': 'error',
-      'eqeqeq': ['error', 'always'],
+      'eqeqeq': ['error', 'always', { null: 'ignore' }],
       'curly': ['error', 'all'],
       'brace-style': ['error', '1tbs'],
       'indent': ['error', 2, { SwitchCase: 1 }],
@@ -41,7 +41,15 @@ export default [
     }
   },
   {
-    files: ['**/*.test.js', '**/tests/**/*.js'],
+    files: ['**/*.mjs'],
+    languageOptions: { sourceType: 'module' }
+  },
+  {
+    files: ['**/*.cjs'],
+    languageOptions: { sourceType: 'commonjs' }
+  },
+  {
+    files: ['**/*.test.js', '**/*.jest.mjs', '**/tests/**/*.js', '**/tests/**/*.mjs'],
     languageOptions: {
       globals: {
         describe: 'readonly',
