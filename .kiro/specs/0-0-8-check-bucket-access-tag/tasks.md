@@ -62,30 +62,30 @@ Corrective commits use `fix <what>` after the prefix. Later Phase R updates use 
 ## Tasks
 
 - [ ] 1. Preflight and baselines
-  - [ ] 1.1 Preflight
+  - [x] 1.1 Preflight
     - Confirm the branch is `dev` (`git branch --show-current`), run `git fetch origin`, and record `git rev-parse --short dev origin/dev origin/test origin/beta`
     - Save `git status --short` in working notes as the list of paths this run did not create (on 2026-12-12: `TODO.md`, two other specs' `PLAN.md` and `requirements.md`, and this spec's `PLAN.md` and `requirements.md`). None of them is staged, except this spec's documents in C0
     - Check the tools: Node, npm, `jq`, `curl`, AWS CLI v2, `gh`, `sha256sum`, `comm`. Check `RF/node_modules` and `application-infrastructure/tests/repo-checks/node_modules` exist; if not, run `npm ci --include=dev` there (no tracked file changes)
     - Check for stray Jest processes; leave other agents' processes alone
     - _Requirements: 13.1, 19.2_
-  - [ ] 1.2 Runbook functions
+  - [x] 1.2 Runbook functions
     - Write `${TMPDIR:-/tmp}/bucket-tag-runbook.sh` with every function in E0 to E14 (code only, no values)
     - Run `names_check` (E1). Expect `names check done` and no `NEW NAME` line; otherwise extend the list as E1 says and record it
     - With the Clean-stage prefix for `.env-test`, run `stage_init test && echo ok`; then the same with `.env-beta` and `stage_init beta`. Each must print only `ok`
     - _Requirements: 20.2, 20.3, 20.4, 20.6_
-  - [ ] 1.3 Local baseline before any change
+  - [x] 1.3 Local baseline before any change
     - Run the read-function lint and Jest and the repo-checks Jest (How to run tests). Record `Test Suites:` and `Tests:` for each. If any test fails before the change, record it; stop only if the failure is in a file this spec edits
     - Create `.kiro/specs/0-0-8-check-bucket-access-tag/VERIFICATION.md` from the design.md component 8 skeleton. It stays untracked until C7
     - _Requirements: 13.2, 13.3, 28.1_
-  - [ ] 1.4 Re-derive the test file list
+  - [x] 1.4 Re-derive the test file list
     - Run the command in design.md component 4.4. Compare with Requirement 10.1. Record the list, and for every extra file whether it gets the spy or why not
     - _Requirements: 10.1_
-  - [ ] 1.5 P1 on `test` and B1 on `beta`
+  - [x] 1.5 P1 on `test` and B1 on `beta`
     - With the `.env-test` prefix: `p1_baseline` (E3). With the `.env-beta` prefix, in a separate command: `p1_baseline`
     - Record per stage: `AtlantisS3Buckets` empty or set with a count; per bucket label the tag booleans, `NoSuchTagSet` or `AccessDenied`, and same or other account; the `63klabs` policy baseline (readable, statement count, object-read count, tag-read granted, `IsPublic`) or "not applicable". No bucket name other than `63klabs`
     - Write the expected Reason code per bucket from the E3 table into the Record
     - _Requirements: 19.3, 20.8, 23.2, 23.3, 23.4, 24.2_
-  - [ ] 1.6 Commit C0
+  - [-] 1.6 Commit C0
     - Stage this spec's `ISSUE.md`, `PLAN.md`, `requirements.md`, `design.md`, `tasks.md` by path. Commit through E2. Do not push
     - _Requirements: 19.2, 21.1_
 
