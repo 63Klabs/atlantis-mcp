@@ -191,7 +191,7 @@ A test-stage pipeline run took 6 to 10 minutes in recent executions.
   - [x] 7.2 If revive is finished
     - Continue with tasks 8 to 18 in order. Task 13 runs the Sync that brings revive's result into `dev`
     - _Requirements: 1.1, 1.7_
-  - [ ] 7.3 If revive is not finished
+  - [x] 7.3 If revive is not finished (not needed: revive was finished)
     - Continue with the window tasks 8 to 12 only (C1 to C5). They change no Revive file. Commit each one locally on `dev`; push nothing (OD2, Requirement 1.6)
     - Then stop with a report for the owner: revive's state from 7.1, the local commits made (`git log --oneline origin/dev..dev`), and that tasks 13 to 18 wait for revive. Record the same in `VERIFICATION.md`. The owner decides whether to wait or release the order
     - On resume, start again at 7.1. Tasks already checked are not repeated
