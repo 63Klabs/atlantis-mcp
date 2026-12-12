@@ -17,6 +17,7 @@ Target: December 2026
 - [ ] [upstream-alias-integration-report](.kiro/specs/0-0-8-upstream-alias-integration-report/ISSUE.md) - report the starter alias pattern and permission-pair convention to Atlantis
 
 - [ ] Remove `ReadLambdaPermission` (unqualified grant) from `template.yml` - unused since 0-0-7-api-gateway-live-alias, kept one release for revert safety (v0.0.8)
+
 - [ ] Ensure keys expire after 120 days, Display api key expiration date on profile page even if api key is not displayed, Display expiration of current tier (if using a voucher, list expiration of voucher, and then underlying tier), do not display Upgrade to Paid Tier if user already has Paid or Private tier. Fold in admin based password reset from GitHub issues. Must use the v6 API (`CognitoUserPool`, `CognitoUser`) on the SDK version pinned by specs/0-0-8-pin-auth-page-cdn-script, and new pages must pass `src/static/tests/external-scripts-pinned.jest.mjs`.
 
 - [ ] Re-check the dev-tool `minimatch` overrides (remove them once eslint, @eslint/config-array, test-exclude, and jest's glob accept minimatch 11) and the 11 dismissed `deepmerge` alerts at each release (see docs/developer/release-process.md#dev-tool-overrides and specs/0-0-7-dependabot-minimatch-deepmerge)
