@@ -276,4 +276,4 @@ Done after the green run (task 10). The four edits (Requirement 16.1 to 16.4) ar
 - [ ] Decide whether to wait or release the order if the order check stopped the run (it passed in run 2: nothing to decide)
 - [ ] Promote `test` to `beta` and `main`; after each PostDeploy run there, confirm the `--- Testing Post-Deploy Scripts ---` section passed
 - [ ] Carry out any AWS write a run showed to be needed (none is planned)
-- [ ] Update the `TODO.md` line for this spec. Suggested wording, replacing "fold into prune-tests-and-ensure-automation" (`TODO.md:10`): "own spec (D4), lands between the prune spec's phase 1 and phase 3; done on `test` when VERIFICATION.md shows the green run"
+- [x] Update the `TODO.md` line for this spec. Suggested wording, replacing "fold into prune-tests-and-ensure-automation" (`TODO.md:10`): "own spec (D4), lands between the prune spec's phase 1 and phase 3; done on `test` when VERIFICATION.md shows the green run" (done by the owner, 2026-12-11)
