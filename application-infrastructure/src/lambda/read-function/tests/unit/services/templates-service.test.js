@@ -51,7 +51,7 @@ const { describe, it, expect, beforeEach, afterEach } = require('@jest/globals')
 jest.resetModules();
 
 // Import mocked modules - these will use the mocks defined above
-const { cache: { CacheableDataAccess } } = require('@63klabs/cache-data');
+const { cache: { CacheableDataAccess }, tools: { ApiRequest } } = require('@63klabs/cache-data');
 const { Config } = require('../../../config');
 const Models = require('../../../models');
 
@@ -320,6 +320,54 @@ describe('Templates Service', () => {
       // Act & Assert
       await expect(Templates.list({ s3Buckets: ['invalid-bucket'] }))
         .rejects.toThrow('No valid S3 buckets specified');
+    });
+
+    it('should return partialData and errors from the DAO when a bucket fails', async () => {
+      // Arrange: the DAO reports one failed bucket. The service must wrap the result as an
+      // error response (ApiRequest.error) and still return the templates, errors, and flag.
+      ApiRequest.success.mockClear();
+      ApiRequest.error.mockClear();
+      Config.getConnCacheProfile.mockReturnValue(createMockConnCacheProfile());
+      const failedBucket = {
+        source: 'bucket2',
+        sourceType: 's3',
+        error: 'Access Denied'
+      };
+      Models.S3Templates.list.mockResolvedValue({
+        templates: [{ name: 'template1', bucket: 'bucket1' }],
+        errors: [failedBucket],
+        partialData: true
+      });
+
+      // Act
+      const result = await Templates.list({});
+
+      // Assert
+      expect(result.partialData).toBe(true);
+      expect(result.errors).toEqual([failedBucket]);
+      expect(result.templates).toHaveLength(1);
+      expect(ApiRequest.error).toHaveBeenCalledTimes(1);
+      expect(ApiRequest.success).not.toHaveBeenCalled();
+    });
+
+    it('should wrap a DAO result without errors as a success response', async () => {
+      // Arrange
+      ApiRequest.success.mockClear();
+      ApiRequest.error.mockClear();
+      Config.getConnCacheProfile.mockReturnValue(createMockConnCacheProfile());
+      Models.S3Templates.list.mockResolvedValue({
+        templates: [{ name: 'template1', bucket: 'bucket1' }],
+        errors: undefined,
+        partialData: false
+      });
+
+      // Act
+      const result = await Templates.list({});
+
+      // Assert
+      expect(result.partialData).toBe(false);
+      expect(ApiRequest.success).toHaveBeenCalledTimes(1);
+      expect(ApiRequest.error).not.toHaveBeenCalled();
     });
 
     it('should throw error if connection profile not available', async () => {
