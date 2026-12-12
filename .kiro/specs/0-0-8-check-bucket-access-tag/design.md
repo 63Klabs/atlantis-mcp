@@ -807,9 +807,16 @@ A `NEW NAME` line means: add the name to `STAGE_VARS` in the runbook and to the 
 
 ### E2. Pre-commit scan and commit (Requirement 21)
 
-The commit message is written to `${TMPDIR:-/tmp}/bucket-tag-commit-msg.txt` (no value in it). The scan runs in two commands, one per stage file. Each writes a marker that binds the pass to the staged tree and the message. The commit runs in the second command, after its own scan.
+The commit message is written to `MSG_FILE`, which the runbook sets to `${TMPDIR:-/tmp}/bucket-tag-commit-msg.txt` (no value in it). No command assigns a variable or calls `mktemp` for the message. The scan runs in two commands, one per stage file. Each writes a marker that binds the pass to the staged tree and the message. The commit runs in the second command, after its own scan.
 
 ```bash
+MSG_FILE="${TMPDIR:-/tmp}/bucket-tag-commit-msg.txt"   # set at the top of the runbook
+
+commit_msg() {  # $1 = subject after the spec prefix. Writes MSG_FILE. No stage value belongs in a message.
+  [[ -n "$1" && "$1" != *$'\n'* ]] || { echo "COMMIT: bad subject"; return 1; }
+  printf '0-0-8-check-bucket-access-tag: %s\n' "$1" > "$MSG_FILE"
+}
+
 scan_staged() {  # $1 = message file. Prints only stage, variable name, and file. Returns 0 if nothing matched.
   # >! Each value reaches grep as a pattern on a pipe (printf builtin), never as an argument
   local msg="$1" found=0 name value file
@@ -859,9 +866,9 @@ commit_scanned() {  # $1 = message file. Commits only if both stage markers matc
 Use:
 
 1. Stage by explicit paths (`git add -- <path> …`, `git rm -- <path>` for deletions), never `-A` or `.`. Check `git diff --cached --stat` lists only the intended files and none of `TODO.md`, `.env-test`, `.env-beta`, or another spec's paths.
-2. Write the message file with `printf '%s\n' '0-0-8-check-bucket-access-tag: …' > "${TMPDIR:-/tmp}/bucket-tag-commit-msg.txt"`.
-3. Command A (Clean-stage prefix, `.env-test`, `stage_init test`): `scan_mark "${TMPDIR:-/tmp}/bucket-tag-commit-msg.txt"`.
-4. Command B (Clean-stage prefix, `.env-beta`, `stage_init beta`): `scan_mark "${TMPDIR:-/tmp}/bucket-tag-commit-msg.txt" && commit_scanned "${TMPDIR:-/tmp}/bucket-tag-commit-msg.txt"`.
+2. Write the message file with `. "${TMPDIR:-/tmp}/bucket-tag-runbook.sh" && commit_msg "<subject>"`. This needs no stage file.
+3. Command A (Clean-stage prefix, `.env-test`, `stage_init test`): `scan_mark "$MSG_FILE"`.
+4. Command B (Clean-stage prefix, `.env-beta`, `stage_init beta`): `scan_mark "$MSG_FILE" && commit_scanned "$MSG_FILE"`.
 5. On any `MATCH`: do not commit. Replace the value with its expression (`${PREFIX}-${PROJECT_ID}-${STAGE_ID}-…`, `<account-id>`, `${CLOUDFRONT_DOMAIN}`, `${MCP_ENDPOINT}`), re-stage, and start again at step 3.
 
 `git write-tree` only writes an unreferenced tree object; it changes no ref. Any re-stage between A and B changes the tree, so B refuses to commit.
