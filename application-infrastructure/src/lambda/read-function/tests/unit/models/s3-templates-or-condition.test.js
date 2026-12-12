@@ -34,8 +34,17 @@ const { Readable } = require('stream');
 
 // Import module under test (it will use the mocked AWS.s3.client)
 const S3Templates = require('../../../models/s3-templates');
+const S3Common = require('../../../models/s3-common');
 
 describe('S3 Templates DAO - OR Condition', () => {
+  // >! The bucket tag read is replaced so the existing S3 reply order stays unchanged;
+  // >! every bucket is allowed and has no IndexPriority tag.
+  beforeEach(() => {
+    jest.spyOn(S3Common, 'getBucketAccessTags').mockResolvedValue({ 'atlantis-mcp:Allow': 'true' });
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
   beforeEach(() => {
     mockS3Send.mockReset();
     jest.clearAllMocks();

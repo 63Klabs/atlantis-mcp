@@ -5,8 +5,6 @@
  * - list() function with multi-bucket support
  * - get() function with version handling
  * - listVersions() function
- * - checkBucketAccess()
- * - getIndexedNamespaces()
  * - parseCloudFormationTemplate()
  * - deduplicateTemplates()
  * - Helper functions
@@ -42,8 +40,17 @@ jest.mock('../../../utils/error-handler', () => ({
 
 // Now import the module (it will use the mocked AWS.s3.client)
 const S3Templates = require('../../../models/s3-templates');
+const S3Common = require('../../../models/s3-common');
 
 describe('S3 Templates DAO', () => {
+  // >! The bucket tag read is replaced so the existing S3 reply order stays unchanged;
+  // >! every bucket is allowed and has no IndexPriority tag.
+  beforeEach(() => {
+    jest.spyOn(S3Common, 'getBucketAccessTags').mockResolvedValue({ 'atlantis-mcp:Allow': 'true' });
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
   beforeEach(() => {
     mockS3Send.mockReset();
     jest.clearAllMocks();
@@ -337,56 +344,6 @@ Outputs:
 
       expect(result.versions).toHaveLength(0);
       expect(result.templateName).toBe('nonexistent');
-    });
-  });
-
-  describe('11.5.4 - checkBucketAccess()', () => {
-    it('should return true for accessible bucket', async () => {
-      const result = await S3Templates.checkBucketAccess('test-bucket');
-      expect(result).toBe(true);
-    });
-
-    it('should return false for inaccessible bucket', async () => {
-      // Currently always returns true - this test documents expected behavior
-      const result = await S3Templates.checkBucketAccess('inaccessible-bucket');
-      expect(result).toBe(true); // TODO: Implement proper bucket tagging check
-    });
-  });
-
-  describe('11.5.5 - getIndexedNamespaces()', () => {
-    it('should discover namespaces from bucket', async () => {
-      mockS3Send.mockResolvedValueOnce({
-        CommonPrefixes: [
-          { Prefix: 'atlantis/' },
-          { Prefix: 'finance/' },
-          { Prefix: 'devops/' }
-        ]
-      });
-
-      const result = await S3Templates.getIndexedNamespaces('test-bucket');
-
-      expect(result).toHaveLength(3);
-      expect(result).toContain('atlantis');
-      expect(result).toContain('finance');
-      expect(result).toContain('devops');
-    });
-
-    it('should return empty array if bucket has no namespaces', async () => {
-      mockS3Send.mockResolvedValueOnce({
-        CommonPrefixes: []
-      });
-
-      const result = await S3Templates.getIndexedNamespaces('test-bucket');
-
-      expect(result).toHaveLength(0);
-    });
-
-    it('should return empty array on error', async () => {
-      mockS3Send.mockRejectedValueOnce(new Error('Access Denied'));
-
-      const result = await S3Templates.getIndexedNamespaces('test-bucket');
-
-      expect(result).toHaveLength(0);
     });
   });
 

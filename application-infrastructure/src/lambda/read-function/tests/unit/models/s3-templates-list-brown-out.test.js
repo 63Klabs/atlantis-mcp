@@ -38,6 +38,7 @@ jest.mock('@63klabs/cache-data', () => ({
 }));
 
 const S3Templates = require('../../../models/s3-templates');
+const S3Common = require('../../../models/s3-common');
 
 const TEMPLATE_KEY = (name) => `atlantis/templates/v2/storage/${name}.yml`;
 
@@ -69,6 +70,14 @@ function answerS3(failingBuckets) {
 }
 
 describe('S3Templates.list brown-out error branches', () => {
+  // >! The bucket tag read is replaced so the existing S3 reply order stays unchanged;
+  // >! every bucket is allowed and has no IndexPriority tag.
+  beforeEach(() => {
+    jest.spyOn(S3Common, 'getBucketAccessTags').mockResolvedValue({ 'atlantis-mcp:Allow': 'true' });
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
   beforeEach(() => {
     mockS3Send.mockReset();
   });

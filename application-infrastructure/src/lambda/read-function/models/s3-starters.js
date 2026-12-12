@@ -6,60 +6,16 @@
  * - Namespace discovery and indexing
  * - Sidecar metadata file support
  * - Brown-out support (continue on bucket failures)
- * - Bucket access validation via tags
+ * - Bucket access check: a bucket is read only while it has atlantis-mcp:Allow=true
+ *   (S3Common.checkBucketAccess, fail closed)
+ * - Namespace order from the optional atlantis-mcp:IndexPriority tag (S3Common.getIndexedNamespaces)
  *
  * @module models/s3-starters
  */
 
 const { GetObjectCommand, ListObjectsV2Command } = require('@aws-sdk/client-s3');
 const { tools: { DebugAndLog, AWS } } = require('@63klabs/cache-data');
-
-/**
- * Check if a bucket has the atlantis-mcp:Allow=true tag
- *
- * @param {string} bucketName - S3 bucket name
- * @returns {Promise<boolean>} True if bucket has Allow tag set to true
- */
-async function checkBucketAccess(bucketName) {
-  try {
-    // Note: Bucket tags require GetBucketTagging permission
-    // For now, we'll assume access is allowed if bucket exists
-    // TODO: Implement proper bucket tagging check when permissions are configured
-    return true;
-  } catch (error) {
-    DebugAndLog.warn(`Failed to check bucket access for ${bucketName}: ${error.message}`);
-    return false;
-  }
-}
-
-/**
- * Get indexed namespaces from bucket's atlantis-mcp:IndexPriority tag
- *
- * @param {string} bucketName - S3 bucket name
- * @returns {Promise<Array<string>>} Array of namespace names in priority order
- */
-async function getIndexedNamespaces(bucketName) {
-  try {
-    // TODO: Implement bucket tag reading when permissions are configured
-    // For now, discover namespaces by listing root-level directories
-    const command = new ListObjectsV2Command({
-      Bucket: bucketName,
-      Delimiter: '/',
-      MaxKeys: 100
-    });
-
-    const response = await AWS.s3.client.send(command);
-    const namespaces = (response.CommonPrefixes || [])
-      .map(prefix => prefix.Prefix.replace(/\/$/, ''))
-      .filter(ns => ns.length > 0);
-
-    DebugAndLog.debug(`Discovered namespaces in ${bucketName}: ${namespaces.join(', ')}`);
-    return namespaces;
-  } catch (error) {
-    DebugAndLog.warn(`Failed to get indexed namespaces for ${bucketName}: ${error.message}`);
-    return [];
-  }
-}
+const S3Common = require('./s3-common');
 
 /**
  * Normalize a value into a categorized structure with `buildDeploy`,
@@ -240,8 +196,9 @@ async function list(connection, _options = {}) {
   // >! Iterate through buckets in priority order
   for (const bucket of buckets) {
     try {
-      // >! Check if bucket has atlantis-mcp:Allow=true tag
-      const allowAccess = await checkBucketAccess(bucket);
+      // >! Enforced, fail-closed tag check: skip the bucket unless atlantis-mcp:Allow=true.
+      // >! S3Common caches the tag read per container; any error denies the bucket.
+      const allowAccess = await S3Common.checkBucketAccess(bucket);
       if (!allowAccess) {
         DebugAndLog.warn(`Bucket ${bucket} does not have atlantis-mcp:Allow=true tag, skipping`);
         errors.push({
@@ -253,8 +210,8 @@ async function list(connection, _options = {}) {
         continue;
       }
 
-      // >! Get IndexPriority tag to determine which namespaces to index
-      const namespaces = await getIndexedNamespaces(bucket);
+      // >! Discover namespaces, ordered by the bucket's IndexPriority tag
+      const namespaces = await S3Common.getIndexedNamespaces(bucket);
       if (namespaces.length === 0) {
         DebugAndLog.warn(`Bucket ${bucket} has no namespaces, skipping`);
         continue;
@@ -405,12 +362,15 @@ async function get(connection, _options = {}) {
   // >! Search buckets in priority order
   for (const bucket of buckets) {
     try {
-      const allowAccess = await checkBucketAccess(bucket);
+      // >! Enforced, fail-closed tag check: skip the bucket unless atlantis-mcp:Allow=true.
+      // >! S3Common caches the tag read per container; any error denies the bucket.
+      const allowAccess = await S3Common.checkBucketAccess(bucket);
       if (!allowAccess) {
+        DebugAndLog.warn(`Bucket ${bucket} does not have atlantis-mcp:Allow=true tag, skipping`);
         continue;
       }
 
-      const namespaces = await getIndexedNamespaces(bucket);
+      const namespaces = await S3Common.getIndexedNamespaces(bucket);
 
       // >! Search namespaces in priority order
       for (const namespace of namespaces) {
@@ -507,8 +467,6 @@ async function get(connection, _options = {}) {
 }
 
 module.exports = {
-  checkBucketAccess,
-  getIndexedNamespaces,
   list,
   get,
   // Export helper functions for testing

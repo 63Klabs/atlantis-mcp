@@ -180,7 +180,10 @@ function computeSha256(buffer) {
  * entries, in registry order, for an all-types list). For each type, iterates
  * `connection.host` buckets in priority order and, within each bucket, either
  * the single `connection.parameters.namespace` (when provided) or all
- * indexed namespaces from `S3Common.getIndexedNamespaces` in discovery order.
+ * discovered namespaces from `S3Common.getIndexedNamespaces`, ordered by the
+ * bucket's optional `atlantis-mcp:IndexPriority` tag (namespaces listed in the
+ * tag come first, in tag order; the others follow in S3 order; the tag orders
+ * namespaces and never filters them).
  * For each `(type, bucket, namespace)` combination, lists direct children of
  * `{namespace}/{basePath}/{folder}/` via `ListObjectsV2Command` with
  * `Delimiter: '/'` (so nested-subfolder objects surface only as
@@ -191,8 +194,13 @@ function computeSha256(buffer) {
  * the `(type, name)` pair (first occurrence wins) so the final order is
  * registry-type, then bucket, then namespace priority, then ascending name.
  *
- * A bucket that fails `S3Common.checkBucketAccess` is skipped (brown-out)
- * with a warning and an `errors` entry; a bucket/namespace listing failure is
+ * `S3Common.checkBucketAccess` is an enforced, fail-closed check that runs
+ * before any namespace discovery or listing: a bucket is read only while it
+ * has the tag `atlantis-mcp:Allow=true`, and any error reading the tag denies
+ * the bucket. A bucket that fails the check is skipped (brown-out) with a
+ * warning and an `errors` entry. The tag set is cached per container by
+ * `S3Common`, so the per-type loop does not repeat the S3 call. A
+ * bucket/namespace listing failure is
  * logged via `ErrorHandler.logS3Error`, recorded in `errors`, and sets
  * `partialData: true`, while the remaining sources continue to be searched.
  *
@@ -232,7 +240,8 @@ async function list(connection, _options = {}) {
   for (const type of types) {
     for (const bucket of buckets) {
       try {
-        // >! Check if bucket has atlantis-mcp:Allow=true tag (brown-out)
+        // >! Enforced, fail-closed tag check: skip the bucket unless atlantis-mcp:Allow=true.
+        // >! S3Common caches the tag read per container; any error denies the bucket.
         const allowAccess = await S3Common.checkBucketAccess(bucket);
         if (!allowAccess) {
           // >! Log which specific bucket failed without exposing sensitive info
@@ -330,8 +339,10 @@ async function list(connection, _options = {}) {
  *
  * Iterates `connection.host` buckets in priority order and, within each
  * bucket, either the single `connection.parameters.namespace` (when
- * provided) or all indexed namespaces from `S3Common.getIndexedNamespaces`
- * in discovery order (mirroring `list`'s iteration approach). For each
+ * provided) or all discovered namespaces from `S3Common.getIndexedNamespaces`,
+ * ordered by the bucket's optional `atlantis-mcp:IndexPriority` tag (mirroring
+ * `list`'s iteration approach), so a name held by two namespaces resolves to
+ * the higher-priority one. For each
  * `(bucket, namespace)` combination, builds the object key via
  * `buildAssetKey` and issues a plain `GetObjectCommand` with no `VersionId`,
  * so the latest object version is always read (Requirement 2.5).
@@ -345,8 +356,9 @@ async function list(connection, _options = {}) {
  * bucket/namespace, so the search continues with the next namespace/bucket.
  * Any other per-object error is logged via `ErrorHandler.logS3Error` and
  * also continues the search with the next bucket (brown-out, Requirement
- * 4.8). A bucket that fails `S3Common.checkBucketAccess` is skipped the same
- * way. When the asset is not found in any read source, returns `null` — the
+ * 4.8). `S3Common.checkBucketAccess` is an enforced, fail-closed check: a
+ * bucket without the tag `atlantis-mcp:Allow=true`, or whose tag read fails,
+ * is skipped the same way, before any namespace discovery. When the asset is not found in any read source, returns `null` — the
  * `ASSET_NOT_FOUND` error is assembled by the service layer, not the DAO.
  *
  * @param {Object} connection - Connection object
@@ -388,7 +400,8 @@ async function get(connection, _options = {}) {
   // >! order, mirroring list()'s iteration approach; return the first match
   for (const bucket of buckets) {
     try {
-      // >! Check if bucket has atlantis-mcp:Allow=true tag (brown-out)
+      // >! Enforced, fail-closed tag check: skip the bucket unless atlantis-mcp:Allow=true.
+      // >! S3Common caches the tag read per container; any error denies the bucket.
       const allowAccess = await S3Common.checkBucketAccess(bucket);
       if (!allowAccess) {
         DebugAndLog.warn(`Bucket ${bucket} does not have atlantis-mcp:Allow=true tag, skipping`);

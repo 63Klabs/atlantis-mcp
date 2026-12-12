@@ -52,11 +52,17 @@ jest.mock('../../../utils/error-handler', () => ({
 // picks up the mocked AWS.s3.client / logS3Error
 const S3AgentAssets = require('../../../models/s3-agent-assets');
 const ErrorHandler = require('../../../utils/error-handler');
+const S3Common = require('../../../models/s3-common');
 
 /** Registry-shaped `steering` type fixture, mirroring config/agent-asset-types.js */
 const STEERING_TYPE = { name: 'steering', folder: 'steering', extensions: ['.md'] };
 
 describe('S3 Agent Assets DAO', () => {
+  // >! The bucket tag read is replaced so the existing S3 reply order stays unchanged;
+  // >! every bucket is allowed and has no IndexPriority tag.
+  beforeEach(() => {
+    jest.spyOn(S3Common, 'getBucketAccessTags').mockResolvedValue({ 'atlantis-mcp:Allow': 'true' });
+  });
   beforeEach(() => {
     mockS3Send.mockReset();
     jest.clearAllMocks();

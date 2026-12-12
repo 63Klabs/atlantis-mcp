@@ -33,11 +33,20 @@ jest.mock('@63klabs/cache-data', () => ({
 }));
 
 const S3Starters = require('../../../models/s3-starters');
+const S3Common = require('../../../models/s3-common');
 
 /** Reusable empty categorized structure for assertions */
 const EMPTY_CATEGORIZED = { buildDeploy: [], applicationStack: [], postDeploy: [] };
 
 describe('S3 App Starters DAO', () => {
+  // >! The bucket tag read is replaced so the existing S3 reply order stays unchanged;
+  // >! every bucket is allowed and has no IndexPriority tag.
+  beforeEach(() => {
+    jest.spyOn(S3Common, 'getBucketAccessTags').mockResolvedValue({ 'atlantis-mcp:Allow': 'true' });
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
   beforeEach(() => {
     mockS3Send.mockReset();
     jest.clearAllMocks();

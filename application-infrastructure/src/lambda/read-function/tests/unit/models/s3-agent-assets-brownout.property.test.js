@@ -24,22 +24,21 @@
  *   and `errors` is `undefined`, so the property is falsifiable rather than
  *   "always brown-out."
  * - Property test B (Requirement 4.2, "access denied") - a bucket is denied
- *   access (lacks the `atlantis-mcp:Allow=true` tag). As of this writing,
- *   `models/s3-common.js`'s `checkBucketAccess` is a stub that
- *   unconditionally resolves `true` (bucket-tagging permission is not yet
- *   configured - see its own TODO comment), so this branch cannot be
- *   triggered organically through mocked S3 responses alone. Per this
- *   task's investigation, the most direct and faithful way to exercise
- *   `list()`'s REAL access-denial branch (the
+ *   access (lacks the `atlantis-mcp:Allow=true` tag). The real
+ *   `checkBucketAccess` in `models/s3-common.js` enforces that tag, so the
+ *   denial depends on the tag reply for each bucket. To choose which
+ *   buckets are denied, the most direct way to exercise `list()`'s REAL
+ *   access-denial branch (the
  *   `if (!allowAccess) { warn; record error; continue; }` block in
  *   `models/s3-agent-assets.js`) is to mock the `../../../models/s3-common`
  *   module itself so `checkBucketAccess` resolves `false` for a chosen
- *   subset of buckets, rather than depending on the stub ever changing.
+ *   subset of buckets. The tag check itself is covered in
+ *   `s3-common.test.js`.
  *
  * Because `models/s3-common` is mocked at the module level for this whole
  * file, Property test A explicitly configures the mocked
- * `checkBucketAccess` to always resolve `true` for every generated bucket -
- * the same behavior as the real (current) stub - so Property test A
+ * `checkBucketAccess` to always resolve `true` for every generated bucket,
+ * as it does for a bucket tagged `atlantis-mcp:Allow=true`, so Property test A
  * exercises only the read-failure path, never the access-denial path.
  *
  * S3 is mocked (no live AWS): `@63klabs/cache-data`'s `AWS.s3.client.send`
@@ -79,11 +78,11 @@ jest.mock('../../../utils/error-handler', () => ({
   logS3Error: jest.fn()
 }));
 
-// Mock the shared S3 helper module directly so Property test B can force
-// checkBucketAccess() to resolve false for chosen buckets. The current
-// checkBucketAccess() stub in models/s3-common.js always resolves true
-// (bucket tagging permission is not yet configured), so mocking the module
-// is the most direct way to exercise list()'s real access-denial branch.
+// Mock the shared S3 helper module directly so Property test B can choose
+// which buckets checkBucketAccess() denies (resolves false). The real
+// checkBucketAccess() reads the bucket tags from S3 and denies on a missing or
+// non-true atlantis-mcp:Allow tag; mocking the module lets this test pick the
+// denied buckets without building tag replies for every generated bucket.
 jest.mock('../../../models/s3-common', () => ({
   checkBucketAccess: jest.fn(),
   getIndexedNamespaces: jest.fn()
@@ -130,8 +129,8 @@ describe('Feature: agent-asset-tools, Property 10: Brown-out and partial data', 
   beforeEach(() => {
     jest.clearAllMocks();
     mockS3Send.mockReset();
-    // Baseline: mirrors the current always-true checkBucketAccess() stub in
-    // models/s3-common.js. Property test B overrides this per bucket.
+    // Baseline: every bucket is allowed, as when each bucket carries
+    // atlantis-mcp:Allow=true. Property test B overrides this per bucket.
     S3Common.checkBucketAccess.mockResolvedValue(true);
     S3Common.getIndexedNamespaces.mockResolvedValue([]);
   });

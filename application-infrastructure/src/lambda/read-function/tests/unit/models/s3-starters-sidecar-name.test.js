@@ -35,6 +35,7 @@ jest.mock('@63klabs/cache-data', () => ({
 
 const { tools: { DebugAndLog } } = require('@63klabs/cache-data');
 const S3Starters = require('../../../models/s3-starters');
+const S3Common = require('../../../models/s3-common');
 
 const ZIP_KEY = 'atlantis/app-starters/v2/repo-name-match.zip';
 const SIDECAR_KEY = 'atlantis/app-starters/v2/repo-name-match.json';
@@ -69,6 +70,14 @@ const listConnection = { host: 'test-bucket', path: 'app-starters/v2', parameter
 const getConnection = { host: 'test-bucket', path: 'app-starters/v2', parameters: { starterName: 'repo-name-match' } };
 
 describe('S3Starters ZIP name against sidecar metadata name', () => {
+  // >! The bucket tag read is replaced so the existing S3 reply order stays unchanged;
+  // >! every bucket is allowed and has no IndexPriority tag.
+  beforeEach(() => {
+    jest.spyOn(S3Common, 'getBucketAccessTags').mockResolvedValue({ 'atlantis-mcp:Allow': 'true' });
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
   beforeEach(() => {
     mockS3Send.mockReset();
     jest.clearAllMocks();

@@ -41,6 +41,7 @@ jest.mock('../../utils/error-handler', () => ({
 }));
 
 const S3TemplatesDAO = require('../../models/s3-templates');
+const S3Common = require('../../models/s3-common');
 
 /**
  * Inline helper that mirrors extractSubcategories() from services/templates.js.
@@ -145,6 +146,14 @@ const ALL_OBJECTS = [...FLAT_OBJECTS, ...NESTED_MODULE_OBJECTS];
 // ---------------------------------------------------------------------------
 
 describe('S3 Modules Nested Directory Integration Tests', () => {
+  // >! The bucket tag read is replaced so the existing S3 reply order stays unchanged;
+  // >! every bucket is allowed and has no IndexPriority tag.
+  beforeEach(() => {
+    jest.spyOn(S3Common, 'getBucketAccessTags').mockResolvedValue({ 'atlantis-mcp:Allow': 'true' });
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
   beforeEach(() => {
     mockS3Send.mockReset();
     jest.clearAllMocks();

@@ -32,8 +32,17 @@ jest.mock('../../../utils/error-handler', () => ({
 }));
 
 const S3Templates = require('../../../models/s3-templates');
+const S3Common = require('../../../models/s3-common');
 
 describe('Model Layer Namespace Filtering', () => {
+  // >! The bucket tag read is replaced so the existing S3 reply order stays unchanged;
+  // >! every bucket is allowed and has no IndexPriority tag.
+  beforeEach(() => {
+    jest.spyOn(S3Common, 'getBucketAccessTags').mockResolvedValue({ 'atlantis-mcp:Allow': 'true' });
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
 
   beforeEach(() => {
     mockS3Send.mockReset();

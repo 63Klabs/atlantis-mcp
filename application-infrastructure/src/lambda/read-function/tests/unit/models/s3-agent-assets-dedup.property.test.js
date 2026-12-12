@@ -51,6 +51,7 @@ jest.mock('../../../utils/error-handler', () => ({
 }));
 
 const S3AgentAssets = require('../../../models/s3-agent-assets');
+const S3Common = require('../../../models/s3-common');
 
 const ALNUM_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789'.split('');
 const alnumCharArb = fc.constantFrom(...ALNUM_CHARS);
@@ -69,6 +70,14 @@ const NAMESPACE = 'atlantis';
 const BASE_PATH = 'utilities/v2/agent_assets';
 
 describe('Feature: agent-asset-tools, Property 3: Priority-order deduplication and selection', () => {
+  // >! The bucket tag read is replaced so the existing S3 reply order stays unchanged;
+  // >! every bucket is allowed and has no IndexPriority tag.
+  beforeEach(() => {
+    jest.spyOn(S3Common, 'getBucketAccessTags').mockResolvedValue({ 'atlantis-mcp:Allow': 'true' });
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
 
   beforeEach(() => {
     mockS3Send.mockReset();

@@ -50,6 +50,7 @@ jest.mock('../../../utils/error-handler', () => ({
 // Import after mocking so the DAO (and the s3-common helper it depends on)
 // picks up the mocked AWS.s3.client
 const S3AgentAssets = require('../../../models/s3-agent-assets');
+const S3Common = require('../../../models/s3-common');
 
 const BASE_PATH = 'utilities/v2/agent_assets';
 
@@ -123,6 +124,11 @@ const detailScenarioArb = fc.record({
 });
 
 describe('Feature: agent-asset-tools, Property 8: Complete, verbatim asset detail', () => {
+  // >! The bucket tag read is replaced so the existing S3 reply order stays unchanged;
+  // >! every bucket is allowed and has no IndexPriority tag.
+  beforeEach(() => {
+    jest.spyOn(S3Common, 'getBucketAccessTags').mockResolvedValue({ 'atlantis-mcp:Allow': 'true' });
+  });
 
   beforeEach(() => {
     mockS3Send.mockReset();
