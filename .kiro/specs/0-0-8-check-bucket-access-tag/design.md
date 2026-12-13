@@ -733,6 +733,10 @@ cd ../..
 timeout 120s sam validate --lint --template template.yml   # only if it runs offline; otherwise record "skipped: needs AWS"
 ```
 
+The commands above are the minimum. The gate must also cover every directory that the buildspec loop builds, in the loop's order (`for func_dir in application-infrastructure/src/lambda/*/` in `application-infrastructure/buildspec.yml`): `auth-function`, `cleanup-function`, `doc-indexer`, `read-function`, `s3-vectors-provisioner`, then the layers loop (`doc-ai-common`, `search-common`, `tier-common`, from `layers/`), each with `npm run lint` and `NODE_ENV=test npm test` as the buildspec does (Jest called directly under `timeout` in this spec). The `repo-checks` run comes before the loop. A test that parses `template.yml` in a function other than `read-function` fails the build there, not in `read-function`.
+
+Run every package twice: once as above, and once with `DEPLOY_ENVIRONMENT=TEST` set (`DEPLOY_ENVIRONMENT=TEST NODE_ENV=test`). The `test` pipeline's build is not a production environment, so `DebugAndLog.isProduction()` is false and `config/connections.js` gives the cache profiles the 60 s lifetime instead of 3600 s. A test that assumes the production lifetime passes locally and fails in CodeBuild.
+
 Record `Test Suites:` and `Tests:` for both packages as the baseline that P6 and B5 compare with CodeBuild. `npm run lint` is the package script, which the workspace rules allow (it does not run tests). Single files during development: `timeout 300s node --experimental-vm-modules ./node_modules/jest/bin/jest.js tests/unit/models/s3-common.test.js`.
 
 ### Mutation checks (Requirement 13.6)
@@ -972,7 +976,7 @@ Expected reason per P1 state, used in P9:
 ```bash
 pipeline_newest() {
   aws codepipeline list-pipeline-executions --pipeline-name "$PIPELINE_NAME" --max-items 5 "${AWS_ARGS[@]}" \
-    --query 'pipelineExecutionSummaries[0].[pipelineExecutionId,status]' --output text
+    --query 'pipelineExecutionSummaries[0].[pipelineExecutionId,status]' --output text | head -n 1
 }
 poll_idle() {  # $1 = polls in this call (at most 14). Returns 0 when idle.
   local n=0 line
@@ -984,6 +988,8 @@ poll_idle() {  # $1 = polls in this call (at most 14). Returns 0 when idle.
   echo "busy: ${line}"; return 1
 }
 ```
+
+`--max-items` with `--output text` prints a second line (`None`, the pagination token) after the value, so `head -n 1` keeps only the first line. Without it the end-anchored `case` would report a busy pipeline as idle.
 
 Up to 30 minutes across at most three `poll_idle 14` calls, then stop. Ride-along (no stage file needed):
 
@@ -1023,7 +1029,7 @@ find_execution() {  # $1 = pushed SHA. Every 30 s for up to 5 min.
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "POLL: bad SHA"; return 2; }
   while (( n < 10 )); do
     id="$(aws codepipeline list-pipeline-executions --pipeline-name "$PIPELINE_NAME" --max-items 10 "${AWS_ARGS[@]}" \
-      --query "pipelineExecutionSummaries[?sourceRevisions[0].revisionId=='${sha}'] | [0].pipelineExecutionId" --output text)"
+      --query "pipelineExecutionSummaries[?sourceRevisions[0].revisionId=='${sha}'] | [0].pipelineExecutionId" --output text | head -n 1)"
     [[ "$id" =~ ^[0-9a-f-]{36}$ ]] && { echo "$id"; return 0; }
     n=$((n + 1)); sleep 30
   done
@@ -1041,6 +1047,8 @@ poll_execution() {  # $1 = execution ID, $2 = polls in this call (at most 14), e
   echo "$id still ${status}"; return 1
 }
 ```
+
+`find_execution` also ends with `head -n 1`, for the same pagination line: with two lines in `id`, the 36-character match never succeeds.
 
 Second poll: up to 30 minutes on `test`, 45 on `beta`, in calls of at most 14 polls (tool timeout 900 000 ms per call). On `Superseded`: read the newest execution's revision with `list-pipeline-executions`; if `git merge-base --is-ancestor <pushed SHA> <revision>` succeeds, follow that execution; otherwise stop and report.
 
@@ -1072,6 +1080,43 @@ build_lines() (  # $1 = execution ID, $2 = stage name (Build or PostDeploy)
 ```
 
 `$2` is a fixed word (`Build` or `PostDeploy`), never a value. The raw log exists only in the trap-deleted file. Expected: the read-function `Test Suites:` and `Tests:` lines equal the local baseline with no `failed`; `Deployment complete`; `Outcome: passed` with its counts; a `T1.1` `WARN` is allowed (Requirement 22.1).
+
+`build_lines` prints nothing for a build that fails before the read function is processed (for example in `PRE_BUILD`). For a failed build, `build_failure` reads the same log and prints the failing step. It uses only calls listed in E16 and sends everything through `redact`:
+
+```bash
+build_failure() (  # $1 = execution ID, $2 = stage name (Build or PostDeploy), $3 = line count (validated, 1 to 80; kept for the call shape, the section sizes below are fixed)
+  f="$(mktemp)"; g="$(mktemp)"; trap 'rm -f -- "$f" "$g"' EXIT
+  [[ "$2" == Build || "$2" == PostDeploy ]] || { echo "STAGE: not allowed"; exit 2; }
+  n="${3:-30}"; [[ "$n" =~ ^[0-9]+$ ]] && (( n >= 1 && n <= 80 )) || { echo "LINES: bad count"; exit 2; }
+  build_id="$(aws codepipeline list-action-executions --pipeline-name "$PIPELINE_NAME" --filter "pipelineExecutionId=$1" "${AWS_ARGS[@]}" \
+    --query "actionExecutionDetails[?stageName=='$2'] | [0].output.executionResult.externalExecutionId" --output text)"
+  read -r group stream < <(aws codebuild batch-get-builds --ids "$build_id" "${AWS_ARGS[@]}" --query 'builds[0].logs.[groupName,streamName]' --output text)
+  aws logs filter-log-events --log-group-name "$group" --log-stream-names "$stream" "${AWS_ARGS[@]}" \
+    --query 'events[].message' --output json | jq -r '.[]' | tr -d '\r' > "$f"
+  # Each event ends in a newline and jq adds one, so every line is followed by a blank line: drop blank lines for the sections
+  grep -v '^[[:space:]]*$' "$f" > "$g"
+  # >! The raw log exists only in the trap-deleted files; everything printed goes through redact
+  {
+    echo "total-lines $(grep -c '' "$f") non-blank-lines $(grep -c '' "$g")"
+    # (b) last "Processing function:" or "Processing layer:" line (not the echoed `echo "..."` buildspec line) and the 60 lines after it
+    pl="$(awk '/Processing (function|layer):/ && !/^[[:space:]]*echo / {l = NR} END {print l + 0}' "$g")"
+    echo "last-processing-line ${pl} (non-blank numbering)"
+    (( pl > 0 )) && awk -v a="$pl" -v b="$(( pl + 60 ))" 'NR >= a && NR <= b {print NR ": " $0}' "$g"
+    # (c) 40 lines around the first error-like line, from the last Processing line on (the buildspec text echoed before the run is skipped).
+    #     Excluded: lines that are only echoed buildspec command text, `npm warn` lines, and npm audit count lines of low or moderate advisories
+    first="$(awk -v s="$(( pl > 0 ? pl : 1 ))" 'NR >= s && /npm ERR|ERR!|ERROR|error TS|Error:|FAIL|vulnerabilit|npm audit|exit status|Command did not exit successfully/ \
+      && !/^[[:space:]]+(#|cd |done|npm audit --omit=dev)/ && !/^npm warn / && !/^(found )?[0-9]+ (low|moderate) severity vulnerabilities/ && !/^found 0 vulnerabilities/ \
+      && !/^Run `npm audit` for details/ && !/^  npm audit fix/ {print NR; exit}' "$g")"
+    echo "first-error-line ${first:-none}"
+    if [[ -n "$first" ]]; then
+      lo=$(( first > 10 ? first - 10 : 1 ))
+      awk -v a="$lo" -v b="$(( lo + 39 ))" 'NR >= a && NR <= b {print NR ": " $0}' "$g"
+    fi
+  } | redact
+)
+```
+
+It prints, in order: the total and non-blank line counts; the last real `Processing function:` or `Processing layer:` line and the 60 non-blank lines after it, each with its line number; and 40 lines around the first error-like line after that point. The `<line count>` argument is validated (1 to 80) but does not set the output size. Blank lines are dropped before numbering, because every log event ends in a newline and `jq` adds another. Echoed buildspec text, `npm warn` lines, and the audit count lines for low or moderate advisories are skipped, because they match the error pattern without being the error.
 
 `redact` reads values from the environment inside Node, longest first, and also replaces non-public bucket names with their labels:
 

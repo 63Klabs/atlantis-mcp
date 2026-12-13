@@ -371,7 +371,7 @@ For a list in which the second bucket is untagged, the Read function builds this
 
 ### Known limits
 
-These limits come from the way the cache library handles a failed refresh. Both are tracked in [issue #26](https://github.com/63Klabs/atlantis-mcp/issues/26), and only the templates list was observed.
+These limits come from the way the cache library handles a failed refresh. Both are tracked in [issue #26](https://github.com/63Klabs/atlantis-mcp/issues/26). On the `test` and `beta` stages, with the only configured bucket untagged and no list cached, the `list_templates`, `list_starters`, and `list_agent_assets` calls each returned HTTP 200 with the JSON-RPC error `-32603`. The behavior with a cached list was tested with the templates list only.
 
 **Limit 1: an untagged bucket hides the tagged buckets' items in lists.** While any configured bucket is untagged, a list that also covers tagged buckets does not return the tagged buckets' items with `partialData: true`.
 - A stage with no cached list gets no result (`null`) from the service, and that failure is cached for 1 hour on production. Tagging the bucket afterwards does not help until that entry expires.

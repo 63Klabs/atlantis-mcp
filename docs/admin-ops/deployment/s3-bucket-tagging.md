@@ -278,7 +278,7 @@ AtlantisS3Buckets: acme-atlantis-templates-us-east-1,acme-finance-templates-us-e
 
 ## Known Limits
 
-These limits come from the way the cache library handles a failed refresh. They are tracked in [issue #26](https://github.com/63Klabs/atlantis-mcp/issues/26). Only the templates list was observed.
+These limits come from the way the cache library handles a failed refresh. They are tracked in [issue #26](https://github.com/63Klabs/atlantis-mcp/issues/26). On the `test` and `beta` stages, with the only configured bucket untagged and no list cached, the `list_templates`, `list_starters`, and `list_agent_assets` calls each returned HTTP 200 with the JSON-RPC error `-32603`. The behavior with a cached list was tested with the templates list only.
 
 ### Known limit 1: an untagged bucket hides the tagged buckets' items in lists
 
