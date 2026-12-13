@@ -156,7 +156,7 @@ Note on the profile check: this stage has origin protection on (the Auth functio
 
 ### Live check
 
-Result: **blocked** at step 7 (key regeneration). Cleanup completed. Nothing about the per-tier counts was measured live.
+Result of the first run: **blocked** at step 7 (key regeneration). Cleanup completed. Nothing about the per-tier counts was measured in this run. The Live check was repeated and **passed** after the Owner redeployed `test` with a custom domain: see "Live check, second run".
 
 | Step | Result |
 |------|--------|
@@ -172,6 +172,27 @@ Why it was blocked. The `401` is not from the token: checked locally, the token 
 The plan's assumption that the profile page's API base is a usable route was wrong for this stage. This is not caused by this change. Per R11 a blocked Live check does not block `beta`.
 
 Extra reads for the diagnosis (all read-only and within Requirement 12.3): the Auth function's log events for the span, filtered by pattern and redacted (IP addresses, tokens, and keys are replaced; lines with the Agent address are withheld), and one local decode of the stored token.
+
+### Live check, second run (after the Owner redeployed `test` with a custom domain)
+
+Result: **passed**. Run on 2026-12-13, 23:44 to 23:46 UTC (all before 00:00 UTC, so no daily window ended during it).
+
+The Owner committed `8f3ec51` ("added test domain": `src/static/settings.json` and `TODO.md` only) and the `test` pipeline deployed it: execution `763c354c-e773-4b0e-9268-ea1f241dadfa`, `Succeeded`, stack `UPDATE_COMPLETE`. That commit is a descendant of the Verified SHA and changes no code under test. The served profile page now reports an API base on the custom domain (`api base kind: custom domain`) instead of the raw `execute-api` host.
+
+| Step | Result |
+|------|--------|
+| Unauthenticated profile `GET` | `status=401` (no token). With the custom domain this request reaches the route; the answer is the route's missing-token `401` |
+| 0 to 2 | Time `23:44` ok, `AGENT_TEST_EMAIL ok`, run record created (new Run ID) |
+| 3 to 5 | agent user 1: signed up, `guard ok`, `confirmed`, `guard ok`, `verified` |
+| 6 | `signin ok` (SRP) |
+| 7 | `POST mcp/auth/key/regenerate`: `status=200`, `key ok`. Agent-credential request 1 of 5 |
+| 8 | `guard ok`, `items=1` on `email-index` |
+| 9 | Tier loop, each after `guard ok` and a conditional `UpdateItem`, then one keyed `server/discover`: `tier=paid status=200 limit=3000 remaining=2999`; `tier=private status=200 limit=6000 remaining=5999`; `tier=paid status=200 limit=3000 remaining=2998`. Requests 2 to 4 of 5. Every response has `Remaining <= Limit` |
+| 10 | Profile with the ID token: `status=200 tier=paid limit=3000 remaining=2998`, the same numbers as the last MCP response. Request 5 of 5 |
+| 11 | Log scans over the span: Read function 0 matches, Auth function 0 matches |
+| 12 | Cleanup: `guard ok`, `user gone`, `record gone`, run record removed. No Agent user and no Users record is left |
+
+What this shows, as the defect was described: after `paid`, a request as `private` starts a fresh count (`5999` of `6000`, not a continuation of the paid record, which had `Remaining` `2999`), and returning to `paid` continues the paid count (`2998`). The profile reads the key the API wrote (same `limit` and `remaining`). The first attempt's `401` was the stage's origin protection refusing the raw `execute-api` host, as diagnosed above.
 
 ## Beta stage
 
@@ -199,7 +220,7 @@ The old and new Read code ran together for about 28 minutes of the shift, so a c
 
 ## Final state
 
-- `test` and `beta`: both at the Verified SHA `7901033cfc6940186884e2b3a6ceffd2c88beb1f`, deployed, and checked as recorded above.
+- `beta`: at the Verified SHA `7901033cfc6940186884e2b3a6ceffd2c88beb1f`, deployed, and checked as recorded above. `test`: first deployed and checked at the Verified SHA, then redeployed by the Owner at `8f3ec51` (custom domain, a descendant of the Verified SHA that changes no code under test), where the Live check was repeated and passed.
 - `dev`: the Verified SHA plus documentation-only commits (this Record and the `CHANGELOG.md` entry). They were not merged into `test` or `beta`; they ride along with the next promotion.
 - `main` and the `github` remote: untouched (`main` is at `4db76a2`). Promotion is an Owner task.
 - Changelog: one entry under `### Fixed` in `## v0.0.8 (unreleased)`, added after repeating the version lookup (one `(unreleased)` heading). The spec link points to this directory; no issue link was added, and the spin-off issue is not linked.
@@ -210,21 +231,21 @@ The old and new Read code ran together for about 28 minutes of the shift, so a c
 1. **Command shapes.** The runbook functions of design.md R0 to R10 are wrapped in the function contract of [AGENT-DEPLOY.md](AGENT-DEPLOY.md), because Kiro approves a command only when every part matches an allow rule. Behavior, authority, and secret handling are unchanged.
 2. **A pre-existing intermittent failure, not caused by this change.** `read-function/tests/unit/utils/naming-validation-property.test.js` ("Property 15: S3 bucket round-trip with hyphenated components", Pattern 3) failed once in the first full `read-function` run and once in 40 reruns of that file alone (seed `-1585084864`, counterexample `["a-a","a","b","an"]`, `Expected: "pattern3"`, `Received: null`). It passed in six more reruns and in the next full run. It imports only `utils/naming-rules` and `utils/schema-validator`, which this change does not touch, and the file was last changed in `25f490a`. It could fail a Build stage at random; the plan allows one empty-commit re-run for a flake (task 13.6). Not fixed here (Requirement 23).
 3. **Wording.** `rate-window.js` and the property test describe the old window helper without naming it, so the checkpoint `grep` for `nextIntervalInMinutes` prints nothing.
-4. **The Live check was blocked on `test`** (Requirement 14, R11). See "Live check" under "Test stage". The cause is the stage's origin protection, not this change. The tier-change behavior was therefore verified by the local tests and the PostDeploy keyed checks, not live.
+4. **The first Live check was blocked on `test`** (Requirement 14, R11) by the stage's origin protection, not by this change. After the Owner redeployed `test` with a custom domain it was run again and passed ("Live check, second run"). `beta` was promoted between the two runs, as Requirement 20.1 allows.
 5. **A PostDeploy log line was printed once in the session output.** The first read of the PostDeploy log printed the `VERIFY_REPORT` JSON line, which holds the stage names as separate fields that the redaction cannot join (Requirement 13.4 and 13.10 intend no Stage value to be printed). The line was not written to any file, commit, or this Record. The filter now skips `VERIFY_REPORT` lines. The redaction also now replaces any JWT, any API key, and any IPv4 address, whether or not its value is in the environment.
-6. **The unauthenticated profile check on `test` does not reach the route** (see the note under "Stage checks"). It was recorded as it printed (`401`) with that limit stated.
+6. **The first unauthenticated profile check on `test` did not reach the route** (see the note under "Stage checks"). After the redeploy with a custom domain the page's API base is no longer the raw `execute-api` host and the check was repeated: `status=401`.
 
 ## Owner tasks
 
 - [ ] Push `dev`, `test`, or `beta` with the commands in this Record, if the sandbox refused `git push`; then let an agent resume at task 13.3 or 17.2. Reason: the agent is not allowed to push in that case.
 - [ ] Any request with `TEST_MCP_API_KEY` or `BETA_MCP_API_KEY`, if wanted. Reason: the agent never uses those keys (Requirement 12.7). Safe manual form: put the header and URL in a curl config read from stdin (`curl --config -`).
-- [ ] The Live check (it was blocked on `test`, see "Live check"), on a user the Owner controls, restored or removed afterwards. Reason: it needs a Cognito user and a Users record change. The key and profile calls must reach the Auth function through the CloudFront distribution (origin protection refuses the raw `execute-api` host). Steps: sign in, `POST mcp/auth/key/regenerate`, then with the key: set the user's tier to `paid`, `private`, `paid` and send one `server/discover` after each. Expect `3000 2999`, `6000 5999`, `3000 2998` for `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
-- [ ] Check the profile page in a browser on `test` (outside this spec). Reason: with origin protection on and no custom domain, the page's API base is the raw `execute-api` host, which the ingress guard refuses with `401`. If the page cannot load a profile or regenerate a key, `apply-settings.js` needs to point the page at the CloudFront domain for such stages.
+- [x] The Live check on `test`. Done by the agent on the redeployed stage (see "Live check, second run"); no Owner action is left.
+- [ ] Open the profile page in a browser on `test` and confirm it loads a profile and regenerates a key (outside this spec). Reason: the API base on the served page is now on the custom domain and the same calls pass from the command line, but the agent did not open the page in a browser. Before the custom domain, the raw `execute-api` host in the page was refused by the ingress guard with `401`; a stage without a custom domain and with origin protection on would still have that problem (`apply-settings.js` is outside this spec).
 - [ ] Remove any Agent user or Users record the agent could not remove, by index `n` (find it by the plus address in the Owner's mailbox). Reason: cleanup stops when the Guard fails.
 - [ ] Check the deployed rate-limit settings on prod (`lambda get-function-configuration` for the eight `MCP_*_RATE_*` keys on both functions). Reason: the agent makes no call against prod.
 - [ ] Promote to `main` and push `main` to GitHub. Reason: Requirement 12.2 forbids the agent from pushing `main` or the `github` remote.
 - [ ] Decide what to do after a `beta` failure or rollback, if one happened. Reason: the agent makes no corrective push to `beta`.
 - [ ] Any AWS write found to be needed beyond Requirements 12.4 and 12.5 (none is planned).
-- [ ] Submit the spin-off issue, if `gh` could not. Reason: the agent does not retry another way.
-- [ ] Update `TODO.md:13` for this item. Reason: the file holds the Owner's uncommitted edits. Suggested wording: `- [x] Rate-limit record shared across tiers (0-0-8-rate-limit-record-shared-across-tiers): fixed in v0.0.8; the PutItem race is tracked in https://github.com/63Klabs/atlantis-mcp/issues/27`.
+- [x] Submit the spin-off issue, if `gh` could not. Reason: the agent does not retry another way.
+- [x] Update `TODO.md:13` for this item. Reason: the file holds the Owner's uncommitted edits. Suggested wording: `- [x] Rate-limit record shared across tiers (0-0-8-rate-limit-record-shared-across-tiers): fixed in v0.0.8; the PutItem race is tracked in https://github.com/63Klabs/atlantis-mcp/issues/27`.
 - [ ] Optional: reword `docs/developer/gradual-deployment.md:82` as noted under "Documentation check". Reason: the page is outside this spec's file list.
