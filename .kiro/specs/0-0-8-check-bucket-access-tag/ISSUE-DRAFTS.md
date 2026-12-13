@@ -4,10 +4,10 @@
 >
 > | Draft | Title | Filed as |
 > |-------|-------|----------|
-> | S1 | CacheTTL template parameters and settings.cache.ttl have no effect on cache lifetimes | not filed |
-> | S3 | Read role has no cache bucket access when both cache-data names are set | not filed |
-> | S4 | validateSettings empty-bucket warning does not fire when the bucket setting is unset or empty | not filed |
-> | S5 | Brown-out results are dropped or held stale by the cache-data error path | not filed |
+> | S1 | CacheTTL template parameters and settings.cache.ttl have no effect on cache lifetimes | https://github.com/63Klabs/atlantis-mcp/issues/23 |
+> | S3 | Read role has no cache bucket access when both cache-data names are set | https://github.com/63Klabs/atlantis-mcp/issues/24 |
+> | S4 | validateSettings empty-bucket warning does not fire when the bucket setting is unset or empty | https://github.com/63Klabs/atlantis-mcp/issues/25 |
+> | S5 | Brown-out results are dropped or held stale by the cache-data error path | https://github.com/63Klabs/atlantis-mcp/issues/26 |
 >
 > **Source**: the planning of the spec `0-0-8-check-bucket-access-tag` and the Requirement 12 test of that spec.
 > **Handling note**: this repository is public. The drafts describe behavior at the level of public file names and code paths. They contain no account IDs, stack names, endpoints, other deployment values, or deployed resource names, and no steps to exploit anything. Spec files are not linked.
