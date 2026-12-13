@@ -54,15 +54,11 @@ jest.mock('../../models/user', () => ({
   getSessionRecord: mockGetSessionRecord
 }));
 
-// Mock ../../utils/window-calculator
-const mockComputeWindowBoundaries = jest.fn();
-const mockComputeSessionKey = jest.fn();
-jest.mock('../../utils/window-calculator', () => ({
-  computeWindowBoundaries: mockComputeWindowBoundaries,
-  computeSessionKey: mockComputeSessionKey
-}));
-
 const { getProfile, computeEffectiveTier } = require('../../services/profile');
+// >! The real layer: the profile computes its window and Sessions key with the same code as the Read function
+const TierCommon = require('../../utils/tier-common');
+/** Fixed clock so the window and key are known. */
+const FIXED_NOW_MS = Date.parse('2026-06-15T14:20:00Z');
 const { USER_NOT_FOUND_STATUS } = require('../../utils/status-codes');
 const { tools: { DebugAndLog } } = require('@63klabs/cache-data');
 
@@ -75,12 +71,7 @@ describe('Profile Service', () => {
   beforeEach(() => {
     jest.clearAllMocks();
 
-    // Default window calculator mocks
-    mockComputeWindowBoundaries.mockReturnValue({
-      windowStartMinutes: 29340,
-      resetTimeMinutes: 29400
-    });
-    mockComputeSessionKey.mockReturnValue('session-pk-hash');
+    jest.spyOn(Date, 'now').mockReturnValue(FIXED_NOW_MS);
   });
 
   /* -------------------------------------------------------------- */
@@ -140,7 +131,8 @@ describe('Profile Service', () => {
       expect(result.createdAt).toBe('2025-01-15T10:30:00.000Z');
       expect(result.rateLimits.limit).toBe(100);
       expect(result.rateLimits.remaining).toBe(42);
-      expect(result.rateLimits.windowResetAt).toBe(29400 * 60);
+      expect(result.rateLimits.windowResetAt)
+        .toBe(TierCommon.computeWindowBoundaries(60, FIXED_NOW_MS).resetTimeMinutes * 60);
       expect(result.rateLimits.windowMinutes).toBe(60);
     });
 
@@ -292,7 +284,7 @@ describe('Profile Service', () => {
         });
     });
 
-    it('should call window calculator with correct tier window', async () => {
+    it('should read the Sessions record under the layer key for the registered tier', async () => {
       mockQueryByEmail.mockResolvedValue([{
         pk: 'KEY#somehash',
         email: 'test@example.com',
@@ -305,12 +297,13 @@ describe('Profile Service', () => {
 
       await getProfile('test@example.com', 'test-sub-123');
 
-      expect(mockComputeWindowBoundaries).toHaveBeenCalledWith(60);
-      expect(mockComputeSessionKey).toHaveBeenCalledWith(
-        'test-sub-123',
-        29340,
-        'test-session-salt'
-      );
+      const { windowStartMinutes } = TierCommon.computeWindowBoundaries(60, FIXED_NOW_MS);
+      expect(mockGetSessionRecord).toHaveBeenCalledWith(TierCommon.computeSessionKey({
+        tier: 'registered',
+        identity: 'test-sub-123',
+        windowStartMinutes,
+        salt: 'test-session-salt'
+      }));
     });
 
     it('should propagate DynamoDB errors', async () => {

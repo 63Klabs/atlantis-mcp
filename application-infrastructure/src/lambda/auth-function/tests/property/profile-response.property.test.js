@@ -219,7 +219,7 @@ describe('Property 4: Profile response completeness', () => {
     );
   });
 
-  it('remaining equals session record remaining when session exists', () => {
+  it('remaining equals session record remaining, capped at the limit, when session exists', () => {
     return fc.assert(
       fc.asyncProperty(
         userRecordArb,
@@ -234,8 +234,8 @@ describe('Property 4: Profile response completeness', () => {
 
           const body = await getProfile(userRecord.email, userRecord.cognitoSub);
 
-          // >! remaining should match the session record's remaining value
-          expect(body.rateLimits.remaining).toBe(sessionRecord.remaining);
+          // >! remaining is the session record's remaining value, never above the limit
+          expect(body.rateLimits.remaining).toBe(Math.min(sessionRecord.remaining, body.rateLimits.limit));
         }
       ),
       { numRuns: 100 }

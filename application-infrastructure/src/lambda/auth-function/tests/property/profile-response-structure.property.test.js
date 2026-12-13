@@ -71,15 +71,7 @@ jest.mock('../../models/user', () => ({
   getSessionRecord: mockGetSessionRecord
 }));
 
-// Mock ../../utils/window-calculator
-jest.mock('../../utils/window-calculator', () => ({
-  computeWindowBoundaries: jest.fn().mockReturnValue({
-    windowStartMinutes: 29340,
-    resetTimeMinutes: 29400
-  }),
-  computeSessionKey: jest.fn().mockReturnValue('session-pk-hash')
-}));
-
+// The real tier-common layer computes the window and the key (TIER_COMMON_LAYER_PATH in jest.setup.js)
 const { getProfile } = require('../../services/profile');
 
 /* ------------------------------------------------------------------ */
@@ -228,7 +220,7 @@ describe('Property 4: Profile response structure completeness', () => {
     );
   });
 
-  it('remaining equals session remaining when present, or tier limitPerWindow when absent', () => {
+  it('remaining equals session remaining capped at the limit when present, or tier limitPerWindow when absent', () => {
     return fc.assert(
       fc.asyncProperty(
         userRecordArb,
@@ -241,7 +233,8 @@ describe('Property 4: Profile response structure completeness', () => {
           const tierConfig = mockSettings.rateLimits[effectiveTier];
 
           if (sessionState) {
-            expect(result.rateLimits.remaining).toBe(sessionState.remaining);
+            // >! remaining is the stored count, never above the limit
+            expect(result.rateLimits.remaining).toBe(Math.min(sessionState.remaining, tierConfig.limitPerWindow));
           } else {
             expect(result.rateLimits.remaining).toBe(tierConfig.limitPerWindow);
           }

@@ -17,12 +17,10 @@ jest.mock('@63klabs/cache-data', () => ({
   }
 }));
 
-// profile.js requires config, the user DAO, and the window calculator at load.
+// profile.js requires config and the user DAO at load.
 // computeEffectiveTier does not use them, so they are replaced to keep the load pure.
 jest.mock('../../config', () => ({ Config: { settings: jest.fn() } }));
 jest.mock('../../models/user', () => ({}));
-jest.mock('../../utils/window-calculator', () => ({}));
-
 const { computeEffectiveTier } = require('../../services/profile');
 const TierCommon = require('../../utils/tier-common');
 

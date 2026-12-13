@@ -18,7 +18,8 @@ const { tools: { AWS, DebugAndLog } } = require('@63klabs/cache-data');
 const settings = require('../../../config/settings');
 const { checkRateLimit, createRateLimitResponse, TestHarness } = require('../../../utils/rate-limiter');
 const { toBucketKey } = require('../../../utils/client-address');
-const { hashClientIdentifier, decrementInDynamo, fetchFromDynamo, createInDynamo, nextIntervalInMinutes, convertFromMinutesToMilli, cache } = TestHarness.getInternals();
+const TierCommon = require('../../../utils/tier-common');
+const { decrementInDynamo, fetchFromDynamo, createInDynamo, cache } = TestHarness.getInternals();
 
 /**
  * Build the authInfo the handler passes for a keyless request.
@@ -37,58 +38,6 @@ function publicAuth(sourceIp) {
   // >! so these tests exercise the same key the handler would pass in.
   return { tier: 'public', identity: toBucketKey(sourceIp), isAuthenticated: false };
 }
-
-describe('Property 2: Client identifier hash determinism and cross-window uniqueness', () => {
-
-  test('same inputs always produce the same hash (determinism)', () => {
-    fc.assert(
-      fc.property(
-        fc.string({ minLength: 1, maxLength: 50 }),
-        fc.integer({ min: 0, max: 100000000 }),
-        fc.string({ minLength: 1, maxLength: 50 }),
-        (rawId, windowStart, salt) => {
-          const hash1 = hashClientIdentifier(rawId, windowStart, salt);
-          const hash2 = hashClientIdentifier(rawId, windowStart, salt);
-          return hash1 === hash2;
-        }
-      ),
-      { numRuns: 100 }
-    );
-  });
-
-  test('different windowStart values produce different hashes (cross-window uniqueness)', () => {
-    fc.assert(
-      fc.property(
-        fc.string({ minLength: 1, maxLength: 50 }),
-        fc.integer({ min: 0, max: 50000000 }),
-        fc.integer({ min: 1, max: 50000000 }),
-        fc.string({ minLength: 1, maxLength: 50 }),
-        (rawId, windowStart1, offset, salt) => {
-          const windowStart2 = windowStart1 + offset;
-          const hash1 = hashClientIdentifier(rawId, windowStart1, salt);
-          const hash2 = hashClientIdentifier(rawId, windowStart2, salt);
-          return hash1 !== hash2;
-        }
-      ),
-      { numRuns: 100 }
-    );
-  });
-
-  test('output is always a 64-character hex string', () => {
-    fc.assert(
-      fc.property(
-        fc.string({ minLength: 0, maxLength: 100 }),
-        fc.integer({ min: 0, max: 100000000 }),
-        fc.string({ minLength: 0, maxLength: 100 }),
-        (rawId, windowStart, salt) => {
-          const hash = hashClientIdentifier(rawId, windowStart, salt);
-          return /^[0-9a-f]{64}$/.test(hash);
-        }
-      ),
-      { numRuns: 100 }
-    );
-  });
-});
 
 /* ------------------------------------------------------------------ */
 /*  Property 6: DynamoDB condition prevents remaining going below zero */
@@ -435,12 +384,11 @@ describe('Property 4: Cache hit returns last-known state within current window',
           const salt = 'test-salt-value';
 
           // Compute current window boundaries (same logic as checkRateLimit)
-          const resetTimeMinutes = nextIntervalInMinutes(windowInMinutes);
-          const windowStartMinutes = resetTimeMinutes - windowInMinutes;
-          const resetTimeMs = convertFromMinutesToMilli(resetTimeMinutes);
+          const { windowStartMinutes, resetTimeMinutes } = TierCommon.computeWindowBoundaries(windowInMinutes, Date.now());
+          const resetTimeMs = resetTimeMinutes * 60 * 1000;
 
-          // Hash the client identifier with the current window
-          const pk = hashClientIdentifier(sourceIp, windowStartMinutes, salt);
+          // Key for the public tier, this identity, and the current window
+          const pk = TierCommon.computeSessionKey({ tier: 'public', identity: sourceIp, windowStartMinutes, salt });
 
           // Pre-populate cache with a valid entry for the CURRENT window
           const cachedRemaining = Math.max(1, limitPerWindow - 1);
@@ -535,7 +483,7 @@ describe('Property 7: Window transition returns fresh state with full remaining 
 
           // Pre-populate cache with an entry from a PAST window (windowStart=0)
           const pastWindowStart = 0;
-          const pastPk = hashClientIdentifier(sourceIp, pastWindowStart, salt);
+          const pastPk = TierCommon.computeSessionKey({ tier: 'public', identity: sourceIp, windowStartMinutes: pastWindowStart, salt });
 
           cache.set(pastPk, {
             remaining: 5,

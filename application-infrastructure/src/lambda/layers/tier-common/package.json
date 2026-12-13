@@ -1,7 +1,7 @@
 {
   "name": "tier-common",
   "version": "0.0.1",
-  "description": "Shared Lambda Layer holding the one rule for reading a user's tier end date (effective tier, expiry state, remembered lower tier). Consumed by the read-function and auth-function.",
+  "description": "Shared Lambda Layer holding the tier rules used by the read-function and auth-function: the tier end-date rule (effective tier, expiry state, remembered lower tier) and the rate-limit window and Sessions key rule.",
   "main": "nodejs/effective-tier.js",
   "scripts": {
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --passWithNoTests",

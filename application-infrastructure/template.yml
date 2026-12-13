@@ -793,16 +793,18 @@ Resources:
       RetentionPolicy: Delete
 
   # -- tier-common Layer --
-  # The one rule for reading a user's tier end date (spec 0-0-7-lapsed-tier-downgrade).
-  # Attached to the Read Function (request tier, renewal, downgrade) and the Auth
-  # Function (profile, voucher redemption). Loaded from /opt/nodejs/effective-tier,
-  # with a TIER_COMMON_LAYER_PATH override for tests. Code only: no standing cost,
+  # The shared tier rules for the Read and Auth functions: the tier end-date rule
+  # (effective-tier.js, spec 0-0-7-lapsed-tier-downgrade) and the rate-limit window and
+  # Sessions key rule (rate-window.js, spec 0-0-8-rate-limit-record-shared-across-tiers).
+  # Attached to the Read Function (request tier, renewal, downgrade, rate limiter) and the
+  # Auth Function (profile, voucher redemption). Loaded from /opt/nodejs, with a
+  # TIER_COMMON_LAYER_PATH override for tests. Code only: no standing cost,
   # no IAM, so it is attached unconditionally.
   TierCommonLayer:
     Type: AWS::Serverless::LayerVersion
     Properties:
       LayerName: !Sub '${Prefix}-${ProjectId}-${StageId}-TierCommon'
-      Description: "Shared tier expiry rule (read-function + auth-function)."
+      Description: "Shared tier rules: tier end date, rate-limit window and key (read-function + auth-function)."
       ContentUri: src/lambda/layers/tier-common/
       CompatibleRuntimes:
         - nodejs24.x

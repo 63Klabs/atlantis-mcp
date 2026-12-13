@@ -17,8 +17,8 @@
 const { tools: { DebugAndLog } } = require('@63klabs/cache-data');
 const { Config } = require('../config');
 const UserDao = require('../models/user');
-const { computeWindowBoundaries, computeSessionKey } = require('../utils/window-calculator');
-// >! Loaded from the tier-common layer; the same expiry rule the Read function uses
+// >! Loaded from the tier-common layer: the same expiry rule, window, tier limits, Sessions key,
+// >! and reported counts the Read function uses, so the profile reads the record the API writes
 const TierCommon = require('../utils/tier-common');
 const { USER_NOT_FOUND_STATUS } = require('../utils/status-codes');
 
@@ -53,11 +53,13 @@ function computeEffectiveTier(tier, tierExpiresAt, fallback) {
  * 2. Compute effective tier with `TierCommon.resolveRecordTier` (a lapsed tier gives the
  *    remembered lower tier when it still holds, otherwise `registered`). This function only
  *    reads; the Read function writes the lapsed tier back on the user's next API request.
- * 3. Get rate limit config for the effective tier
+ * 3. `TierCommon.resolveTierLimits` names the Applied tier and its limits (an unknown tier gets
+ *    the public limits)
  * 4. Retrieve session hash salt from CachedSsmParameter
- * 5. Compute window boundaries and session partition key
- * 6. Query Sessions Table for current window record
- * 7. Return consolidated profile data object
+ * 5. `TierCommon.computeWindowBoundaries` and `TierCommon.computeSessionKey` give the window and the
+ *    partition key for the Applied tier, the same key the Read function writes
+ * 6. Query Sessions Table for current window record (read only)
+ * 7. `TierCommon.computeReportedCounts` caps `remaining` at `limit`; return consolidated profile data
  *
  * @async
  * @param {string} email - User email address (from JWT payload)
@@ -68,10 +70,11 @@ function computeEffectiveTier(tier, tierExpiresAt, fallback) {
  * @returns {string|null} return.tierExpiresAt - Stored end date as an ISO 8601 string, or null
  * @returns {string} return.createdAt - ISO 8601 creation timestamp
  * @returns {Object} return.rateLimits - Rate limit information
- * @returns {number} return.rateLimits.limit - Maximum requests per window
- * @returns {number} return.rateLimits.remaining - Remaining requests in current window
+ * @returns {number} return.rateLimits.limit - Maximum requests per window (0 when the limit is not a positive number)
+ * @returns {number} return.rateLimits.remaining - Remaining requests in current window, never above `limit`
  * @returns {number} return.rateLimits.windowResetAt - Window reset time in epoch seconds
  * @returns {number} return.rateLimits.windowMinutes - Window duration in minutes
+ * @throws {Error} Throws an Error with `statusCode` 401 and message 'Unauthorized' when `cognitoSub` is not a non-empty string (no read is made)
  * @throws {Error} Throws an Error with `statusCode` 422 and message 'User not found' when no user record exists
  * @throws {Error} Throws on DynamoDB or SSM errors
  * @example
@@ -79,6 +82,14 @@ function computeEffectiveTier(tier, tierExpiresAt, fallback) {
  * // profile: { email: 'user@example.com', tier: 'registered', ... }
  */
 async function getProfile(email, cognitoSub) {
+  // >! The Sessions identity is only the authenticated Cognito sub from the validated JWT.
+  // >! Without one, refuse before any Users or Sessions read.
+  if (typeof cognitoSub !== 'string' || cognitoSub === '') {
+    const error = new Error('Unauthorized');
+    error.statusCode = 401;
+    throw error;
+  }
+
   // >! Look up user record by email using GSI
   const existingRecords = await UserDao.queryByEmail(email);
 
@@ -103,30 +114,34 @@ async function getProfile(email, cognitoSub) {
   }
   const effectiveTier = resolution.tier;
 
-  // >! Get rate limit config for the effective tier from settings
-  const rateLimits = Config.settings().rateLimits;
-  const tierConfig = rateLimits[effectiveTier];
+  // >! Same tier resolution as the Read function: an unknown stored tier gets the public limits
+  // >! instead of a 500, and the key names the tier whose limits apply
+  const applied = TierCommon.resolveTierLimits(Config.settings().rateLimits, effectiveTier);
 
   // >! Retrieve session hash salt from CachedSsmParameter
   const sessionSalt = await Config.settings().ssm.sessionHashSalt.getValue();
 
-  // >! Compute window boundaries using the same algorithm as the Read Lambda
-  const { windowStartMinutes, resetTimeMinutes } = computeWindowBoundaries(tierConfig.windowInMinutes);
+  // >! Same window rule as the Read function
+  const { windowStartMinutes, resetTimeMinutes } =
+    TierCommon.computeWindowBoundaries(applied.windowInMinutes, Date.now());
 
-  // >! Compute session partition key using the same algorithm as the Read Lambda
-  const sessionPk = computeSessionKey(cognitoSub, windowStartMinutes, sessionSalt);
+  // >! Same key function as the Read function, so the profile reads the record the API writes.
+  // >! A missing salt makes this throw before any Sessions read.
+  const sessionPk = TierCommon.computeSessionKey({
+    tier: applied.tier,
+    identity: cognitoSub,
+    windowStartMinutes,
+    salt: sessionSalt
+  });
 
   // >! Query Sessions Table for current window record
   const sessionRecord = await UserDao.getSessionRecord(sessionPk);
 
-  // >! Compute remaining requests
-  let remaining;
-  if (sessionRecord) {
-    remaining = sessionRecord.remaining;
-  } else {
-    // >! No session record means user hasn't made requests in this window
-    remaining = tierConfig.limitPerWindow;
-  }
+  // >! No session record means the user has made no request for this tier in this window
+  const storedRemaining = sessionRecord ? sessionRecord.remaining : applied.limitPerWindow;
+
+  // >! Remaining is never above limit, and a limit that is not positive is reported as 0
+  const reported = TierCommon.computeReportedCounts(storedRemaining, applied.limitPerWindow);
 
   const windowResetAt = resetTimeMinutes * 60;
 
@@ -137,10 +152,10 @@ async function getProfile(email, cognitoSub) {
     tierExpiresAt: userRecord.tierExpiresAt || null,
     createdAt: userRecord.createdAt,
     rateLimits: {
-      limit: tierConfig.limitPerWindow,
-      remaining,
+      limit: reported.limit,
+      remaining: reported.remaining,
       windowResetAt,
-      windowMinutes: tierConfig.windowInMinutes
+      windowMinutes: applied.windowInMinutes
     }
   };
 }

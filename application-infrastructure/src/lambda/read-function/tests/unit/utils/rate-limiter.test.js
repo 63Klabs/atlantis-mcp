@@ -19,7 +19,8 @@ const { tools: { AWS, DebugAndLog } } = require('@63klabs/cache-data');
 const settings = require('../../../config/settings');
 const { checkRateLimit, TestHarness } = require('../../../utils/rate-limiter');
 const { toBucketKey } = require('../../../utils/client-address');
-const { hashClientIdentifier, fetchFromDynamo, decrementInDynamo, createInDynamo, cache } = TestHarness.getInternals();
+const TierCommon = require('../../../utils/tier-common');
+const { fetchFromDynamo, decrementInDynamo, createInDynamo, cache } = TestHarness.getInternals();
 
 /**
  * Build the authInfo the handler passes for a keyless request.
@@ -38,50 +39,6 @@ function publicAuth(sourceIp) {
   // >! so these tests exercise the same key the handler would pass in.
   return { tier: 'public', identity: toBucketKey(sourceIp), isAuthenticated: false };
 }
-
-describe('hashClientIdentifier', () => {
-
-  const salt = 'test-secret-salt-value';
-
-  test('produces a 64-character hex string (SHA-256)', () => {
-    const hash = hashClientIdentifier('192.168.1.1', 29340, salt);
-    expect(hash).toMatch(/^[0-9a-f]{64}$/);
-  });
-
-  test('is deterministic — same inputs produce same hash', () => {
-    const hash1 = hashClientIdentifier('192.168.1.1', 29340, salt);
-    const hash2 = hashClientIdentifier('192.168.1.1', 29340, salt);
-    expect(hash1).toBe(hash2);
-  });
-
-  test('different windows produce different hashes for same client', () => {
-    const hash1 = hashClientIdentifier('192.168.1.1', 29340, salt);
-    const hash2 = hashClientIdentifier('192.168.1.1', 29345, salt);
-    expect(hash1).not.toBe(hash2);
-  });
-
-  test('different clients produce different hashes in same window', () => {
-    const hash1 = hashClientIdentifier('192.168.1.1', 29340, salt);
-    const hash2 = hashClientIdentifier('192.168.1.2', 29340, salt);
-    expect(hash1).not.toBe(hash2);
-  });
-
-  test('different salts produce different hashes', () => {
-    const hash1 = hashClientIdentifier('192.168.1.1', 29340, 'salt-a');
-    const hash2 = hashClientIdentifier('192.168.1.1', 29340, 'salt-b');
-    expect(hash1).not.toBe(hash2);
-  });
-
-  test('works with sourceIp for public tier', () => {
-    const hash = hashClientIdentifier('10.0.0.1', 29340, salt);
-    expect(hash).toMatch(/^[0-9a-f]{64}$/);
-  });
-
-  test('works with userId for authenticated tier', () => {
-    const hash = hashClientIdentifier('user-abc-123', 29340, salt);
-    expect(hash).toMatch(/^[0-9a-f]{64}$/);
-  });
-});
 
 /* ------------------------------------------------------------------ */
 /*  DynamoDB Operations Tests                                         */
@@ -379,7 +336,13 @@ describe('checkRateLimit', () => {
     // Pre-populate cache with an entry from a past window
     const salt = 'test-salt-value';
     const pastWindowStart = 0; // epoch — definitely a past window
-    const pk = hashClientIdentifier('192.168.1.100', pastWindowStart, salt);
+    // >! The key function is the layer's, the one checkRateLimit uses
+    const pk = TierCommon.computeSessionKey({
+      tier: 'public',
+      identity: toBucketKey('192.168.1.100'),
+      windowStartMinutes: pastWindowStart,
+      salt
+    });
 
     cache.set(pk, {
       remaining: 10,

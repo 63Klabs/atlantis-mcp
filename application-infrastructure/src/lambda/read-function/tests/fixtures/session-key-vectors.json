@@ -1,0 +1,14 @@
+{
+  "description": "Known-answer vectors for the Sessions key, spec 0-0-8-rate-limit-record-shared-across-tiers. Keep the three copies byte-identical: layers/tier-common, read-function, and auth-function, each at tests/fixtures/session-key-vectors.json.",
+  "salt": "kat-salt-not-a-secret",
+  "vectors": [
+    { "id": "V1", "tier": "public", "windowInMinutes": 60, "identity": "198.51.100.10", "now": "2026-06-15T14:20:00.000Z", "windowStartMinutes": 29692200, "resetTimeMinutes": 29692260, "key": "04b7e24902087ec506be3fe7d569770e45a1c396dca7693ca64199eba4cdfbd2" },
+    { "id": "V2", "tier": "public", "windowInMinutes": 60, "identity": "2001:db8:abcd:12::/64", "now": "2026-06-15T00:30:00.000Z", "windowStartMinutes": 29691360, "resetTimeMinutes": 29691420, "key": "ad7e808693cb456b96ed963bdc25a502b2286d0a37a872a8486a074d1db83b47" },
+    { "id": "V3", "tier": "registered", "windowInMinutes": 60, "identity": "b3f1c2d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d", "now": "2026-06-15T00:30:00.000Z", "windowStartMinutes": 29691360, "resetTimeMinutes": 29691420, "key": "18bd96d42bfa0413f9c0b019267036d140329d2eb5e9890d82a5efa0a34a5986" },
+    { "id": "V4", "tier": "paid", "windowInMinutes": 1440, "identity": "b3f1c2d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d", "now": "2026-06-15T00:30:00.000Z", "windowStartMinutes": 29691360, "resetTimeMinutes": 29692800, "key": "64c6e8e6c09cea7fc707756cd25aa45542726053e759910c8e7b22db7b4fbfcb" },
+    { "id": "V5", "tier": "private", "windowInMinutes": 1440, "identity": "b3f1c2d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d", "now": "2026-06-15T00:30:00.000Z", "windowStartMinutes": 29691360, "resetTimeMinutes": 29692800, "key": "a155ef13caa8a63c8f9a35083e5da18b83135080aacba86ee29ab5424a8598ce" },
+    { "id": "V6", "tier": "registered", "windowInMinutes": 60, "identity": "b3f1c2d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d", "now": "2026-06-15T15:00:00.000Z", "windowStartMinutes": 29692200, "resetTimeMinutes": 29692260, "key": "39bf3bfb2b5c66608b6de9dd97dc211fe8fa13594150b1f5bc4facd0b60637e8" },
+    { "id": "V7", "tier": "paid", "windowInMinutes": 1440, "identity": "b3f1c2d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d", "now": "2026-06-16T00:00:00.001Z", "windowStartMinutes": 29692800, "resetTimeMinutes": 29694240, "key": "fd621e56c776b0410999255e34ac06d05df64190a2ed59de3d28cbba5bc4a281" },
+    { "id": "V8", "tier": "private", "windowInMinutes": 1440, "identity": "b3f1c2d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d", "now": "2026-06-16T00:00:00.000Z", "windowStartMinutes": 29691360, "resetTimeMinutes": 29692800, "key": "a155ef13caa8a63c8f9a35083e5da18b83135080aacba86ee29ab5424a8598ce" }
+  ]
+}

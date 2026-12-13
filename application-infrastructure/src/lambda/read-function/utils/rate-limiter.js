@@ -2,79 +2,20 @@
  * Rate Limiter Utility
  *
  * Implements per-client rate limiting for MCP server access with
- * interval-aligned windows and distributed state via DynamoDB.
+ * interval-aligned windows and distributed state via DynamoDB. Each tier has its own
+ * Sessions record: the window, tier limits, key, and reported counts come from the
+ * tier-common layer (`rate-window.js`), the same code the Auth function's profile uses.
  *
  * @module utils/rate-limiter
  */
 
 const { tools: { DebugAndLog, AWS } } = require('@63klabs/cache-data');
-const crypto = require('crypto');
 const settings = require('../config/settings');
+// >! Window, tier limits, Sessions key, and reported counts come from the tier-common layer,
+// >! the same code the Auth function's profile uses. A missing layer module fails the cold start.
+const TierCommon = require('./tier-common');
 
-/* ------------------------------------------------------------------ */
-/*  Conversion Helpers & Window Calculator (private)                  */
-/* ------------------------------------------------------------------ */
-
-/**
- * Convert minutes to milliseconds.
- *
- * @private
- * @param {number} minutes - Value in minutes
- * @returns {number} Equivalent value in milliseconds
- * @example
- * // In tests only via TestHarness
- * const { convertFromMinutesToMilli } = TestHarness.getInternals();
- * convertFromMinutesToMilli(5); // 300000
- */
-const convertFromMinutesToMilli = function (minutes) {
-  return minutes * 60 * 1000;
-};
-
-/**
- * Convert milliseconds to minutes, rounding up to the nearest minute.
- *
- * @private
- * @param {number} milliSeconds - Value in milliseconds
- * @returns {number} Equivalent value in minutes (rounded up)
- * @example
- * // In tests only via TestHarness
- * const { convertFromMilliToMinutes } = TestHarness.getInternals();
- * convertFromMilliToMinutes(300000); // 5
- * convertFromMilliToMinutes(300001); // 6
- */
-const convertFromMilliToMinutes = function (milliSeconds) {
-  return Math.ceil(milliSeconds / (60 * 1000));
-};
-
-/**
- * Compute the next window reset time aligned to clock boundaries in Etc/UTC.
- *
- * The result is always strictly in the future and evenly divisible by
- * `intervalInMinutes` when measured as minutes since midnight Etc/UTC.
- *
- * @private
- * @param {number} intervalInMinutes - Window size (e.g. 5, 60, 1440)
- * @param {number} [offsetInMinutes=0] - Timezone offset from UTC (future use)
- * @returns {number} Next reset time in minutes since epoch
- * @example
- * // In tests only via TestHarness
- * const { nextIntervalInMinutes } = TestHarness.getInternals();
- * const resetMinutes = nextIntervalInMinutes(60); // next top-of-hour
- */
-const nextIntervalInMinutes = function (intervalInMinutes, offsetInMinutes = 0) {
-  let timestampInMinutes = convertFromMilliToMinutes(Date.now());
-  // Add offset so we can calculate from midnight local time — future use
-  timestampInMinutes += offsetInMinutes;
-  // Convert the minutes into a date
-  const date = new Date(convertFromMinutesToMilli(timestampInMinutes));
-  // Round up to next interval boundary
-  const coeff = convertFromMinutesToMilli(intervalInMinutes);
-  const rounded = new Date(Math.ceil(date.getTime() / coeff) * coeff);
-  let nextInMinutes = convertFromMilliToMinutes(rounded.getTime());
-  // Revert the offset so we are looking at UTC
-  nextInMinutes -= offsetInMinutes;
-  return nextInMinutes;
-};
+const MS_PER_MINUTE = 60 * 1000;
 
 /* ------------------------------------------------------------------ */
 /*  RateLimitCache — LRU In-Memory Cache (private)                    */
@@ -223,36 +164,6 @@ class RateLimitCache {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Client Identifier Hashing (private)                               */
-/* ------------------------------------------------------------------ */
-
-/**
- * Hash a client identifier with window start and salt using SHA-256.
- *
- * The composite key `rawId + windowStartMinutes + salt` ensures that:
- * - Same client in same window produces the same hash (determinism)
- * - Same client in different windows produces different hashes (cross-window uniqueness)
- * - Even if the salt leaks, cross-window correlation is prevented
- *
- * @private
- * @param {string} rawId - Raw client identifier (sourceIp or userId)
- * @param {number} windowStartMinutes - Current window start in minutes since epoch
- * @param {string} salt - Secret salt from SSM Parameter Store
- * @returns {string} 64-character hex SHA-256 hash
- * @example
- * // In tests only via TestHarness
- * const { hashClientIdentifier } = TestHarness.getInternals();
- * const hash = hashClientIdentifier('192.168.1.1', 29340, 'my-secret-salt');
- */
-function hashClientIdentifier(rawId, windowStartMinutes, salt) {
-  // >! Use crypto.createHash for SHA-256 to prevent client identifier exposure
-  return crypto
-    .createHash('sha256')
-    .update(`${rawId}${windowStartMinutes}${salt}`)
-    .digest('hex');
-}
-
-/* ------------------------------------------------------------------ */
 /*  DynamoDB Operations (private)                                     */
 /* ------------------------------------------------------------------ */
 
@@ -314,11 +225,12 @@ async function decrementInDynamo(pk, _ttl, _limitPerWindow) {
 /**
  * Create new rate limit entry in DynamoDB for a new window.
  *
- * Sets `remaining` to `limitPerWindow - 1` since this call represents
- * the first request in the window.
+ * Sets `remaining` to `limitPerWindow - 1` since this call represents the first request in
+ * the window. A limit that is not a positive number refuses even the first request: the
+ * record is stored with `remaining` 0 and the result is not allowed.
  *
  * @private
- * @param {string} pk - Partition key (hashed client identifier)
+ * @param {string} pk - Partition key (HMAC of tier, window start, and client identifier)
  * @param {number} limitPerWindow - Max requests allowed in the window
  * @param {number} ttl - TTL Unix timestamp in seconds
  * @returns {Promise<{remaining: number, allowed: boolean}>}
@@ -328,16 +240,20 @@ async function decrementInDynamo(pk, _ttl, _limitPerWindow) {
  * const result = await createInDynamo('abc123hash', 50, 1700000000);
  */
 async function createInDynamo(pk, limitPerWindow, ttl) {
+  // >! A limit that is not a positive number refuses even the first request of a window.
+  // >! NaN > 0 and negative > 0 are false. The stored count is never negative or NaN.
+  const allowed = limitPerWindow > 0;
+  const remaining = allowed ? limitPerWindow - 1 : 0;
   await AWS.dynamo.put({
     TableName: settings.dynamoDbSessionsTable,
     Item: {
       pk,
-      remaining: limitPerWindow - 1,
-      limit: limitPerWindow,
+      remaining,
+      limit: allowed ? limitPerWindow : 0,
       ttl
     }
   });
-  return { remaining: limitPerWindow - 1, allowed: true };
+  return { remaining, allowed };
 }
 
 /* ------------------------------------------------------------------ */
@@ -364,7 +280,7 @@ function failClosed(limitPerWindow, resetTimeMs, resetTimeSec) {
   return {
     allowed: false,
     headers: {
-      'X-RateLimit-Limit': String(limitPerWindow),
+      'X-RateLimit-Limit': String(TierCommon.computeReportedCounts(0, limitPerWindow).limit),
       'X-RateLimit-Remaining': '0',
       'X-RateLimit-Reset': String(resetTimeSec),
       'Retry-After': String(retryAfter)
@@ -381,18 +297,23 @@ function failClosed(limitPerWindow, resetTimeMs, resetTimeSec) {
 /**
  * Check if request should be rate limited.
  *
- * Wires together the in-memory cache, DynamoDB distributed state,
- * interval-aligned windows, and salted SHA-256 client identifier hashing.
+ * Wires together the in-memory cache, DynamoDB distributed state, interval-aligned windows,
+ * and the per-tier Sessions key (an HMAC keyed by the salt), all from the tier-common layer.
  *
  * Flow:
- * 1. Take the client identifier from `authInfo.identity` (normalized client address for
+ * 1. `TierCommon.resolveTierLimits` names the Applied tier and its limits; an unknown tier gets
+ *    the public limits. A limit that is not a positive number refuses every request
+ * 2. Take the client identifier from `authInfo.identity` (normalized client address for
  *    public, Cognito sub for authenticated); no identity → fail closed
- * 2. Compute current window start and hashed client identifier
- * 3. Check in-memory cache for valid entry in current window
- * 4. Cache hit → use cached state, background DynamoDB sync
- * 5. Cache miss / expired → await DynamoDB fetch/create
- * 6. On DynamoDB failure → fall back to in-memory-only
- * 7. On hash salt unavailable → fail closed (reject requests)
+ * 3. `TierCommon.computeWindowBoundaries` gives the window; `TierCommon.computeSessionKey`
+ *    gives the key for the Applied tier, identity, and window
+ * 4. Check in-memory cache for valid entry in current window
+ * 5. Cache hit → use cached state, background DynamoDB sync
+ * 6. Cache miss / expired → await DynamoDB fetch/create
+ * 7. On DynamoDB failure → fall back to in-memory-only
+ * 8. On hash salt unavailable → fail closed (reject requests)
+ * 9. `TierCommon.computeReportedCounts` caps `X-RateLimit-Remaining` at `X-RateLimit-Limit`;
+ *    stored and cached counts are never rewritten
  *
  * @async
  * @param {Object} event - API Gateway event. No longer read for identity: no request header and
@@ -407,22 +328,23 @@ function failClosed(limitPerWindow, resetTimeMs, resetTimeSec) {
  */
 async function checkRateLimit(event, limits, authInfo) {
 
-  // Determine tier from authInfo (default to public for backward compatibility)
-  const tier = (authInfo && authInfo.tier) ? authInfo.tier : 'public';
-  const _isPublic = !authInfo || !authInfo.isAuthenticated;
-  const tierConfig = limits[tier] || limits.public;
-  const limitPerWindow = tierConfig.limitPerWindow;
-  const windowInMinutes = tierConfig.windowInMinutes;
+  // >! One tier-resolution step: the Applied tier names the limits used, and it is the tier
+  // >! that goes into the key, the cache entry, and the log line (Requirement 3.3).
+  const requestedTier = authInfo ? authInfo.tier : undefined;
+  const { tier, limitPerWindow, windowInMinutes } = TierCommon.resolveTierLimits(limits, requestedTier);
+  // >! A limit of 0, a negative limit, or NaN refuses every request on every path.
+  const hasPositiveLimit = limitPerWindow > 0;
 
   // >! The identity is whatever the auth resolver decided: the Cognito sub for authenticated
   // >! requests, the normalized client address for public ones, or null for "no usable identity".
-  // >! The limiter never reads a request header.
-  const rawId = authInfo && authInfo.identity ? authInfo.identity : null;
+  // >! Anything that is not a non-empty string fails closed. The limiter never reads a request header.
+  const rawId = authInfo && typeof authInfo.identity === 'string' && authInfo.identity !== ''
+    ? authInfo.identity : null;
 
   // Compute window boundaries
-  const resetTimeMinutes = nextIntervalInMinutes(windowInMinutes);
-  const windowStartMinutes = resetTimeMinutes - windowInMinutes;
-  const resetTimeMs = convertFromMinutesToMilli(resetTimeMinutes);
+  const { windowStartMinutes, resetTimeMinutes } =
+    TierCommon.computeWindowBoundaries(windowInMinutes, Date.now());
+  const resetTimeMs = resetTimeMinutes * MS_PER_MINUTE;
   const resetTimeSec = Math.floor(resetTimeMs / 1000);
 
   // >! Fail closed when there is no usable client identity. Checked before the salt and the cache
@@ -440,14 +362,15 @@ async function checkRateLimit(event, limits, authInfo) {
     salt = null;
   }
 
-  // >! Fail closed if hash salt is unavailable — cannot safely identify clients
-  if (!salt) {
+  // >! Fail closed if hash salt is unavailable — cannot safely identify clients.
+  // >! A salt that is not a non-empty string would make the key function throw.
+  if (typeof salt !== 'string' || salt === '') {
     DebugAndLog.error('Rate limiter: hash salt unavailable — failing closed');
     return failClosed(limitPerWindow, resetTimeMs, resetTimeSec);
   }
 
-  // Hash client identifier with window start and salt
-  const pk = hashClientIdentifier(rawId, windowStartMinutes, salt);
+  // Key for this tier, identity, and window: each tier has its own Sessions record
+  const pk = TierCommon.computeSessionKey({ tier, identity: rawId, windowStartMinutes, salt });
 
   // Check in-memory cache
   const cached = cache.get(pk);
@@ -462,7 +385,8 @@ async function checkRateLimit(event, limits, authInfo) {
   if (cached.cache === 1 && cached.data && cached.data.windowStart === windowStartMinutes) {
     // Cache hit with valid window — use cached state
     remaining = cached.data.remaining;
-    allowed = remaining > 0;
+    // >! The limit gate uses the Applied tier's current limit, never the cached limit
+    allowed = hasPositiveLimit && remaining > 0;
 
     if (allowed) {
       // Optimistically decrement local cache
@@ -488,10 +412,16 @@ async function checkRateLimit(event, limits, authInfo) {
       const item = await fetchFromDynamo(pk);
 
       if (item && item.remaining !== undefined) {
-        // Existing entry in DynamoDB — decrement
-        const result = await decrementInDynamo(pk, ttlSec, limitPerWindow);
-        remaining = result.remaining;
-        allowed = result.allowed;
+        if (hasPositiveLimit) {
+          // Existing entry in DynamoDB — decrement
+          const result = await decrementInDynamo(pk, ttlSec, limitPerWindow);
+          remaining = result.remaining;
+          allowed = result.allowed;
+        } else {
+          // >! A limit that is not positive refuses without touching the stored count
+          remaining = item.remaining;
+          allowed = false;
+        }
       } else {
         // New window — create entry
         const result = await createInDynamo(pk, limitPerWindow, ttlSec);
@@ -504,11 +434,12 @@ async function checkRateLimit(event, limits, authInfo) {
 
       // Use cached data if available (even expired), otherwise start fresh
       if (cached.data && cached.data.remaining !== undefined) {
-        remaining = Math.max(0, cached.data.remaining - 1);
-        allowed = cached.data.remaining > 0;
+        remaining = hasPositiveLimit ? Math.max(0, cached.data.remaining - 1) : cached.data.remaining;
+        allowed = hasPositiveLimit && cached.data.remaining > 0;
       } else {
-        remaining = limitPerWindow - 1;
-        allowed = true;
+        // >! No record and no cached entry: allowed only when the limit is positive
+        allowed = hasPositiveLimit;
+        remaining = allowed ? limitPerWindow - 1 : 0;
       }
     }
 
@@ -522,10 +453,11 @@ async function checkRateLimit(event, limits, authInfo) {
     }, resetTimeMs);
   }
 
-  // Build headers — guaranteed valid numbers, never NaN
+  // Build headers — guaranteed valid integers, never NaN, and Remaining never above Limit
+  const reported = TierCommon.computeReportedCounts(remaining, limitPerWindow);
   const headers = {
-    'X-RateLimit-Limit': String(limitPerWindow),
-    'X-RateLimit-Remaining': String(Math.max(0, remaining)),
+    'X-RateLimit-Limit': String(reported.limit),
+    'X-RateLimit-Remaining': String(reported.remaining),
     'X-RateLimit-Reset': String(resetTimeSec)
   };
 
@@ -612,20 +544,16 @@ class TestHarness {
    * Get access to internal functions for testing purposes.
    * WARNING: This method is for testing only and should never be used in production.
    *
-   * @returns {{convertFromMinutesToMilli: Function, convertFromMilliToMinutes: Function, nextIntervalInMinutes: Function, RateLimitCache: typeof RateLimitCache, hashClientIdentifier: Function}} Object containing internal functions and classes
+   * @returns {{RateLimitCache: typeof RateLimitCache, fetchFromDynamo: Function, decrementInDynamo: Function, createInDynamo: Function, cache: RateLimitCache}} Object containing internal functions and classes
    * @private
    * @example
    * // In tests only — DO NOT use in production
    * const { TestHarness } = require('../utils/rate-limiter');
-   * const { convertFromMinutesToMilli, convertFromMilliToMinutes, nextIntervalInMinutes } = TestHarness.getInternals();
+   * const { RateLimitCache, createInDynamo, cache } = TestHarness.getInternals();
    */
   static getInternals() {
     return {
-      convertFromMinutesToMilli,
-      convertFromMilliToMinutes,
-      nextIntervalInMinutes,
       RateLimitCache,
-      hashClientIdentifier,
       fetchFromDynamo,
       decrementInDynamo,
       createInDynamo,
