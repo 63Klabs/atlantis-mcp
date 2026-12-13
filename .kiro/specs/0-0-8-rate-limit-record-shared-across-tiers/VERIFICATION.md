@@ -175,7 +175,27 @@ Extra reads for the diagnosis (all read-only and within Requirement 12.3): the A
 
 ## Beta stage
 
-(Filled in at task 18.)
+All checks passed. Every command was a Beta command; no keyed, ID-token, Cognito, or DynamoDB request was made and no Live check was run on `beta`.
+
+| Step | Result |
+|------|--------|
+| B1 preconditions | `origin/test` equaled the Verified SHA `7901033cfc6940186884e2b3a6ceffd2c88beb1f`; `origin/beta` (`4db76a2`) was an ancestor of it; the diff against `origin/beta` passed the allowlist. The `test` Live check was blocked, which does not block `beta` (Requirement 20.1) |
+| B2 idle check | Newest `beta` execution `Succeeded`; `idle` |
+| B3 push | `git switch beta`, `git merge --ff-only origin/beta` (already up to date), `git merge --ff-only 7901033cfc6940186884e2b3a6ceffd2c88beb1f` (fast-forward from `4db76a2`), `git push origin beta`, `git switch dev`. Pushed at 2026-12-13T22:33:52Z |
+| B4 execution | `819018b2-3b14-4603-923e-2515c1faf96f`, `Succeeded`, seen at 23:10:29Z (about 37 minutes after the push) |
+| B5 Build | Counts equal the Local baseline and `test`: repo-checks 2 suites and 33 tests, `auth-function` 46 and 559, `read-function` 202 and 2,411, `layers/tier-common` 5 and 277 (and the packages this spec does not touch, unchanged from `test`). All build phases `SUCCEEDED` |
+| B6 stack | `StackStatus` `UPDATE_COMPLETE`; 0 events with `ROLLBACK` since 22:33:00Z |
+| B7 alarms | After the deploy and again after the stage checks: `ApiGatewayErrorsAlarm` `OK`, `ReadLambdaErrorsAlarm` `OK`, `ReadLambdaLatencyAlarm` `OK`. The Read function's `DeploymentPreference.Alarms` list added no other logical ID |
+| B8 PostDeploy | All phases `SUCCEEDED`. `[04-consolidate-and-deploy] INFO: Deployment complete. 22 file(s) synced to s3://${S3_STATIC_HOST_BUCKET}/beta/public/`; `PASS S2.1`, `PASS S2.2`, `PASS S2.3` (limit 6000 against 50 for the public tier); `[05-verify-deployment] INFO: Outcome: passed` |
+| B8 unkeyed MCP | `status=200 limit=50 remaining=49` (`remaining <= limit`) |
+| B8 unauthenticated profile | `status=401` (the origin guard's answer, as on `test`; it shows the Auth function started and loaded the layer) |
+| B8 log scans | Read function 0 matches, Auth function 0 matches, from the deploy time (epoch milliseconds `1797203265241`) |
+| B8 Q8 | Read function: all eight `None` (code defaults). Auth function: public 50 per 60, registered 100 per 60, paid 3000 per 1440, private 6000 per 1440 |
+
+Timing (UTC, from the action list): Source 22:34:00; Build 22:34:04 to 22:38:41 (4 min 37 s); Deploy `GenerateChangeSet` 22:38:41 to 22:39:16 (35 s); `ExecuteChangeSet` 22:39:16 to 23:07:45 (28 min 29 s, the Read function's gradual shift); PostDeploy 23:07:46 to 23:09:49 (2 min 4 s).
+
+The old and new Read code ran together for about 28 minutes of the shift, so a client's requests could count against either key during it (the planned one-time reset, Q6). No alarm moved.
+
 
 ## Deviations
 
