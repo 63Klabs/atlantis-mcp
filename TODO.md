@@ -12,7 +12,7 @@ Target: December 2026
 
 - [ ] [rate-limit-record-shared-across-tiers](.kiro/specs/0-0-8-rate-limit-record-shared-across-tiers/ISSUE.md) - a tier change reuses the old tier's Sessions record until the window ends (paid/private always; registered in 00:00-00:59 UTC)
 - [ ] [version-scoped-rollback-alarms](.kiro/specs/0-0-8-version-scoped-rollback-alarms/ISSUE.md) - the PROD rollback alarm is function-level
-- [ ] [check-bucket-access-tag](.kiro/specs/0-0-8-check-bucket-access-tag/ISSUE.md) - checkBucketAccess always returns true; the atlantis-mcp:Allow=true bucket tag it documents is never checked
+- [ ] [check-bucket-access-tag](.kiro/specs/0-0-8-check-bucket-access-tag/ISSUE.md) - the `atlantis-mcp:Allow=true` bucket tag is now enforced and the Read role S3 access is scoped to `AtlantisS3Buckets`. Built, deployed, and checked on `test` and `beta` at `823edb9`; `dev` is pushed. Phase R passed on `test` and `beta` after `63klabs` was tagged (all three lists return items); prod is in the same account, its buckets are tagged, and the `63klabs` tag-read grant is not needed; the only open item is the merge to `main`. Owner tasks are in the spec's `VERIFICATION.md`; spin-off issues #23 to #26 are filed
 
 - [ ] [upstream-alias-integration-report](.kiro/specs/0-0-8-upstream-alias-integration-report/ISSUE.md) - report the starter alias pattern and permission-pair convention to Atlantis
 
