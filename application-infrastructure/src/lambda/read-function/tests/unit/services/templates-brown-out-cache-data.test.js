@@ -36,6 +36,12 @@
  * Requirements: 12.1, 12.2
  */
 
+// >! Pin the application environment to production before any module reads it. The assertions
+// >! below use the production profile lifetime (3600 s); `config/connections.js` picks 60 s when
+// >! the build sets DEPLOY_ENVIRONMENT=TEST (the CodeBuild project of the `test` pipeline).
+// >! `CACHE_DATA_ENV` is the first variable cache-data checks, so it wins over DEPLOY_ENVIRONMENT.
+process.env.CACHE_DATA_ENV = 'PROD';
+
 const { GetBucketTaggingCommand, ListObjectsV2Command } = require('@aws-sdk/client-s3');
 
 // >! Only variables prefixed `mock` may be used inside the jest.mock factory
