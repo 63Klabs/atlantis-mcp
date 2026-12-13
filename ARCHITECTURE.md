@@ -742,7 +742,13 @@ The former per-section, per-version body item (`content:{hash}` / `v:{version}:c
 
 ### S3 Buckets
 
-- **Template/Starter Buckets** — Source of truth for CloudFormation templates and starter code archives. Configured via `AtlantisS3Buckets` parameter. Must have `atlantis-mcp:Allow=true` tag.
+- **Template/Starter Buckets** — Source of truth for CloudFormation templates, starter code archives, and agent assets. Configured via the `AtlantisS3Buckets` parameter (an empty list uses `63klabs`).
+  - **Enforced:** The Read function serves a configured bucket only while the bucket has the tag `atlantis-mcp:Allow` with the value `true` (case and surrounding spaces are ignored). A bucket with no tags, without the tag, with another value, or whose tags cannot be read is skipped. The check fails closed: any error reading the tags skips the bucket.
+  - **Other accounts:** A bucket in another AWS account must grant `s3:GetBucketTagging` on the bucket ARN (`arn:aws:s3:::<bucket>`, no `/*`) to the stage's Read role in its bucket policy, as well as the object read. Without it, the bucket is skipped.
+  - **Priority:** `atlantis-mcp:IndexPriority` is optional. It lists namespaces, highest priority first. Listed namespaces that exist in the bucket are searched first, in that order, and all other namespaces follow in S3 order. The tag filters nothing.
+  - **IAM:** The Read role can list, read, and read the tags of only the buckets in `AtlantisS3Buckets` (`63klabs` when the list is empty). Bucket actions are granted on bucket ARNs and object reads on `bucket/*` ARNs; the architecture test `tests/unit/architecture/s3-read-access.test.js` in the Read function checks this scoping.
+  - **Single check:** `models/s3-common.js` (`S3Common`) holds the one tag check (`checkBucketAccess`, with a per-container Tag cache of 60 s on non-production stages and 300 s on production) and the namespace ordering (`getIndexedNamespaces`). The template, starter, and agent-asset DAOs all call it.
+  - **Known limits:** While any configured bucket is untagged, a list that also covers tagged buckets does not return the tagged buckets' items with `partialData: true`, because the cache library treats a list with errors as a failed fetch (no cached list: no result, cached for the profile lifetime; cached list: the previous result, extended on each failed refresh). Removing the tag does not stop content that is already cached. See [S3 Bucket Tagging](docs/admin-ops/deployment/s3-bucket-tagging.md#known-limits) and [issue #26](https://github.com/63Klabs/atlantis-mcp/issues/26).
 - **Cache-Data Bucket** — Stores large cached responses (cross-stack import from `@63klabs/cache-data` storage stack).
 - **Static Hosting Bucket** — Hosts the documentation site and authentication pages. Populated by the post-deploy pipeline.
 

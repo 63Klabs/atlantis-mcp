@@ -162,6 +162,21 @@ jest.mock('@63klabs/cache-data', () => ({
 }));
 ```
 
+A new DAO test that replaces `send` on `AWS.s3.client` must also spy on `S3Common.getBucketAccessTags`. The DAOs call `S3Common.checkBucketAccess` before they list or read a bucket, and that check sends a `GetBucketTaggingCommand` through the same client. Without the spy, the first mocked reply goes to the tag read instead of the DAO call, the tag read finds no `atlantis-mcp:Allow=true` tag, and every bucket is denied. Add this to the top-level `describe`:
+
+```javascript
+const S3Common = require('../../../models/s3-common');
+
+// >! The bucket tag read is replaced so the existing S3 reply order stays unchanged;
+// >! every bucket is allowed and has no IndexPriority tag.
+beforeEach(() => {
+  jest.spyOn(S3Common, 'getBucketAccessTags').mockResolvedValue({ 'atlantis-mcp:Allow': 'true' });
+});
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+```
+
 ### Mocking getter properties
 
 Some classes use getters that return a new object on each access, such as `AWS.dynamo`. You cannot mock a method on the returned object. Spy on the getter:

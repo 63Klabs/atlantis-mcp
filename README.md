@@ -23,7 +23,7 @@ This application is hosted by 63Klabs at [mcp.atlantis.63klabs.net](https://mcp.
 
 The 63Klabs Atlantis MCP Server is designed to work seamlessly with AI assistants. Once configured, you can ask your AI assistant to:
 
-```
+```text
 "Show me available CloudFormation templates for storage"
 "Get the latest version of the pipeline template"
 "Find starter code for a Node.js Lambda function"
@@ -115,10 +115,17 @@ Public access is rate-limited to prevent abuse:
 The MCP Server aggregates data from multiple sources:
 
 ### Multiple S3 Buckets
-- Configure multiple template buckets via `ATLANTIS_S3_BUCKETS` parameter
+- Configure multiple template buckets via the `AtlantisS3Buckets` parameter (an empty list uses `63klabs`)
 - Buckets searched in priority order
-- Requires `atlantis-mcp:Allow=true` tag on buckets
-- Namespace discovery via `atlantis-mcp:IndexPriority` tag
+- A bucket is served only while it has the tag `atlantis-mcp:Allow=true`. The check fails closed: a bucket without the tag, or whose tags cannot be read, is skipped
+- A bucket in another AWS account must also grant `s3:GetBucketTagging` on the bucket ARN to the Read role in its bucket policy, as well as the object read
+- The optional `atlantis-mcp:IndexPriority` tag lists namespaces, highest priority first. Listed namespaces are searched first and the others follow in S3 order. The tag filters nothing
+- The Read role can list, read, and read the tags of only the buckets in `AtlantisS3Buckets` (`63klabs` when the list is empty)
+- Deployments in another account than `63klabs` need the bucket owner's `s3:GetBucketTagging` grant; until it is in place they receive no `63klabs` content
+- Known limit 1: while any configured bucket is untagged, a list that also covers tagged buckets does not return the tagged buckets' items with `partialData: true`. A stage with no cached list gets no result (`null`) from the service, cached for 1 hour. A stage with a cached list gets the previous result, extended by 1 hour on each failed refresh. Tag every configured bucket ([issue #26](https://github.com/63Klabs/atlantis-mcp/issues/26))
+- Known limit 2: removing the tag stops new reads after 60 s on non-production stages and 300 s on production, but content already cached can keep being served for the cache lifetime and longer while each failed refresh extends it. To cut a bucket off at once, remove it from `AtlantisS3Buckets` and deploy ([issue #26](https://github.com/63Klabs/atlantis-mcp/issues/26))
+
+See [S3 Bucket Tagging](docs/admin-ops/deployment/s3-bucket-tagging.md) for the tag rules, tagging example, and both limits in full.
 
 ### Multiple GitHub Organizations
 - Configure multiple GitHub users/orgs via `ATLANTIS_GITHUB_USER_ORGS` parameter
@@ -134,6 +141,8 @@ The MCP Server continues operation even when some data sources fail:
 - Includes error information for failed sources
 - Logs detailed errors for troubleshooting
 - Ensures partial data is better than no data
+
+> **Note**: An untagged S3 bucket counts as a failed source, and a list that includes one is not returned as partial data. See the known limits under [Multiple S3 Buckets](#multiple-s3-buckets).
 
 ## Version Information
 

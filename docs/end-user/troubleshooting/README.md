@@ -94,7 +94,7 @@ Rate limits vary by tier. See the [rate limits page](https://mcp.atlantis.63klab
 **Check Rate Limit Status:**
 
 Response headers show current status:
-```
+```text
 X-RateLimit-Limit: <your-tier-limit>
 X-RateLimit-Remaining: <requests-remaining>
 X-RateLimit-Reset: <unix-timestamp>
@@ -151,7 +151,7 @@ X-RateLimit-Reset: <unix-timestamp>
 
 **Solutions:**
 
-```
+```text
 # List all templates to find correct name
 Ask AI: "List all available templates"
 
@@ -192,7 +192,7 @@ Note the typo: "pipline" vs "pipeline"
 **Common Causes:**
 
 1. **Missing Required Parameters**
-   ```
+   ```text
    # Wrong - missing category
    Ask AI: "Get template-pipeline.yml"
    
@@ -201,7 +201,7 @@ Note the typo: "pipline" vs "pipeline"
    ```
 
 2. **Invalid Parameter Types**
-   ```
+   ```text
    # Wrong - version should be string
    version: 2.0.18
    
@@ -210,7 +210,7 @@ Note the typo: "pipline" vs "pipeline"
    ```
 
 3. **Invalid Parameter Values**
-   ```
+   ```text
    # Wrong - invalid category
    category: "Pipelines"
    
@@ -220,7 +220,7 @@ Note the typo: "pipline" vs "pipeline"
 
 **Solutions:**
 
-- Check [MCP Tools Reference](tools/README.md) for parameter requirements
+- Check [MCP Tools Reference](../tools/README.md) for parameter requirements
 - Verify parameter types and formats
 - Use list_categories to see valid category names
 - Review error message for specific validation failures
@@ -249,7 +249,7 @@ Note the typo: "pipline" vs "pipeline"
 
 **Solutions:**
 
-```
+```text
 # List all starters to find correct name
 Ask AI: "List all available starters"
 
@@ -311,7 +311,7 @@ Ask AI: "List starters from 63klabs"
 **Solutions:**
 
 1. **Use Filters**
-   ```
+   ```text
    # Slow - lists everything
    Ask AI: "List all templates"
    
@@ -521,9 +521,9 @@ The MCP server continues operation when some data sources fail:
 **Possible Causes:**
 
 1. **S3 Bucket Access Issues**
-   - Missing `atlantis-mcp:Allow=true` tag
    - Insufficient permissions
    - Bucket doesn't exist
+   - A bucket without the `atlantis-mcp:Allow=true` tag is skipped, but you cannot count on seeing it as `partialData: true` with an `errors` entry (see [Problem: A Bucket's Content Is Missing or a List Does Not Change](#problem-a-buckets-content-is-missing-or-a-list-does-not-change))
 
 2. **GitHub API Issues**
    - Rate limit exceeded
@@ -556,6 +556,30 @@ The MCP server continues operation when some data sources fail:
    - Persistent failures
    - Provide error details
    - Include timestamp and request ID
+
+---
+
+### Problem: A Bucket's Content Is Missing or a List Does Not Change
+
+**Symptoms:**
+- Templates, starters, or agent assets from one S3 bucket are missing
+- A list call fails with an error instead of returning a list
+- A list still shows the content of a bucket whose owner removed access, or does not show a bucket that was tagged a moment ago
+
+**Cause:**
+
+The MCP server serves an S3 bucket only while the bucket owner has set the tag `atlantis-mcp:Allow=true` on it (and, for a bucket in another AWS account, has granted the server read access to the bucket's tags). A bucket without the tag, or whose tags cannot be read, is skipped, and its content is removed from the results. Results are cached, which causes two effects for callers:
+
+1. **A list can fail or stay unchanged while a bucket is untagged.** While any configured bucket is untagged, a list that also covers tagged buckets is not returned as `partialData: true` with the tagged buckets' items. When no list was cached before, the call can fail with an error, and that failure is cached for up to 1 hour. When a list was cached, you receive the previous list, which is kept for another hour each time the refresh fails. Tagging the bucket afterwards does not change the result until the cached entry expires. This was observed with the templates list.
+2. **Content stays after a tag is removed.** Removing the tag stops new reads within 5 minutes on a production server (1 minute on a non-production server), but content that is already cached can keep being served for the cache lifetime (up to 24 hours for template content) and longer while refreshes fail. For the templates list, the previous list kept the templates of the bucket that lost its tag.
+
+The server's operator can see the reason in its logs. Both effects are tracked in [issue #26](https://github.com/63Klabs/atlantis-mcp/issues/26).
+
+**Solutions:**
+
+1. **Contact the operator of the MCP server.** The operator tags every configured bucket, or removes a bucket from the server's `AtlantisS3Buckets` parameter and deploys. The bucket list is part of the cache key, so the server then builds a new list instead of using the old entry.
+2. **Wait for the cached entry to expire.** The templates list entry lasts 1 hour on production. A previous list that keeps failing to refresh is extended by another hour each time, so waiting may not be enough.
+3. **For a self-hosted server:** see [S3 Bucket Tagging](../../admin-ops/deployment/s3-bucket-tagging.md) for the tag, the Reason codes, and the log lines.
 
 ---
 
@@ -715,9 +739,9 @@ If you self-host and the response is HTML with status `200`, deploy v0.0.7 or la
    - Try suggested solutions
 
 2. **Check Documentation**
-   - [MCP Tools Reference](tools/README.md)
-   - [Integration Guides](integration/)
-   - [Common Use Cases](use-cases/README.md)
+   - [MCP Tools Reference](../tools/README.md)
+   - [Integration Guides](../integration/)
+   - [Common Use Cases](../use-cases/README.md)
 
 3. **Gather Information**
    - Error messages (full text)

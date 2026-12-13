@@ -101,15 +101,21 @@ StageId: test
 ### AtlantisS3Buckets
 
 **Type:** CommaDelimitedList  
-**Required:** Yes  
-**Default:** None
+**Required:** No  
+**Default:** Empty (the stage uses `63klabs`)  
+**Allowed Pattern:** each name must match `^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$` (an empty list is allowed). CloudFormation applies the pattern to each list member and fails the deployment for a name that does not match
 
-**Description:** Comma-delimited list of S3 bucket names containing Atlantis templates and app starters. Buckets are searched in priority order (first bucket has highest priority).
+**Description:** Comma-delimited list of S3 bucket names containing Atlantis templates, app starters, and agent assets. Buckets are searched in priority order (first bucket has highest priority).
 
 **Requirements:**
-- Each bucket must have the tag `atlantis-mcp:Allow=true`
-- Each bucket must have the tag `atlantis-mcp:IndexPriority` with comma-delimited namespace list
+- Each bucket must have the tag `atlantis-mcp:Allow=true`. The Read function serves a bucket only while the tag has the value `true` (case and surrounding spaces are ignored). A bucket with no tags, without the tag, with another value, or whose tags cannot be read is skipped. The check fails closed
+- A bucket in another AWS account must grant `s3:GetBucketTagging` on the bucket ARN (`arn:aws:s3:::<bucket>`, without `/*`) to the stage's Read role in its bucket policy, as well as the object read. Without the grant, the bucket is skipped
+- The tag `atlantis-mcp:IndexPriority` is optional. It lists namespaces, highest priority first. Listed namespaces are searched first and the others follow in S3 order. The tag filters nothing
 - Bucket names must be valid S3 bucket names
+
+**IAM:** The Read role can list, read, and read the tags of only the buckets in this list, or `63klabs` when the list is empty. Bucket actions (`s3:ListBucket`, `s3:ListBucketVersions`, `s3:GetBucketTagging`) are granted on the bucket ARNs and object reads (`s3:GetObject`, `s3:GetObjectVersion`) on the `bucket/*` ARNs.
+
+**Empty list:** The stage uses the default bucket `63klabs`. Deployments in another account than `63klabs` need the bucket owner's `s3:GetBucketTagging` grant; until it is in place they receive no `63klabs` content.
 
 **Example Values:**
 ```yaml
@@ -119,7 +125,9 @@ AtlantisS3Buckets: acme-atlantis-templates-us-east-1,acme-finance-templates-us-e
 **Priority Ordering:**
 - First bucket (`acme-atlantis-templates-us-east-1`) has highest priority
 - If a template exists in multiple buckets, the version from the first bucket is used
-- Namespaces within each bucket are prioritized by the `atlantis-mcp:IndexPriority` tag
+- Namespaces within each bucket are ordered by the optional `atlantis-mcp:IndexPriority` tag
+
+**Known limits:** Tag every bucket in the list: while any configured bucket is untagged, a list that also covers tagged buckets does not return the tagged buckets' items with `partialData: true`. Removing the tag does not stop content that is already cached; to cut a bucket off at once, remove it from this list and deploy. See [Known limits](./s3-bucket-tagging.md#known-limits) and [issue #26](https://github.com/63Klabs/atlantis-mcp/issues/26).
 
 **See Also:**
 - [S3 Bucket Tagging Guide](./s3-bucket-tagging.md)

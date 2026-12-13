@@ -54,7 +54,7 @@ Before self-hosting, ensure you have:
 
 ## Architecture Overview
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │                    Your AWS Account                         │
 │                                                             │
@@ -147,15 +147,18 @@ aws s3api put-bucket-versioning \
 
 #### 2.3 Configure Bucket Tags
 
-Set required tags on each bucket:
+Set the required `atlantis-mcp:Allow=true` tag on each bucket. The Read function serves a bucket only while the tag is set. The `atlantis-mcp:IndexPriority` tag is optional and only orders namespaces.
+
+> **Warning**: `put-bucket-tagging` replaces every tag on the bucket. Read the current tags first and include each of them in the new tag set. A bucket with attribute-based access control (ABAC) enabled must be tagged with `TagResource` instead; see [PutBucketTagging](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutBucketTagging.html).
 
 ```bash
-aws s3api put-bucket-tagging \
-  --bucket acme-atlantis-templates-us-east-1 \
-  --tagging 'TagSet=[
-    {Key=atlantis-mcp:Allow,Value=true},
-    {Key=atlantis-mcp:IndexPriority,Value="atlantis,finance,devops"}
-  ]'
+# Read the current tags (the call fails with NoSuchTagSet when the bucket has none)
+aws s3api get-bucket-tagging --bucket my-templates-bucket
+
+# Write the full tag set: every existing tag, the required Allow tag,
+# and optionally IndexPriority (comma-separated namespaces, highest priority first)
+aws s3api put-bucket-tagging --bucket my-templates-bucket --tagging \
+  'TagSet=[{Key=cost-center,Value=platform},{Key=atlantis-mcp:Allow,Value=true},{Key=atlantis-mcp:IndexPriority,Value="atlantis,finance"}]'
 ```
 
 See [S3 Bucket Tagging](./s3-bucket-tagging.md) for detailed instructions.
@@ -414,7 +417,7 @@ aws cloudwatch put-metric-alarm \
 
 Maintain separate configurations for each environment:
 
-```
+```text
 config-mcp-server-test.json    # Test environment
 config-mcp-server-beta.json    # Beta environment
 config-mcp-server-prod.json    # Production environment

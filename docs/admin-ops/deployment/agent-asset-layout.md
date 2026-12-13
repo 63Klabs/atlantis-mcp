@@ -4,7 +4,7 @@
 
 The 63Klabs Atlantis MCP Server's `list_agent_assets` and `get_agent_asset` tools serve example Kiro AI "agent assets" — steering documents, hooks, and `AGENTS.md` files today, with `skills` shipped but disabled by default — from the **same S3 buckets and namespaces** already used for CloudFormation templates and application starters (see [S3 Bucket Tagging Guide](./s3-bucket-tagging.md) and [Multiple S3 Bucket Configuration](./multiple-s3-buckets.md)).
 
-Agent assets live under a dedicated `utilities/v2/agent_assets/` prefix within each namespace, alongside the existing `templates/v2/` and `app-starters/v2/` prefixes. No new S3 buckets, bucket tags, or CloudFormation resources are required to support this feature — it reuses the buckets and namespaces you have already configured with `atlantis-mcp:Allow` and `atlantis-mcp:IndexPriority` tags.
+Agent assets live under a dedicated `utilities/v2/agent_assets/` prefix within each namespace, alongside the existing `templates/v2/` and `app-starters/v2/` prefixes. No new S3 buckets, bucket tags, or CloudFormation resources are required to support this feature — it reuses the buckets you have already configured. A bucket is served only while it has the tag `atlantis-mcp:Allow=true` (enforced, fail closed), and the optional `atlantis-mcp:IndexPriority` tag orders its namespaces without hiding any.
 
 Publishing assets into this prefix is owned by the source repository's pipeline (`63Klabs/atlantis-with-kiro-ai`) and is out of scope for the MCP server itself; this guide covers only the layout admins need to know to configure access.
 
@@ -12,7 +12,7 @@ Publishing assets into this prefix is owned by the source repository's pipeline 
 
 Assets are keyed as:
 
-```
+```text
 {bucket}/{namespace}/utilities/v2/agent_assets/{type}/{filename}
 ```
 
@@ -31,7 +31,7 @@ Where `{type}` is one of the S3 subfolders below. Each asset type maps to a fold
 
 Extending the same bucket used for templates and starters (see [S3 Bucket Tagging Guide](./s3-bucket-tagging.md#namespace-structure)):
 
-```
+```text
 s3://acme-atlantis-templates-us-east-1/
 └── atlantis/
     ├── templates/v2/
@@ -88,14 +88,14 @@ Because agent assets are read from the same buckets already used for templates a
     - arn:aws:s3:::acme-atlantis-templates-us-east-1/*/utilities/v2/*
 ```
 
-The Lambda execution role's own read permissions (`s3:GetObject`, `s3:ListBucket`, `s3:GetBucketTagging`) do not need this change if they are already scoped to the whole bucket (`arn:aws:s3:::acme-atlantis-templates-us-east-1` and `arn:aws:s3:::acme-atlantis-templates-us-east-1/*`), as shown in [Multiple S3 Bucket Configuration](./multiple-s3-buckets.md#iam-permissions). This section only matters for **admin- or CI-side** policies that were deliberately narrowed to specific key prefixes.
+The Read role's own read permissions (`s3:GetObject`, `s3:ListBucket`, `s3:GetBucketTagging`) do not need this change. `template.yml` scopes them to the whole of each bucket in `AtlantisS3Buckets` (`arn:aws:s3:::acme-atlantis-templates-us-east-1` and `arn:aws:s3:::acme-atlantis-templates-us-east-1/*`), as shown in [Multiple S3 Bucket Configuration](./multiple-s3-buckets.md#iam-permissions). This section only matters for **admin- or CI-side** policies that were deliberately narrowed to specific key prefixes.
 
 ## No New Infrastructure Required
 
 Consistent with this feature's design, agent assets require:
 
 - No new S3 buckets — the existing `settings.s3.buckets` (`ATLANTIS_S3_BUCKETS`) list is reused.
-- No new bucket tags — buckets already tagged with `atlantis-mcp:Allow=true` and a valid `atlantis-mcp:IndexPriority` are searched automatically.
+- No new bucket tags — buckets already tagged with `atlantis-mcp:Allow=true` are searched automatically. The `atlantis-mcp:IndexPriority` tag is optional and only orders namespaces. A bucket without the Allow tag is skipped.
 - No new CloudFormation resources or Lambda IAM changes on the MCP server side.
 
 The only action admins may need to take is widening any **prefix-scoped, non-MCP** IAM policy (such as a publishing pipeline's role) that writes to specific key prefixes, as described above.

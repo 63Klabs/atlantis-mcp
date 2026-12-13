@@ -14,14 +14,14 @@ Before deploying the 63Klabs Atlantis MCP Server, ensure you have:
 3. **Python 3.9+** installed (for deployment scripts)
 4. **AWS CLI** configured with credentials
 5. **Git** installed
-6. **S3 Buckets** configured with Atlantis templates (see [S3 Bucket Configuration](#s3-bucket-configuration))
+6. **S3 Buckets** configured with Atlantis templates (see [S3 Bucket Configuration](#81-configure-s3-bucket-tags))
 7. **GitHub Personal Access Token** (if accessing private repositories)
 
 ## Deployment Architecture
 
 The 63Klabs Atlantis MCP Server follows the 63Klabs Atlantis DevOps Platform deployment pattern:
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │                    GitHub Repository                        │
 │              atlantis-mcp-server-phase-1                    │
@@ -67,7 +67,7 @@ The 63Klabs Atlantis MCP Server uses branch-based deployments:
 | `main` | PROD | Prod | Gradual, production settings |
 
 **Deployment Flow:**
-```
+```text
 dev → test → beta → main
 ```
 
@@ -366,16 +366,21 @@ Follow the AWS Console instructions to connect your GitHub repository to CodePip
 
 ### 8.1 Configure S3 Bucket Tags
 
-Ensure your S3 buckets have the required tags:
+Every bucket in `AtlantisS3Buckets` needs the tag `atlantis-mcp:Allow=true`. The Read function serves a bucket only while the tag is set and skips the bucket if the tag is missing or cannot be read. The tag `atlantis-mcp:IndexPriority` is optional and only orders namespaces.
+
+> **Warning**: `put-bucket-tagging` replaces every tag on the bucket. Read the current tags first and include each of them in the new tag set. A bucket with attribute-based access control (ABAC) enabled must be tagged with `TagResource` instead; see [PutBucketTagging](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutBucketTagging.html).
 
 ```bash
-aws s3api put-bucket-tagging \
-  --bucket acme-atlantis-templates-us-east-1 \
-  --tagging 'TagSet=[
-    {Key=atlantis-mcp:Allow,Value=true},
-    {Key=atlantis-mcp:IndexPriority,Value="atlantis,finance,devops"}
-  ]'
+# Read the current tags (the call fails with NoSuchTagSet when the bucket has none)
+aws s3api get-bucket-tagging --bucket my-templates-bucket
+
+# Write the full tag set: every existing tag, the required Allow tag,
+# and optionally IndexPriority (comma-separated namespaces, highest priority first)
+aws s3api put-bucket-tagging --bucket my-templates-bucket --tagging \
+  'TagSet=[{Key=cost-center,Value=platform},{Key=atlantis-mcp:Allow,Value=true},{Key=atlantis-mcp:IndexPriority,Value="atlantis,finance"}]'
 ```
+
+A bucket in another AWS account must also grant `s3:GetBucketTagging` to the Read role in its bucket policy.
 
 See [S3 Bucket Tagging](./s3-bucket-tagging.md) for detailed instructions.
 
@@ -427,9 +432,9 @@ Common issues:
 
 **Solution**: Verify S3 bucket configuration:
 1. Check bucket names in `AtlantisS3Buckets` parameter
-2. Verify `atlantis-mcp:Allow=true` tag on buckets
-3. Verify `atlantis-mcp:IndexPriority` tag lists correct namespaces
-4. Check Lambda execution role has S3 read permissions
+2. Verify `atlantis-mcp:Allow=true` on every configured bucket
+3. Optional: `atlantis-mcp:IndexPriority` orders namespaces
+4. The Read role can read only the buckets in `AtlantisS3Buckets` (or `63klabs` when the list is empty); a bucket in another account must also grant `s3:GetBucketTagging` in its bucket policy
 
 ## Updating the Deployment
 
