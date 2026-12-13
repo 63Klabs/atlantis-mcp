@@ -28,6 +28,7 @@ function buildCfnSchema() {
     new yaml.Type('!Or', { kind: 'sequence', construct: (data) => ({ 'Fn::Or': data }) }),
     new yaml.Type('!Condition', { kind: 'scalar', construct: (data) => ({ Condition: data }) }),
     new yaml.Type('!Select', { kind: 'sequence', construct: (data) => ({ 'Fn::Select': data }) }),
+    new yaml.Type('!Split', { kind: 'sequence', construct: (data) => ({ 'Fn::Split': data }) }),
     new yaml.Type('!FindInMap', { kind: 'sequence', construct: (data) => ({ 'Fn::FindInMap': data }) }),
   ];
   return yaml.DEFAULT_SCHEMA.extend(cfnTypes);
