@@ -90,6 +90,10 @@ The file is user scope, so it applies to every project. Add these under `rules:`
       - "git push github *"
       - "git push --force*"
       - "git push -f *"
+      - "git push * +*"
+      - "git reset --hard*"
+      - "git rebase *"
+      - "git commit --amend*"
       - "env"
       - "printenv"
       - "printenv *"
@@ -101,15 +105,6 @@ The file is user scope, so it applies to every project. Add these under `rules:`
 ```
 
 Deny rules win over the broad allows in the same file (`git *`, `cat *`, `env`, `printenv *`, `grep *`, `sed *`). They cover the common ways to print a stage file. They cannot stop `echo $VAR`, so that rule rests on the spec's instructions.
-
-Recommended additions, not yet in the file:
-
-```yaml
-      - "git push * +*"
-      - "git reset --hard*"
-      - "git rebase *"
-      - "git commit --amend*"
-```
 
 The spec forbids force pushes, rebase, amend, and reset by instruction only. A `+branch` refspec forces a push without `--force`.
 
