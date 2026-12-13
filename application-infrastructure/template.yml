@@ -319,8 +319,9 @@ Parameters:
 
   AtlantisS3Buckets:
     Type: CommaDelimitedList
-    Description: "Comma-delimited list of S3 bucket names containing Atlantis templates and starters. Buckets must have 'atlantis-mcp:Allow=true' tag and 'atlantis-mcp:IndexPriority' tag with namespace list. Example: bucket1,bucket2,bucket3"
+    Description: "Comma-delimited list of S3 bucket names containing Atlantis templates, starters, and agent assets. The Read function serves a bucket only while it has the tag 'atlantis-mcp:Allow=true' (enforced, fail closed). The optional 'atlantis-mcp:IndexPriority' tag orders namespaces. A bucket in another account must grant s3:GetBucketTagging in its bucket policy. Empty uses 63klabs. Example: bucket1,bucket2"
     Default: ""
+    AllowedPattern: "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$|^$"
     ConstraintDescription: "Comma-delimited list of valid S3 bucket names"
 
   AtlantisGitHubUserOrgs:
@@ -608,6 +609,7 @@ Conditions:
   HasCacheDataS3BucketName: !Not [!Equals [!Ref CacheDataS3BucketName, ""]]
   HasCacheDataStorageStack: !Not [!And [!Condition HasCacheDataDynamoDbTableName, !Condition HasCacheDataS3BucketName]]
   HasReadLambdaManagedPolicies: !Not [!Equals [!Join ['', !Ref ReadLambdaExecRoleIncludeManagedPolicyArns], '']]
+  HasAtlantisS3Buckets: !Not [!Equals [!Join ['', !Ref AtlantisS3Buckets], '']]
   # Documentation AI (Semantic Search) master toggle. Gates ALL AI resources: the S3
   # Vectors provisioner Lambda + role + log group and the vector index custom resource
   # (task 4.3). Bedrock/S3 Vectors DATA-plane IAM for the read-function/doc-indexer is
@@ -1960,7 +1962,7 @@ Resources:
         PasswordLength: 48
         ExcludePunctuation: true
   # -- Read Lambda Execution Role --
-  # Minimal permissions: S3 GetObject/ListBucket/GetObjectVersion, DynamoDB read, SSM GetParameter
+  # Minimal permissions: S3 GetObject/ListBucket/GetObjectVersion/GetBucketTagging on the configured buckets, DynamoDB read, SSM GetParameter
 
   ReadLambdaExecutionRole:
     Type: AWS::IAM::Role
@@ -2009,17 +2011,36 @@ Resources:
             Resource: 
             - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${ParameterStoreHierarchy}*"
 
-          - Sid: S3ReadOnlyAccess
+          # >! Scoped to the configured buckets (AtlantisS3Buckets), the same list the Read function reads.
+          # >! Bucket-level actions take bucket ARNs; object reads take bucket/* ARNs.
+          # >! The fallback mirrors the settings.js default (63klabs); s3-read-access.test.js keeps them equal.
+          - Sid: S3ReadOnlyBucketAccess
             Action:
-            - s3:GetObject
-            - s3:GetObjectVersion
             - s3:ListBucket
             - s3:ListBucketVersions
             - s3:GetBucketTagging
             Effect: Allow
-            Resource:
-            - !Sub "arn:aws:s3:::*" # TODO: Scope - CDK generated managed policy?
-            - !Sub "arn:aws:s3:::*/*" # TODO: Scope
+            Resource: !If
+            - HasAtlantisS3Buckets
+            - !Split
+              - ","
+              - !Sub
+                - "arn:aws:s3:::${BucketList}"
+                - BucketList: !Join [",arn:aws:s3:::", !Ref AtlantisS3Buckets]
+            - - "arn:aws:s3:::63klabs"
+          - Sid: S3ReadOnlyObjectAccess
+            Action:
+            - s3:GetObject
+            - s3:GetObjectVersion
+            Effect: Allow
+            Resource: !If
+            - HasAtlantisS3Buckets
+            - !Split
+              - ","
+              - !Sub
+                - "arn:aws:s3:::${ObjectList}/*"
+                - ObjectList: !Join ["/*,arn:aws:s3:::", !Ref AtlantisS3Buckets]
+            - - "arn:aws:s3:::63klabs/*"
 
           - Sid: DynamoDBReadOnlyAccess
             Action:
