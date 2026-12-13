@@ -246,8 +246,7 @@ src/lambda/auth-function/
     ├── api-key.js             # Key generation (atl_ + 32 hex) and HMAC-SHA256 hashing
     ├── dynamo-client.js       # Users table CRUD + voucher lookups
     ├── jwt-validator.js       # Cognito JWT validation (JWKS fetch + signature verify)
-    ├── rate-limit-config.js   # Tier-based rate limit configuration
-    └── window-calculator.js   # Time window math for rate limit display
+    └── rate-limit-config.js   # Tier-based rate limit configuration
 ```
 
 ### Doc Indexer Lambda
@@ -343,13 +342,14 @@ matches.
 ### `tier-common` Lambda Layer
 
 A Lambda Layer, `layers/tier-common/`, shared by the Read Lambda and the Auth Lambda, holding
-the one rule for reading a user's tier end date (`effective-tier.js`). It exists because the two
+the shared tier rules: the one rule for reading a user's tier end date (`effective-tier.js`) and the
+rate-limit window and Sessions key rule (`rate-window.js`). The end-date rule exists because the two
 functions previously read `tierExpiresAt` by different rules (the Read Lambda compared an ISO 8601
 string with epoch seconds, so a lapsed tier was never downgraded). It follows the `search-common`
 precedent: same `ContentUri`/`Layers` wiring, and a `utils/tier-common.js` loader in each function
-that requires `${TIER_COMMON_LAYER_PATH || '/opt/nodejs'}/effective-tier`. There is deliberately no
+that requires both modules from `${TIER_COMMON_LAYER_PATH || '/opt/nodejs'}` and returns their exports as one object. There is deliberately no
 local fallback copy, so a function deployed without the layer fails its cold start instead of
-running a second copy of the rule. The module is pure: no AWS SDK, no I/O, no logging, and the
+running a second copy of the rule. Both modules are pure: no AWS SDK, no I/O, no logging, and the
 clock is read only through a `nowMs` argument.
 
 | Export | Purpose |
@@ -362,6 +362,15 @@ clock is read only through a `nowMs` argument.
 | `malformedExpiryLogFields(...)` | Size-bounded fields for the `TIER_EXPIRY_MALFORMED` log line |
 | `EXPIRY_STATE` | The four state names |
 
+`rate-window.js` exists so that the Read Lambda's rate limiter, which writes the Sessions record, and the Auth Lambda's profile, which reads it, cannot compute different keys (spec 0-0-8-rate-limit-record-shared-across-tiers).
+
+| Export | Purpose |
+|--------|---------|
+| `resolveTierLimits(limits, tier)` | The Applied tier and its limits. An unknown, empty, or inherited name (`__proto__`, `toString`) resolves to `public` |
+| `computeWindowBoundaries(windowInMinutes, nowMs)` | Window start and reset in minutes since the epoch, aligned to UTC multiples of the window. `hh:00:00.000` belongs to the earlier window |
+| `computeSessionKey({ tier, identity, windowStartMinutes, salt })` | HMAC-SHA-256 keyed by the salt over `rl2\|tier\|windowStartMinutes\|identity`, 64 hex characters |
+| `computeReportedCounts(remaining, limitPerWindow)` | The `Limit` and `Remaining` a client sees: `Remaining` is never above `Limit`, and a limit that is not a positive number is reported as `0` |
+
 ```text
 layers/tier-common/nodejs/effective-tier.js
   │
@@ -373,6 +382,16 @@ layers/tier-common/nodejs/effective-tier.js
   │
   └── auth-function/services/voucher-redeem.js
         (decideRedemption: what the user holds now, before a voucher is applied)
+```
+
+```text
+layers/tier-common/nodejs/rate-window.js
+  │
+  ├── read-function/utils/rate-limiter.js
+  │     (Sessions key, window, and reported counts for every MCP request)
+  │
+  └── auth-function/services/profile.js
+        (the same key and counts on the profile page)
 ```
 
 - **Accepted forms.** `YYYY-MM-DD` (00:00:00 UTC), or `YYYY-MM-DDTHH:mm`, `:ss`, or `:ss.f` to `.fff`
@@ -671,7 +690,9 @@ sequenceDiagram
 │  TTL: ttl                                                           │
 │                                                                     │
 │  Stores per-client rate limit counters with atomic updates.         │
-│  Key format: hashed client identifier + time window.                │
+│  One record per identity, tier, and window. Key: HMAC-SHA-256,      │
+│  keyed by the session hash salt, of rl2|tier|window start|identity  │
+│  (64 hex). A tier change starts a fresh count for the new tier.     │
 │  TTL auto-cleans expired windows.                                   │
 └─────────────────────────────────────────────────────────────────────┘
 

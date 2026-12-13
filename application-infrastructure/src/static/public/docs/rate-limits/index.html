@@ -18,7 +18,7 @@
 
     <header>
       <h1>Rate Limits</h1>
-      <p class="description">Request limits for each access tier. All limits reset on a rolling window basis.</p>
+      <p class="description">Request limits for each access tier. Limits reset in fixed windows aligned to UTC: hourly windows start on the hour, and daily windows start at 00:00 UTC.</p>
     </header>
 
     <table class="rate-limits-table" aria-label="Rate limits by tier">
@@ -63,6 +63,7 @@
       <ul style="padding-left:1.25rem;font-size:0.95rem;color:#4a4a68;">
         <li>Public tier uses your IP address for rate limiting.</li>
         <li>Authenticated tiers use your account identity, so limits follow you across IPs.</li>
+        <li>Each tier has its own count. When your tier changes, requests count against the new tier's limit from a fresh count. If you return to an earlier tier in the same window, that tier's count continues.</li>
         <li>When a limit is exceeded, the server returns HTTP 429 with a <code>Retry-After</code> header.</li>
         <li>All responses include <code>X-RateLimit-Limit</code>, <code>X-RateLimit-Remaining</code>, and <code>X-RateLimit-Reset</code> headers.</li>
       </ul>

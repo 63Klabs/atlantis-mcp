@@ -146,6 +146,8 @@ aws cognito-idp list-user-pools --max-results 20 \
 | `paid` | 3000/day (user-based) | Set `tierExpiresAt` to the end of the billing period. When it passes, the user's first API request after it writes the record back as `registered`. |
 | `private` | 6000/day (user-based) | Set `tierExpiresAt` to `null` for no tier expiry (the account is kept while the key is used at least once every 120 days), or to a date for temporary access. When the date passes, the first API request after it writes the record back as `registered`, or restores the remembered lower tier. |
 
+**Rate-limit counts per tier.** Each tier has its own count in each window. A tier change, whether by hand, by voucher, or by a lapse, starts a fresh count for the new tier. Returning to an earlier tier in the same window continues that tier's count. A tier whose `MCP_*_RATE_LIMIT` setting is `0` (or negative, or not a number) refuses every request of that tier, and `X-RateLimit-Limit` and the profile then show `0`.
+
 ---
 
 ## Tier end dates

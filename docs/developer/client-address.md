@@ -35,7 +35,7 @@ All paths are under `application-infrastructure/src/lambda/read-function/`.
 
 `::` and `::1` are valid IPv6 addresses and get the key `0:0:0:0::/64`. They cannot be a caller's `sourceIp` through API Gateway, and a value that did arrive would share one bucket.
 
-The key is hashed with the window start and the salt in `rate-limiter.js` (`hashClientIdentifier`), so the address text is not stored.
+The key goes into the Sessions table key with the tier and the window start: `computeSessionKey` in the `tier-common` layer (`rate-window.js`) computes an HMAC-SHA-256 keyed by the salt, so the address text is not stored. Each tier has its own key.
 
 ## Why no code reads a forwarding header
 
