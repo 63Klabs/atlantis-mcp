@@ -102,7 +102,76 @@ Run before the first push to `test`, in each package after `npm ci --include=dev
 
 ## Test stage
 
-(Filled in at task 16.)
+### Push 1
+
+| Item | Value |
+|------|-------|
+| Commits pushed | `3e6b648` (code, tests, template), `0aa4fef` (documentation), `7901033` (spec documents and Record) |
+| Pushed SHA (the Verified SHA) | `7901033cfc6940186884e2b3a6ceffd2c88beb1f`, `origin/test` after `git fetch` |
+| Push time | 2026-12-13T22:14:51Z. Before it, the `test` pipeline was idle (newest execution `Succeeded` at the old tip) and the ride-along checks printed `ride-along paths ok` and `ride-along commits ok` |
+| Execution ID | `ecdc61ab-cd2d-4391-823d-9b564a052532`, `Succeeded` |
+| Start and end | Source action 22:14:56Z; PostDeploy action ended 22:23:50Z; the poll saw `Succeeded` at 22:24:15Z. About 9 minutes |
+
+| Stage | Action | Status | Duration |
+|-------|--------|--------|----------|
+| Source | `ApplicationSource` | Succeeded | 3 s |
+| Build | `PackageExport` | Succeeded | 5 min 39 s |
+| Deploy | `GenerateChangeSet` | Succeeded | 34 s |
+| Deploy | `ExecuteChangeSet` | Succeeded | 1 min 36 s |
+| PostDeploy | `PackageExport` | Succeeded | 1 min 3 s |
+
+Build project phases: `SUBMITTED`, `QUEUED`, `PROVISIONING`, `DOWNLOAD_SOURCE`, `INSTALL`, `PRE_BUILD`, `BUILD`, `POST_BUILD`, `UPLOAD_ARTIFACTS`, `FINALIZING` all `SUCCEEDED`.
+
+Filtered Build lines (redacted). Every count equals the Local baseline, lint printed no problem, and every audit found 0 vulnerabilities:
+
+| Package | Suites | Tests |
+|---------|--------|-------|
+| repo-checks | 2 passed | 33 passed |
+| `auth-function` | 46 passed | 559 passed |
+| `read-function` | 202 passed | 2,411 passed |
+| `layers/tier-common` | 5 passed | 277 passed |
+| `cleanup-function` | 2 passed | 18 passed |
+| `doc-indexer` | 36 passed | 561 passed |
+| `s3-vectors-provisioner` | 2 passed | 36 passed |
+| `layers/doc-ai-common` | 12 passed | 247 passed |
+| `layers/search-common` | 3 passed | 40 passed |
+
+Deploy and PostDeploy:
+
+- `StackStatus` of `${APPLICATION_STACK_NAME}`: `UPDATE_COMPLETE`. Deploy action ended at 22:22:48Z (epoch milliseconds `1797200568106`, the start of the log scans).
+- PostDeploy phases all `SUCCEEDED`. Filtered lines: `[04-consolidate-and-deploy] INFO: Deployment complete. 22 file(s) synced to s3://${S3_STATIC_HOST_BUCKET}/test/public/`; `PASS S2.1 the stored key is accepted in X-API-Key`; `PASS S2.2 the stored key is accepted as a Bearer token`; `PASS S2.3 the stored key gets a higher rate limit than the public tier (limit 6000 against 50 for the public tier)`; `[05-verify-deployment] INFO: Outcome: passed`.
+
+### Stage checks
+
+| Check | Result |
+|-------|--------|
+| Unkeyed `server/discover` to `${MCP_ENDPOINT}` | `status=200 limit=50 remaining=49` (public tier, `remaining <= limit`) |
+| Unauthenticated `GET` of the profile route | `status=401`. See the note below: this is the origin guard's answer, not the route's |
+| Log scan, Read function, from the deploy time | 0 matches for `Runtime.ImportModuleError`, `Cannot find module`, `Rate limiter:` |
+| Log scan, Auth function, from the deploy time | 0 matches |
+| Q8, Read function (`MCP_*_RATE_*`) | all eight `None`: the code defaults apply (public 50 per 60 minutes, registered 100 per 60, paid 3000 per 1440, private 6000 per 1440) |
+| Q8, Auth function | public 50 per 60, registered 100 per 60, paid 3000 per 1440, private 6000 per 1440 (the template values; equal to the Read defaults) |
+
+Note on the profile check: this stage has origin protection on (the Auth function reads the origin secret at start, and `CACHE_DATA_INGRESS_SECRET_NAME` is set). The API base on the served profile page is the raw `execute-api` host, which the ingress guard (`utils/ingress-guard.js`) refuses with `401` before authentication and before the route is chosen. So the `401` shows that the Auth function started (it loads `utils/tier-common`, and with it `rate-window.js`, at module scope, so a missing layer module would have been a `Runtime.ImportModuleError` and a `5xx`), but it does not exercise `services/profile.js`. The Read function's keyed path was exercised by PostDeploy S2.1 to S2.3 and by the unkeyed request above.
+
+### Live check
+
+Result: **blocked** at step 7 (key regeneration). Cleanup completed. Nothing about the per-tier counts was measured live.
+
+| Step | Result |
+|------|--------|
+| 0 to 2 | Time 22:25 UTC (before 23:45), `AGENT_TEST_EMAIL ok`, run record created (git-ignored path, `0600`) |
+| 3 to 5 | agent user 1: signed up, `guard ok`, `confirmed`, `guard ok`, `verified` |
+| 6 | `signin ok` (SRP) |
+| 7 | `POST` of `mcp/auth/key/regenerate` with the ID token: `status=401`. This is Agent-credential request 1 of 5 |
+| 8 to 11 | Not run. The tier loop and the profile read need the key from step 7, and a second regenerate call would be a sixth Agent-credential request (Requirement 12.7) |
+| 12 | Cleanup: `guard ok`, `user gone`, `record gone`, run record removed. No Agent user and no Users record is left |
+
+Why it was blocked. The `401` is not from the token: checked locally, the token has three parts, a key ID, the stack's issuer, `token_use` `id`, about an hour to expiry, and `email` and `sub` claims (booleans only were printed). The Auth function's log for the span shows one `[RESPONSE] 401 ... POST:mcp/auth/key/regenerate` and no reason, because the controller does not log a rejection. The service layer cannot return `401` (only `422` or `500`). The remaining cause is the ingress guard: origin protection is on for this stage, the API base on the served page is the raw `execute-api` host, and the guard refuses a request without the CloudFront-added secret header with `401` ("Requests must use the service endpoint."). With no custom domain, `apply-settings.js` does not rewrite that host to the CloudFront domain, so the page's own calls would hit the same refusal. That last part is inferred from the code and was not tested in a browser.
+
+The plan's assumption that the profile page's API base is a usable route was wrong for this stage. This is not caused by this change. Per R11 a blocked Live check does not block `beta`.
+
+Extra reads for the diagnosis (all read-only and within Requirement 12.3): the Auth function's log events for the span, filtered by pattern and redacted (IP addresses, tokens, and keys are replaced; lines with the Agent address are withheld), and one local decode of the stored token.
 
 ## Beta stage
 
@@ -113,12 +182,16 @@ Run before the first push to `test`, in each package after `npm ci --include=dev
 1. **Command shapes.** The runbook functions of design.md R0 to R10 are wrapped in the function contract of [AGENT-DEPLOY.md](AGENT-DEPLOY.md), because Kiro approves a command only when every part matches an allow rule. Behavior, authority, and secret handling are unchanged.
 2. **A pre-existing intermittent failure, not caused by this change.** `read-function/tests/unit/utils/naming-validation-property.test.js` ("Property 15: S3 bucket round-trip with hyphenated components", Pattern 3) failed once in the first full `read-function` run and once in 40 reruns of that file alone (seed `-1585084864`, counterexample `["a-a","a","b","an"]`, `Expected: "pattern3"`, `Received: null`). It passed in six more reruns and in the next full run. It imports only `utils/naming-rules` and `utils/schema-validator`, which this change does not touch, and the file was last changed in `25f490a`. It could fail a Build stage at random; the plan allows one empty-commit re-run for a flake (task 13.6). Not fixed here (Requirement 23).
 3. **Wording.** `rate-window.js` and the property test describe the old window helper without naming it, so the checkpoint `grep` for `nextIntervalInMinutes` prints nothing.
+4. **The Live check was blocked on `test`** (Requirement 14, R11). See "Live check" under "Test stage". The cause is the stage's origin protection, not this change. The tier-change behavior was therefore verified by the local tests and the PostDeploy keyed checks, not live.
+5. **A PostDeploy log line was printed once in the session output.** The first read of the PostDeploy log printed the `VERIFY_REPORT` JSON line, which holds the stage names as separate fields that the redaction cannot join (Requirement 13.4 and 13.10 intend no Stage value to be printed). The line was not written to any file, commit, or this Record. The filter now skips `VERIFY_REPORT` lines. The redaction also now replaces any JWT, any API key, and any IPv4 address, whether or not its value is in the environment.
+6. **The unauthenticated profile check on `test` does not reach the route** (see the note under "Stage checks"). It was recorded as it printed (`401`) with that limit stated.
 
 ## Owner tasks
 
 - [ ] Push `dev`, `test`, or `beta` with the commands in this Record, if the sandbox refused `git push`; then let an agent resume at task 13.3 or 17.2. Reason: the agent is not allowed to push in that case.
 - [ ] Any request with `TEST_MCP_API_KEY` or `BETA_MCP_API_KEY`, if wanted. Reason: the agent never uses those keys (Requirement 12.7). Safe manual form: put the header and URL in a curl config read from stdin (`curl --config -`).
-- [ ] The Live check, only if the agent skipped it or Kiro's command guard blocked it, on a user the Owner controls, restored or removed afterwards. Reason: it needs a Cognito user and a Users record change.
+- [ ] The Live check (it was blocked on `test`, see "Live check"), on a user the Owner controls, restored or removed afterwards. Reason: it needs a Cognito user and a Users record change. The key and profile calls must reach the Auth function through the CloudFront distribution (origin protection refuses the raw `execute-api` host). Steps: sign in, `POST mcp/auth/key/regenerate`, then with the key: set the user's tier to `paid`, `private`, `paid` and send one `server/discover` after each. Expect `3000 2999`, `6000 5999`, `3000 2998` for `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
+- [ ] Check the profile page in a browser on `test` (outside this spec). Reason: with origin protection on and no custom domain, the page's API base is the raw `execute-api` host, which the ingress guard refuses with `401`. If the page cannot load a profile or regenerate a key, `apply-settings.js` needs to point the page at the CloudFront domain for such stages.
 - [ ] Remove any Agent user or Users record the agent could not remove, by index `n` (find it by the plus address in the Owner's mailbox). Reason: cleanup stops when the Guard fails.
 - [ ] Check the deployed rate-limit settings on prod (`lambda get-function-configuration` for the eight `MCP_*_RATE_*` keys on both functions). Reason: the agent makes no call against prod.
 - [ ] Promote to `main` and push `main` to GitHub. Reason: Requirement 12.2 forbids the agent from pushing `main` or the `github` remote.
