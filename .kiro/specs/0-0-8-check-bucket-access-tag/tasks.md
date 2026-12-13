@@ -258,7 +258,7 @@ Corrective commits use `fix <what>` after the prefix. Later Phase R updates use 
     - If R5 passed on every stage where it applies: switch the `63klabs` sentences in the component 5.3 documents to the post-R5 wording, run the Markdown check, and include them in the next commit
     - _Requirements: 14.6, 16.3_
 
-- [ ] 13. Record, changelog, and report
+- [x] 13. Record, changelog, and report
   - [x] 13.1 Complete the Record
     - Fill every section of `VERIFICATION.md` (component 8): SHAs, execution IDs, phase statuses, filtered lines, counts, P1 and B1 states, the `63klabs` baseline, the local gate and mutations, the task 1.4 list, the handed-off case dispositions, C17 and C20, R1 to R5 or "pending owner", the spin-off URLs, the corrective push count, deviations
     - Add the owner tasks of Requirement 29.1 as unchecked boxes with exact commands: pushes if refused; tagging each untagged bucket (full tag set, `s3control tag-resource` if ABAC is enabled), with the `63klabs` example; the seven-step `63klabs` grant from PLAN.md Section 6.7 (including the stop on a copied `Condition` with object-level keys, and the saved file as the restore point); grants on other cross-account buckets; prod's `AtlantisS3Buckets` and tags; the merge to `main` with its readiness signal; `gh` submission if refused; the optional keyed check; the `TODO.md` line
@@ -268,7 +268,7 @@ Corrective commits use `fix <what>` after the prefix. Later Phase R updates use 
     - Otherwise leave `CHANGELOG.md` unchanged, record why, and report it
     - Do not change a dated section, any intro text, or another spec's entry. Issue URLs only from `ISSUE-DRAFTS.md`
     - _Requirements: 16.1 to 16.7_
-  - [-] 13.3 Commit, push, and report
+  - [x] 13.3 Commit, push, and report
     - Tick the completed boxes in this file. Stage `VERIFICATION.md`, `CHANGELOG.md`, `tasks.md` (and any task 12.2 document edits) by path. Commit C7 through E2. `git push origin dev` only
     - Final report: what was proved, the phase statuses, the corrective push count, the open owner tasks, and a suggested `TODO.md` line for this spec
     - A later run that completes task 11 or 12 repeats tasks 13.1 to 13.3 (with the subject `record Phase R` or `record R5`), and updates the changelog `63klabs` sentence if R5 now passes

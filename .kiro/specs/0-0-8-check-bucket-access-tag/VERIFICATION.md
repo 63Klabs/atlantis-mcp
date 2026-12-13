@@ -11,16 +11,20 @@ Record of commits up to `823edb9f6391ec809c3f9e5eaf1b67cf111bfea1`, which is the
 | Local (tasks 1 to 6, 8) | Done | read-function 201 suites and 2400 tests, repo-checks 2 suites and 33 tests, lint passes; mutation checks M1 to M4 fail the expected tests; `sam validate --lint` shows the same two `W8001` warnings as before the change; C17 and C20 confirmed (see "Local") |
 | Phase T (`test`) | **Passed** | Verified test SHA `823edb9f6391ec809c3f9e5eaf1b67cf111bfea1`, execution `1612eabc-34d8-4f0a-b173-d0a6b6a3b0e2`, after 2 corrective pushes (see "Phase T") |
 | Phase B (`beta`) | **Passed** | Verified beta SHA `823edb9f6391ec809c3f9e5eaf1b67cf111bfea1` (the Verified test SHA), execution `e47765b4-69bf-4201-9145-d5fcdf6c3e64`; no rollback, `ReadLambdaErrorsAlarm` `OK` (see "Phase B") |
-| Phase R (R1 to R4, task 11) | **Pending owner** | The owner has not reported tagging any bucket. Not run on `test` or `beta`. Not a failure (Requirement 29.3) |
-| R5 (task 12) | **Pending owner** | The owner has not reported the `63klabs` tag-read grant. Not run. The documents keep the pre-R5 `63klabs` wording; `CHANGELOG.md` uses the "receive no `63klabs` content until its bucket policy grants `s3:GetBucketTagging`" sentence of design.md component 6 |
+| Phase R (R1 to R4, task 11) | **Passed** | Owner tagged `63klabs` at 19:30 UTC on 2026-12-13. R1, R3, R4 passed on `test` and `beta`: `allow-true=true`, `isPublic` kept, no deny or error lines, lists 66 / 4 / 20 items with `errors=0` and `partialData=false`, 3 requests per stage, no retries (see "Phase R") |
+| R5 (task 12) | **Not needed (not run)** | All stages including prod are in the same account as `63klabs`, so the `63klabs` bucket-policy grant is not needed (owner, 2026-12-13). No grant was reported, so Requirement 26 does not apply; it applies only if a grant is later reported. The documents keep the pre-R5 `63klabs` wording, and `CHANGELOG.md` keeps its sentence, which is conditional on a deployment in another account and is still accurate |
 | Spin-off issues | Filed | S1, S3, S4, S5 are issues #23 to #26 (see "Spin-off issues") |
 | Corrective push count | **2 of at most 3** | `0730574` and `823edb9`. The first push (`be3a269`) and the `beta` push are not corrective pushes |
 
-### What callers of `test` and `beta` see until the owner tags `63klabs`
+**Open item:** only the owner's merge to `main`, which the owner will do later.
+
+### What callers of `test` and `beta` saw until the owner tagged `63klabs`
+
+*Update, 2026-12-13: the owner tagged `63klabs` at 19:30 UTC and Phase R passed on both stages (all three unkeyed lists return items with no errors; see "Phase R"). The text below records what was observed before the tagging.*
 
 On both `test` and `beta` the only configured bucket is `63klabs` (`AtlantisS3Buckets` is empty, so the code default applies). It carries no `atlantis-mcp:Allow` tag (P1 and B1). The check is enforced, so the Read function skips `63klabs` with Reason `tag-missing`, and no bucket is left to serve.
 
-Observed on both stages, with no list cached: every unkeyed list call (`list_templates`, `list_starters`, `list_agent_assets`) returned HTTP 200 with JSON-RPC error `-32603`. **This affects callers of `test` and `beta` until the owner tags `63klabs` (owner task 2).** The result is outside the Requirement 22.1 table (the table names two list outcomes, and this is neither). It was recorded as expected, because it is the untagged-stage condition that Requirement 22 separates from failures, and it matches known limit 1 and issue [#26](https://github.com/63Klabs/atlantis-mcp/issues/26). It is not a Requirement 22.3 failure: HTTP status 200, no `Runtime.Unhandled`, `Task timed out`, `Runtime.ImportModuleError`, or `AccessDenied` in the log, and the `beta` alarm is `OK`.
+Observed on both stages, with no list cached: every unkeyed list call (`list_templates`, `list_starters`, `list_agent_assets`) returned HTTP 200 with JSON-RPC error `-32603`. **This affected callers of `test` and `beta` until the owner tagged `63klabs` (owner task 2, done).** The result is outside the Requirement 22.1 table (the table names two list outcomes, and this is neither). It was recorded as expected, because it is the untagged-stage condition that Requirement 22 separates from failures, and it matches known limit 1 and issue [#26](https://github.com/63Klabs/atlantis-mcp/issues/26). It is not a Requirement 22.3 failure: HTTP status 200, no `Runtime.Unhandled`, `Task timed out`, `Runtime.ImportModuleError`, or `AccessDenied` in the log, and the `beta` alarm is `OK`.
 
 A failed list is cached. After the owner tags the bucket, a stage whose failure is cached keeps returning the failure until that entry expires: up to 1 hour with the production profile lifetime (`beta`), 60 s otherwise (`test`). BR1 measured this for the templates list only. Production has not received this change (nothing was pushed to `main`). It behaves the same way once released, if a configured bucket is untagged.
 
@@ -65,7 +69,7 @@ Not committed when this was written: this Record (committed by task 13.3), the `
 
 ### Open owner tasks
 
-The unchecked tasks are in "Owner tasks" at the end of this Record: pushes if refused; tag each untagged bucket (`63klabs`); report the tagging; the `63klabs` tag-read grant (seven steps); grants on other cross-account buckets; prod's `AtlantisS3Buckets` and tags; the merge to `main` with its readiness signal; `gh` submission if refused; the optional keyed check; the `TODO.md` line. Tagging and the `63klabs` grant gate Phase R and R5.
+The tasks are in "Owner tasks" at the end of this Record. Done: tagging `63klabs` and reporting it (19:30 UTC on 2026-12-13), prod's `AtlantisS3Buckets` and tags (owner reported), and the `TODO.md` line (committed with this update). Not needed because all stages including prod are in the same account as `63klabs`: the `63klabs` tag-read grant (seven steps) and grants on other cross-account buckets. Still open: the owner's merge to `main`, plus the optional keyed check and the push and `gh` fallbacks that apply only if a step is refused.
 
 ## Local
 
@@ -745,9 +749,18 @@ The agent's deploy work is finished; Phase R and R5 wait for the owner to tag th
 
 ## Phase R
 
-**Phase R pending owner.** Task 11.1 did not run R1 to R4 on either stage, because the owner has not reported tagging any bucket. No AWS call, no MCP request, no stage file, no push, no commit, and no staging was made for this task. The only file written is this Record. Phase R is not a failure and does not block task 13 (Requirement 29.3).
+**Phase R passed on `test` and `beta`.** The owner tagged `63klabs` with `atlantis-mcp:Allow=true` at 19:30 UTC on 2026-12-13 (one tagging covers both stages). Task 11.1 ran R1, R3, and R4 on each stage on 2026-12-13 after 20:32 UTC, which is past the tagging time plus the Tag TTL on both stages (R2: 60 s on `test`, 300 s on `beta`). `names_check` printed `names check done` with no `NEW NAME` line. Only read-only AWS calls and unkeyed MCP requests were made. No push, commit, staging, tag change, or policy change was made. The only file changed is this Record.
 
-### What the owner must do and report before Phase R can run
+**R5 not run: no grant reported; same account, the role's identity policy (proved by `iam_check` on both stages) grants the tag read; Requirement 26 applies only if a grant is later reported.**
+
+| Stage | R1 `63klabs` tags | R3 matches (7 patterns) | R4 requests | R4 results | Result |
+|-------|-------------------|-------------------------|-------------|------------|--------|
+| `test` | `allow-present=true allow-true=true isPublic-present=true` | 0 on every pattern, no Reason code | 3 (no retry) | templates 66, starters 4, agent assets 20; `errors=0`, `partialData=false` | Passed |
+| `beta` | `allow-present=true allow-true=true isPublic-present=true` | 0 on every pattern, no Reason code | 3 (no retry) | templates 66, starters 4, agent assets 20; `errors=0`, `partialData=false` | Passed |
+
+Requirement 25 cases that passed on both stages: R1 (every configured bucket has `allow-true=true`, `63klabs` kept `isPublic`), R3 (no deny line, no DAO warning, no `AccessDenied`, no timeout or runtime error since the tagging time plus the Tag TTL), and R4 (each list has `items` above 0, `errors=0`, `partialData=false`, `status=200`, `isError=false`). R2 was satisfied by elapsed time. No other bucket is configured, so there was no cross-account `access-denied` case.
+
+### What the owner had to do and report before Phase R could run (historical)
 
 1. **Tag every configured bucket that is still untagged.** Give each one the full tag set it needs: every existing tag, plus `atlantis-mcp:Allow=true` (`put-bucket-tagging` replaces the whole tag set). Optionally add `atlantis-mcp:IndexPriority`. The exact commands are in "Owner tasks" below.
 2. **Report to the agent**, per stage: which buckets were tagged, and the tagging time (UTC). The agent needs the time for R2 (wait the Tag TTL: 60 s on `test`, 300 s on `beta`) and R3 (`logs_check <tagging time + TTL ms>`).
@@ -762,9 +775,9 @@ The agent's deploy work is finished; Phase R and R5 wait for the owner to tag th
 
 `63klabs` is public (`IsPublic` True) and is not owned by this repository, so changing its tags is an owner task. The tag set is on the bucket, not per stage, so one tagging action covers both stages. The B1 and P1 baselines record the bucket owner as the same account as each stage. Until the tag exists, both stages return `tag-missing` for `63klabs` (see the P9 results above). No bucket other than `63klabs` is configured on either stage, so no cross-account bucket-policy grant other than the R5 grant is expected from Phase R.
 
-### Resume instruction
+### Procedure followed (E12)
 
-Resume task 11.1 per stage after the owner reports; then run E12 with that stage's prefix.
+Task 11.1 ran this procedure per stage; then it ran E12 with that stage's prefix.
 
 For each reported stage, in this order, each command with the Clean-stage prefix for that stage only (design.md E12, Requirement 25):
 
@@ -779,17 +792,23 @@ Then repeat tasks 13.1 to 13.3 with the commit subject `record Phase R`.
 
 ### test (R1 to R4)
 
-Pending owner. Not run.
+- R1: `63klabs tags: allow-present=true allow-true=true priority-present=false isPublic-present=true`.
+- R3 (`logs_check` from 2026-12-13 19:31:00 UTC, the tagging time plus 60 s): count 0 for `does not have atlantis-mcp:Allow=true tag`, `Bucket access tag check denied`, `Extending cache expires`, `AccessDenied`, `Task timed out`, `Runtime.Unhandled`, and `Runtime.ImportModuleError`. No Reason code.
+- R4 (3 requests, 0 retries, unkeyed): `list_templates` `status=200 items=66 errors=0 partialData=false isError=false`; `list_starters` `items=4 errors=0 partialData=false isError=false`; `list_agent_assets` `items=20 errors=0 partialData=false isError=false`.
+- Result: passed.
 
 ### beta (R1 to R4)
 
-Pending owner. Not run.
+- R1: `63klabs tags: allow-present=true allow-true=true priority-present=false isPublic-present=true`.
+- R3 (`logs_check` from 2026-12-13 19:35:00 UTC, the tagging time plus 300 s): count 0 for the same seven patterns. No Reason code.
+- R4 (3 requests, 0 retries, unkeyed): `list_templates` `status=200 items=66 errors=0 partialData=false isError=false`; `list_starters` `items=4 errors=0 partialData=false isError=false`; `list_agent_assets` `items=20 errors=0 partialData=false isError=false`. The earlier `-32603` failure entries had expired, so no wait was needed.
+- Result: passed.
 
 ### R5 (policy shape, identity side, from the stage, case analysis per stage)
 
-**R5 pending owner.** Task 12.1 did not run R5 on either stage, because the owner has not reported granting the `63klabs` tag read (`s3:GetBucketTagging`), and Phase R (task 11) is itself pending owner. No `policy_r5`, `simulate-principal-policy`, `logs_check`, or other AWS call ran. No MCP request, stage file, push, commit, or staging was made, and no bucket policy or tag was changed. Phase R5 is not a failure and does not block task 13 (Requirement 29.3). The baseline hash directory was not deleted, because the later R5 run needs it.
+**R5 not needed (not run), updated 2026-12-13.** The owner confirmed that prod is in the same account as `63klabs` and that prod's buckets are tagged and checked, and the P1 and B1 baselines record `test` and `beta` in that account too. All stages incl. prod are in the same account as `63klabs`, so the `63klabs` bucket-policy grant is not needed for any stage. R5 stays "not run", and Requirement 26 applies only if a grant is later reported. The rest of this section is the plan as written when R5 was pending, kept for that case. Task 12.1 did not run R5 on either stage, because no grant was reported. No `policy_r5`, `simulate-principal-policy`, `logs_check`, or other AWS call ran. No MCP request, stage file, push, commit, or staging was made, and no bucket policy or tag was changed. Phase R5 is not a failure and does not block task 13 (Requirement 29.3). The baseline hash directory was not deleted, because the later R5 run needs it.
 
-**Resume instruction.** Resume task 12.1 per stage after the owner reports the grant, with that stage's prefix, using the P1/B1 numbers recorded in task 1.5; the baseline hash directory is kept until then. After the grant time plus the Tag TTL (60 s on `test`, 300 s on `beta`), also run `logs_check` and reuse the R4 results from task 11. Delete the baseline hash directory only after R5 completes on both stages (design.md E13).
+**Resume instruction (only if a grant is later reported).** Resume task 12.1 per stage after the owner reports the grant, with that stage's prefix, using the P1/B1 numbers recorded in task 1.5; the baseline hash directory is kept until then. After the grant time plus the Tag TTL (60 s on `test`, 300 s on `beta`), also run `logs_check` and reuse the R4 results from task 11. Delete the baseline hash directory only after R5 completes on both stages (design.md E13).
 
 **Baseline numbers R5 needs** (from "Stage baselines" above: P1 for `test`, B1 for `beta`):
 
@@ -806,7 +825,7 @@ Both baselines have `tag-read-granted=false` and a readable policy, so each has 
 
 ### Task 12.2 (wording after R5)
 
-**Not applied. R5 pending owner (task 12.1), so the wording stays pre-R5.** The condition "R5 passed on every stage where it applies" is not met: R5 did not run. No document, stage file, AWS call, push, commit, or staging was made by this task (Requirements 14.6, 16.3).
+**Not applied. R5 is not needed (task 12.1 did not run), so the wording stays pre-R5.** The condition "R5 passed on every stage where it applies" is not met: R5 did not run, and the pre-R5 sentence is conditional on a deployment in another account, so it stays accurate. No document, stage file, AWS call, push, commit, or staging was made by this task (Requirements 14.6, 16.3).
 
 Confirmed by reading, on `dev` at `823edb9`: `git diff --stat be3a269 HEAD` (C6 to HEAD) lists only three test files (`auth-function/tests/property/cognito-env-var.property.test.js`, `auth-function/tests/unit/xray-template-config.test.js`, `read-function/tests/unit/services/templates-brown-out-cache-data.test.js`, from the two corrective commits). No `.md` or `.yml` file changed since C6. `git diff --cached` is empty; the only uncommitted change is `tasks.md`. `CHANGELOG.md` has no `63klabs` sentence yet (task 13.2 writes it).
 
@@ -843,7 +862,7 @@ Task 7.2: `gh auth status` succeeded. `submit_draft` (E14) ran once per draft in
 - Task 9.1 (before the push): `names_check` printed `names check done`, no `NEW NAME` line. No name added. See "Phase T: before the push (task 9.1)".
 - Corrective pushes (task 9.5), before each `dev` and `dev:test` push: `names_check` printed `names check done`, no `NEW NAME` line. No name added.
 - Task 10.1 (before the `beta` push): `names_check` printed `names check done`, no `NEW NAME` line. No name added.
-- Phase R and R5 did not run, so no check ran at their start. `names_check` runs first when Phase R is resumed (see "Phase R").
+- Task 11.1 (Phase R): `names_check` printed `names check done`, no `NEW NAME` line. No name added. R5 did not run, so no check ran for it.
 
 ## Deviations
 
@@ -896,6 +915,10 @@ Run on 2026-12-13 on `dev`. Task 13.2 edited only `CHANGELOG.md` (10 added lines
 
 `grep -n '^## v' CHANGELOG.md`: the newest heading is `## v0.0.8 (unreleased)` at line 8. It is the only `(unreleased)` heading (`grep -c unreleased` counts 1 line). The next heading is `## v0.0.7 (2026-11-12)`. The condition of task 13.2 holds, so the entries were added. No entry for this spec existed under `(unreleased)` before (`grep` for the spec name found no match), so nothing was merged or duplicated.
 
+### Version lookup repeated for `record Phase R` (2026-12-13)
+
+Task 13.3 reread the top of `CHANGELOG.md`: the newest version heading is still `## v0.0.8 (unreleased)` (line 8), and it is the only `(unreleased)` heading. `CHANGELOG.md` was not changed in this run. Its `63klabs` sentence is conditional on a deployment in another account, so it stays accurate now that no stage needs the grant.
+
 ### Entries added
 
 | Category | Entry | Notes |
@@ -927,7 +950,7 @@ Run on 2026-12-13 on `dev`. Task 13.2 edited only `CHANGELOG.md` (10 added lines
 
 **Owner only.** Agents must not run any command in this section. Run each with the credentials of the account that owns the resource it changes. Keep every saved file outside the repository, and write no stage-file value, account ID, or stage resource name into this Record. A task that is not done does not block `tasks.md` (Requirement 29.3). Tasks 2 to 4 gate Phase R and R5.
 
-- [ ] **1. Push `dev` if the sandbox refuses `git push`** (design.md E5). No push of this spec was refused so far. The commits of task 13 (CHANGELOG, documents, this Record) go to `dev` only; `origin/test` and `origin/beta` stay at `823edb9`. If the agent leaves them unpushed:
+- [ ] **1. Push `dev` if the sandbox refuses `git push`** (design.md E5). Only needed if the agent leaves commits unpushed; no push of this spec was refused so far. The commits of task 13 (CHANGELOG, documents, this Record) go to `dev` only; `origin/test` and `origin/beta` stay at `823edb9`. If the agent leaves them unpushed:
 
   ```bash
   git fetch origin
@@ -937,7 +960,7 @@ Run on 2026-12-13 on `dev`. Task 13.2 edited only `CHANGELOG.md` (10 added lines
 
   A rejected push means someone else moved `origin/dev`: do not force-push, do not pull blindly, and report it to the agent.
 
-- [ ] **2. Tag every configured bucket that P1 or B1 listed as untagged** (Phase R, Requirement 29.1). On both `test` and `beta` that is `63klabs`; one tagging covers both stages. **Until it is tagged, callers of `test` and `beta` get JSON-RPC error `-32603` on every list call** (see the Summary). `put-bucket-tagging` replaces the whole tag set, so read the current tags first and write every existing tag plus `atlantis-mcp:Allow=true`. For `63klabs`, keep `isPublic` with its current value.
+- [x] **2. Tag every configured bucket that P1 or B1 listed as untagged** (Phase R, Requirement 29.1). **Done by the owner at 19:30 UTC on 2026-12-13.** On both `test` and `beta` that was `63klabs`; one tagging covers both stages. Until it was tagged, callers of `test` and `beta` got JSON-RPC error `-32603` on every list call (see the Summary). The commands below are kept for any other untagged bucket. `put-bucket-tagging` replaces the whole tag set, so read the current tags first and write every existing tag plus `atlantis-mcp:Allow=true`. For `63klabs`, keep `isPublic` with its current value.
 
   ```bash
   # Read the current tag set first; put-bucket-tagging replaces all tags
@@ -961,9 +984,9 @@ Run on 2026-12-13 on `dev`. Task 13.2 edited only `CHANGELOG.md` (10 added lines
 
   Another configured bucket that is untagged (none on `test` or `beta` today) gets the same two commands with its own name and its own existing tags.
 
-- [ ] **3. Tell the agent what you tagged, and when** (Phase R, Requirement 25.1): the stage or stages (`test`, `beta`, or both), the bucket names, and the tagging time in UTC; and whether the `63klabs` tag-read grant (task 4) was added, and when. The agent then resumes task 11.1 per stage ("resume task 11.1 per stage after the owner reports; then run E12 with that stage's prefix"), waits the Tag TTL (60 s on `test`, 300 s on `beta`), runs R1 to R4, and repeats tasks 13.1 to 13.3 with the commit subject `record Phase R`. Until you report, Phase R stays "pending owner". A failed list that is cached stays failed until its entry expires (up to 1 hour on `beta`), so R4 may need a retry after one Service cache lifetime.
+- [x] **3. Tell the agent what you tagged, and when** (Phase R, Requirement 25.1). **Done: the owner reported the tagging (`63klabs`, 19:30 UTC on 2026-12-13, both stages), and Phase R passed on `test` and `beta`.** The original request: the stage or stages (`test`, `beta`, or both), the bucket names, and the tagging time in UTC; and whether the `63klabs` tag-read grant (task 4) was added, and when. The agent then resumes task 11.1 per stage ("resume task 11.1 per stage after the owner reports; then run E12 with that stage's prefix"), waits the Tag TTL (60 s on `test`, 300 s on `beta`), runs R1 to R4, and repeats tasks 13.1 to 13.3 with the commit subject `record Phase R`. Until you report, Phase R stays "pending owner". A failed list that is cached stays failed until its entry expires (up to 1 hour on `beta`), so R4 may need a retry after one Service cache lifetime.
 
-- [ ] **4. Grant `s3:GetBucketTagging` on `63klabs` before release** (design.md E13, PLAN.md Section 6.7, D16). The bucket policy belongs to the bucket owner, and agents make no bucket policy writes. Use credentials for the account that owns `63klabs`. Both stages record `63klabs` as the same account as the stage (P1, B1), so the stage checks prove the Read role's identity policy and `policy_r5` step 1 is the only check of this grant; the grant still matters for deployments in other accounts.
+- [ ] **4. Grant `s3:GetBucketTagging` on `63klabs` before release. Not needed: all stages incl. prod are in the same account as `63klabs`** (owner, 2026-12-13). R5 stays "not run". Keep the steps below only for the case that a deployment in another account needs the grant (design.md E13, PLAN.md Section 6.7, D16). The bucket policy belongs to the bucket owner, and agents make no bucket policy writes. Use credentials for the account that owns `63klabs`. Both stages record `63klabs` as the same account as the stage (P1, B1), so the stage checks prove the Read role's identity policy and `policy_r5` step 1 is the only check of this grant; the grant still matters for deployments in other accounts.
 
   1. **Read the current policy first, and keep it.** The saved file is the restore point.
 
@@ -1004,11 +1027,11 @@ Run on 2026-12-13 on `dev`. Task 13.2 edited only `CHANGELOG.md` (10 added lines
      If S3 Block Public Access rejects the call, stop and tell the agent. Do not turn Block Public Access off for this change. To undo, run the same command with `~/63klabs-policy-before.json`.
   7. **Tell the agent the time**, so it runs R5 on `test` and `beta` (task 12.1, `policy_r5 1 1 True` per stage, baseline numbers in "R5" above). If R5 passes on both stages, the pre-R5 `63klabs` sentence in the four documents is replaced (see "Task 12.2") and the `CHANGELOG.md` sentence is updated by the `record R5` run of tasks 13.1 to 13.3.
 
-- [ ] **5. Grant the tag read on any other configured bucket in another account** (Phase R R3, Requirement 25.7, PLAN.md Section 6.7). Needed only if a configured bucket other than `63klabs` is in another account than the stage and R3 shows `access-denied` for it. Its owner follows the seven steps of task 4 with that bucket's name: add `s3:GetBucketTagging` on the bucket ARN (no `/*`) for that stage's Read role, mirroring the principals of its object-read statements. None is configured on `test` or `beta` today.
+- [ ] **5. Grant the tag read on any other configured bucket in another account. Not needed: all stages incl. prod are in the same account as `63klabs`, and no other bucket is configured** (Phase R R3, Requirement 25.7, PLAN.md Section 6.7). It would be needed only if a configured bucket other than `63klabs` is in another account than the stage and R3 shows `access-denied` for it. Its owner follows the seven steps of task 4 with that bucket's name: add `s3:GetBucketTagging` on the bucket ARN (no `/*`) for that stage's Read role, mirroring the principals of its object-read statements. None is configured on `test` or `beta` today.
 
-- [ ] **6. Check prod's `AtlantisS3Buckets` and tag prod's buckets before the release** (PLAN.md Section 6.7). Agents have no prod access. Read the value in the SAM configuration repository for the prod stage. An empty value means `63klabs`. Tag each bucket in it the same way as in task 2 (read tags, write the full set plus `atlantis-mcp:Allow=true`), and take care of the grant of task 4 or task 5 for any bucket in another account than prod. A prod bucket left untagged is skipped, and prod returns the same list failure as `test` and `beta` once released.
+- [x] **6. Check prod's `AtlantisS3Buckets` and tag prod's buckets before the release** (PLAN.md Section 6.7). **Done: the owner reported that prod is in the same account as `63klabs` and that prod's buckets are tagged and checked.** Agents have no prod access and did not verify it. Read the value in the SAM configuration repository for the prod stage. An empty value means `63klabs`. Tag each bucket in it the same way as in task 2 (read tags, write the full set plus `atlantis-mcp:Allow=true`), and take care of the grant of task 4 or task 5 for any bucket in another account than prod. A prod bucket left untagged is skipped, and prod returns the same list failure as `test` and `beta` once released.
 
-- [ ] **7. Merge to `main` when the release is ready**, outside this spec (merge sequence `dev` to `test` to `beta` to `main`, AGENTS.md section 4.1; agents never push `main`). Readiness signal: R1 to R5 pass on `test` and `beta`, prod's buckets are tagged (task 6), and the `63klabs` grant is in place (task 4). At the time of this Record, Phase R and R5 are pending owner, so the signal is not met. Before merging, read the Record again (`git log --format='%h %s' origin/main..origin/beta` shows what the merge carries).
+- [ ] **7. Merge to `main` when the release is ready**, outside this spec (merge sequence `dev` to `test` to `beta` to `main`, AGENTS.md section 4.1; agents never push `main`). Readiness signal: R1 to R4 pass on `test` and `beta` (met, 2026-12-13), prod's buckets are tagged (task 6, owner reported done), and no `63klabs` grant is needed (task 4, not needed: all stages incl. prod are in the same account as `63klabs`). The signal is met; the merge is the owner's, later. Before merging, read the Record again (`git log --format='%h %s' origin/main..origin/beta` shows what the merge carries).
 
 - [ ] **8. Submit the spin-off issues if `gh` failed or was refused.** Not needed now: S1, S3, S4, and S5 were filed as issues #23 to #26 (see "Spin-off issues"). If an issue has to be filed again, copy the draft's title and body from `ISSUE-DRAFTS.md` to a file outside the repository and run, once per draft:
 
@@ -1025,7 +1048,7 @@ Run on 2026-12-13 on `dev`. Task 13.2 edited only `CHANGELOG.md` (10 added lines
     --data '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_templates","arguments":{}}}' "${MCP_ENDPOINT}"
   ```
 
-- [ ] **10. Update the `TODO.md` line for this spec** (the agent does not edit `TODO.md`, which holds your uncommitted edits). Suggested wording for the `check-bucket-access-tag` line under `0-0-8`: "enforced on `test` and `beta` at `823edb9` (verified; `63klabs` untagged, so lists fail until tagged); open: tag `63klabs`, `63klabs` tag-read grant, prod buckets, merge to `main`". Tick the box when the tag, the grant, and prod's buckets are done.
+- [x] **10. Update the `TODO.md` line for this spec.** Done in the `add the agent deployment notes and update TODO` commit, at the owner's request (this overrides the spec rule that keeps `TODO.md` out of commits for this run). The line says Phase R passed on `test` and `beta`, prod is in the same account with tagged buckets, the `63klabs` grant is not needed, and the only open item is the merge to `main`.
 
 
 ## Final report
@@ -1039,6 +1062,7 @@ Written by task 13.3 on 2026-12-13, before commit C7. No stage-file value, accou
 - **The check is enforced.** On both stages the log shows `63klabs (reason: tag-missing)`, which equals the P1 and B1 expected Reason code, with the DAO warning logged. `AccessDenied`, `Task timed out`, `Runtime.Unhandled`, and `Runtime.ImportModuleError` count 0.
 - **No rollback.** `beta_extras` reports `rollback-events=0` and `ReadLambdaErrorsAlarm` is `OK`.
 - **Limits C17 and C20 are confirmed** by the real cache-data test (BR1 to BR3), and the spin-off issues are filed (#23 to #26).
+- **Phase R passed on `test` and `beta`** after the owner tagged `63klabs` (19:30 UTC on 2026-12-13): `allow-true=true`, `isPublic` kept, no deny or error lines, and the three unkeyed lists return 66, 4, and 20 items with `errors=0` and `partialData=false`.
 
 ### Phase statuses
 
@@ -1047,8 +1071,10 @@ Written by task 13.3 on 2026-12-13, before commit C7. No stage-file value, accou
 | Local gate and mutations | Done |
 | Phase T (`test`) | **Passed** |
 | Phase B (`beta`) | **Passed** |
-| Phase R (R1 to R4) | **Pending owner** |
-| R5 | **Pending owner** |
+| Phase R (R1 to R4) | **Passed** on `test` and `beta` (all three unkeyed lists return items with `errors=0`) |
+| R5 | **Not needed (not run)**: all stages incl. prod are in the same account as `63klabs`; Requirement 26 applies only if a grant is later reported |
+
+The open item is the owner's merge to `main`.
 
 ### Corrective push count
 
@@ -1056,20 +1082,30 @@ Written by task 13.3 on 2026-12-13, before commit C7. No stage-file value, accou
 
 ### Open owner tasks
 
-All are in "Owner tasks" above, all unchecked:
+All are in "Owner tasks" above.
 
-1. Push `dev` if the sandbox refuses it.
-2. Tag `63klabs` with `atlantis-mcp:Allow=true`, keeping `isPublic`.
-3. Report the tagging stage, bucket, and time, so Phase R can run.
-4. Add the `63klabs` `s3:GetBucketTagging` grant (seven steps), so R5 can run.
-5. Grant the tag read on any other cross-account bucket (none configured).
-6. Check and tag prod's buckets.
-7. Merge to `main` when ready.
-8. Submit the spin-off issues if `gh` fails (not needed now).
-9. Optional keyed `tools/call` check.
-10. Update the `TODO.md` line.
+Done:
 
-### Impact until `63klabs` is tagged
+- Task 2: `63klabs` tagged with `atlantis-mcp:Allow=true` (19:30 UTC on 2026-12-13).
+- Task 3: tagging reported; Phase R passed.
+- Task 6: prod's `AtlantisS3Buckets` and tags (owner reported done; not verified by an agent).
+- Task 10: the `TODO.md` line (committed with this update).
+
+Not needed (all stages incl. prod are in the same account as `63klabs`):
+
+- Task 4: the `63klabs` `s3:GetBucketTagging` grant.
+- Task 5: grants on other cross-account buckets (none configured).
+
+Still open:
+
+- Task 7: the owner's merge to `main`, later.
+- Task 1: push `dev` if the sandbox refuses it (only if a push is refused).
+- Task 8: submit the spin-off issues if `gh` fails (not needed; #23 to #26 are filed).
+- Task 9: optional keyed `tools/call` check.
+
+### Impact until `63klabs` was tagged
+
+*Resolved on 2026-12-13: `63klabs` is tagged and all three unkeyed lists return items on `test` and `beta`. The text below describes the state before the tagging, and the same behavior applies to any configured bucket that is untagged.*
 
 On both `test` and `beta` every unkeyed list call (`list_templates`, `list_starters`, `list_agent_assets`) returns HTTP 200 with JSON-RPC error `-32603`, because the only configured bucket is untagged and no list is cached. A failed list is cached: after the owner tags the bucket, a cached failure persists until its entry expires (up to 1 hour on `beta`, 60 s on `test`). A previous cached result is kept and extended by 1 hour on each failed refresh, so stale content, including the untagged bucket's items, can stay visible. Both limits were tested for the templates list only and are tracked in issue #26. Production has not received this change.
 
@@ -1079,8 +1115,8 @@ The `-32603` result on the three unkeyed list calls, seen once on `test` and onc
 
 ### Suggested `TODO.md` line
 
-`check-bucket-access-tag`: enforced on `test` and `beta` at `823edb9` (verified; `63klabs` untagged, so lists fail until tagged); open: tag `63klabs`, `63klabs` tag-read grant, prod buckets, merge to `main`.
+`check-bucket-access-tag`: built, deployed, and checked on `test` and `beta` at `823edb9`. Phase R passed on both after `63klabs` was tagged (all three lists return items). Prod is in the same account, its buckets are tagged, and the `63klabs` tag-read grant is not needed. The only open item is the merge to `main`. This line is now in `TODO.md`.
 
 ### Commits and tasks.md ticks
 
-This Record, `CHANGELOG.md`, and `tasks.md` are committed as C7; the design and documents sync is a separate commit before it. The ticks of task 13.3 and parent task 13 are made in the working tree after the push succeeds, so they are not in C7. They are committed with the next record update (`record Phase R` or `record R5`).
+This Record, `CHANGELOG.md`, and `tasks.md` were committed as C7 (`7f066ec`); the design and documents sync is a separate commit before it (`f012ec7`). The ticks of task 13.3 and parent task 13 were made in the working tree after C7. The `record Phase R` commit carries them together with this Record update. The agent deployment notes (`AGENT-DEPLOY.md`) and the `TODO.md` line go in a second commit, at the owner's request. `CHANGELOG.md` was not changed in this run.
