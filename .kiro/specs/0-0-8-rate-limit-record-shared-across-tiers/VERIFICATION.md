@@ -197,6 +197,14 @@ Timing (UTC, from the action list): Source 22:34:00; Build 22:34:04 to 22:38:41 
 The old and new Read code ran together for about 28 minutes of the shift, so a client's requests could count against either key during it (the planned one-time reset, Q6). No alarm moved.
 
 
+## Final state
+
+- `test` and `beta`: both at the Verified SHA `7901033cfc6940186884e2b3a6ceffd2c88beb1f`, deployed, and checked as recorded above.
+- `dev`: the Verified SHA plus documentation-only commits (this Record and the `CHANGELOG.md` entry). They were not merged into `test` or `beta`; they ride along with the next promotion.
+- `main` and the `github` remote: untouched (`main` is at `4db76a2`). Promotion is an Owner task.
+- Changelog: one entry under `### Fixed` in `## v0.0.8 (unreleased)`, added after repeating the version lookup (one `(unreleased)` heading). The spec link points to this directory; no issue link was added, and the spin-off issue is not linked.
+- Agent users: none left. The Run record and the runbook directory were deleted.
+
 ## Deviations
 
 1. **Command shapes.** The runbook functions of design.md R0 to R10 are wrapped in the function contract of [AGENT-DEPLOY.md](AGENT-DEPLOY.md), because Kiro approves a command only when every part matches an allow rule. Behavior, authority, and secret handling are unchanged.
