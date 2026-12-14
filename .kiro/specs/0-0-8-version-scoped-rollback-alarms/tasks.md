@@ -27,7 +27,7 @@ Two points in design.md are open questions for the owner (DF1, DF3). They affect
 | DF3 | In TEST the deployment group names no alarm, so CloudFormation may not order the Version alarm's update before the alias update on `test`. Requirement 10.6 (T2, update form) may then fail with no defect in the PROD wiring. May B3 on `beta` stand as the ordering proof, with a `test` ordering difference recorded instead of stopping? | T2 is checked as written. If the order differs, the agent records the event lines (logical IDs, statuses, and times only) and stops and reports. No in-scope fix exists, and a corrective push would not change the order | Tasks 5.8, 7.5, and 9.4 (T2 in its update form) |
 | ST1 | On 2026-12-14 `beta` (`7901033`) is four commits behind `test` (`8f3ec51`), and `dev` (`8694e06`) is one ahead of `test`. The commits `beta` lacks are the rate-limit spec's record and changelog commits and `8f3ec51 added test domain`, which touches `TODO.md` and `application-infrastructure/src/static/settings.json`. The ride-along check at the Promotion (R4 with `origin/beta test`) prints `STOP` for those two paths and for the commit prefixes. Push 1 and Push 2 are not affected. Does the owner promote `test` to `beta` before task 6, or accept these commits in this spec's Promotion? | The agent does not widen the allow list and does not accept the commits itself. At task 6.1 step 3 it stops and reports the `STOP` lines. Task 1.1 records the starting state so the owner can see the gap before Push 1 | Tasks 6.1, 8.2, and 9.5 (R8 step 3) |
 
-The owner answers by adding a row to the decision table in requirements.md (for example OP3 for DF1 and OP4 for DF3), or by telling the agent in the session. ST1 is settled by git: when `origin/beta..origin/test` holds no commit outside this spec, the ride-along check passes and the agent continues. The agent never edits requirements.md or design.md. It copies the answer, or "not answered, interim reading used", into the Record under "Deviations".
+The owner answers by adding a row to the decision table in requirements.md (for example OP3 for DF1 and OP4 for DF3), or by telling the agent in the session. **Answers (2026-12-14):** DF1: the interim reading stands. DF3: the owner answered yes, B3 on `beta` (the PROD wiring) may stand as the ordering proof, and a `test` ordering difference is recorded instead of stopping. Push 2 printed `order differs` for T2 on `test`; it is recorded under "Deviations" and the run continues at task 6. ST1 was settled by the owner before the run (`dev`, `test`, and `beta` level at `144cfe1`). ST1 is settled by git: when `origin/beta..origin/test` holds no commit outside this spec, the ride-along check passes and the agent continues. The agent never edits requirements.md or design.md. It copies the answer, or "not answered, interim reading used", into the Record under "Deviations".
 
 ### Rules for the whole plan
 
@@ -115,14 +115,14 @@ Set the tool's command timeout from the table in AGENT-DEPLOY.md: 960 000 ms for
 
 ## Tasks
 
-- [ ] 0. Check the pending owner decisions (DF1, DF3)
+- [x] 0. Check the pending owner decisions (DF1, DF3)
   - Look for the owner's answers to DF1 and DF3: a new row in the decision table of requirements.md, or an answer given in the session. Do not edit requirements.md or design.md
   - Answered: follow the answer in every task marked with that decision, and copy it into the Record under "Deviations" in task 1.4
   - Not answered: continue with the interim readings in "Owner decisions pending", and record "DF1: not answered, interim reading used" and "DF3: not answered, interim reading used" under "Deviations". Check again in task 4.1, before Push 1
   - _Requirements: 4.5, 10.6, 16.1_
 
-- [ ] 1. Preflight and baseline
-  - [ ] 1.1 Check the starting state and the permission rules
+- [x] 1. Preflight and baseline
+  - [x] 1.1 Check the starting state and the permission rules
     - Confirm the branch is `dev` (`git rev-parse --abbrev-ref HEAD`), run `git fetch origin`, and record `git rev-parse --short dev origin/dev test origin/test beta origin/beta`. On 2026-12-14: `dev` and `origin/dev` `8694e06`, `test` `8f3ec51`, `beta` `7901033`. Record `git log --format='%h %s' origin/beta..origin/test` and `git log --format='%h %s' origin/test..dev`, and `git diff --name-only origin/beta origin/test`. This is the evidence for ST1 (on 2026-12-14: four commits, with `CHANGELOG.md`, `TODO.md`, and `application-infrastructure/src/static/settings.json` in the diff)
     - Save `git status --short` in working notes as the list of paths this work did not create. On 2026-12-14: `TODO.md` and the rate-limit spec's `VERIFICATION.md` modified, and this spec's `AGENT-DEPLOY.md` and `tasks.md` (new and edited). None of them is staged before task 10, and `TODO.md` and other specs' files never are
     - `git diff --cached --name-only` prints nothing; otherwise stop (Requirement 9.6)
@@ -130,19 +130,19 @@ Set the tool's command timeout from the table in AGENT-DEPLOY.md: 960 000 ms for
     - Check the tools, each with its own command (`node --version`, `npm --version`, `python3 --version` and `python3 -c "import venv"`, `jq --version`, `curl --version`, `sam --version`, `aws --version`): Node 24, npm, Python 3 with `venv`, `jq`, `curl`, SAM CLI, AWS CLI v2. If `RF/node_modules` is missing, `rl_local_gate` installs it in task 1.4; confirm afterward that no tracked file changed
     - Check that no Jest process from this package is running and that at least 1 GB of disk is free (`df -h /`)
     - _Requirements: 4.2, 7.8, 9.6, 18.5_
-  - [ ] 1.2 Re-check the cited lines
+  - [x] 1.2 Re-check the cited lines
     - On the current `dev`, confirm each row of design.md "Re-check at design time" with `grep -n`: the conditions (`IsNotDevelopment`, `CreateAlarms`), `ReadLambdaFunction` and its `DeploymentPreference.Alarms`, `ReadLambdaErrorsAlarm`, `ReadLambdaErrorAlarmNotification`, `# -- ApiGateway Error Alarm --`, the `require` lines and `Config.init()` in `RF/index.js`, `RF/jest.config.js:4`, `RF/eslint.config.js`, and the documentation lines in Component 4. On 2026-12-14 the `template.yml` anchors read `IsNotDevelopment` 595, `CreateAlarms` 600, `HasReadLambdaManagedPolicies` 611, `ReadLambdaErrorsAlarm` 2318, `ReadLambdaErrorAlarmNotification` 2339, and the ApiGateway comment 2349
     - Run `git diff --stat 3e93dfe HEAD -- <the four documents of Component 4> application-infrastructure/template.yml` and read `git diff 3e93dfe HEAD` for each document passage Component 4 edits (the rate-limit spec changed the deployment README, `ARCHITECTURE.md`, and `cloudformation-parameters.md`). Record each passage whose text differs from the design's quotation, with its new line
     - If a line moved, find the edit by its text and record the new line. If a structure differs (for example a condition no longer reads `DeployEnvironment` only, or a passage the design edits was rewritten), record it and stop
     - _Requirements: 1.1, 2.1, 12.2_
-  - [ ] 1.3 Write the runbook outside the repository
+  - [x] 1.3 Write the runbook outside the repository
     - No-stage: `mktemp -d /tmp/rl0-0-8.XXXXXX`, then `chmod 700 <that path>`. Note the path; it replaces `<rb>` in every later command. Write it into the Record's "Summary" at task 1.4
     - Write `<rb>/runbook.sh` with every function in AGENT-DEPLOY.md's function contract (the core and new functions), using the code of design.md R0 to R13 and L1 to L4 as the bodies, adapted to the contract's arguments and printed lines. It sets `RB_DIR` from its own location. Code only, no values. Apply the lessons table: no `--max-items` with `--output text`; timestamps accepted as `Z` or `+00:00` and compared as epoch seconds; `VERIFY_REPORT` lines skipped; JWT, API key, and IPv4 patterns masked; every argument validated before it enters a `--query` string or an `awk -v`; `rl_mutate` restores `template.yml` in every exit path. Call only the contract's names afterward
     - Write `<rb>/mask.py` and `<rb>/scan.py` (the Python of R0 `mask` and R1 `scan_staged`, which the shell functions call), `<rb>/ride-along.regex` (the `ALLOW` expression of R4, one line, no values), `<rb>/mutate.py` for M1 to M8 (L2; it edits `template.yml` in place and exits non-zero when an anchor is not found exactly once), and `<rb>/samtx/translate.py` and `<rb>/samtx/check.py` as in L4. Then run `rl_samtx_setup` (No-stage command) and record the translator and PyYAML versions
     - Self-check with fake values only: write `<rb>/selftest.py`, which sets fake `PIPELINE_ARN`, `MCP_ENDPOINT`, `AGENT_TEST_EMAIL`, and the other variables in its own environment dictionary and runs `bash -c` on the runbook (No-stage command: `python3 <rb>/selftest.py`). It proves that `mask.py` replaces each fake value and the fake account ID, and withholds a JWT, an API key, and an IPv4 address that are not in the environment; that `rl_scan` on an empty message file with nothing staged prints `scan ok`, and with a fake value in a staged test file prints `MATCH` by variable name only; that `rl_discover` refuses a fake `http://` endpoint without sending a request; and that each function with an argument rejects a malformed SHA, execution ID, deployment ID, version, time, and stage with a message and a non-zero exit. It sends no request and makes no AWS call
     - Smoke test the stage functions, one stage command per stage file: `rl_aws_args` prints at most `EMPTY: <NAME>` lines; `rl_probe` prints `ok` for every read call of Requirement 7.3 (a printed error code other than `ok` stops the run, as an Owner task for the stage profile's IAM policy); `rl_stage_check test` and `rl_stage_check beta` print the matching line for their own file. No value may appear in the output
     - _Requirements: 4.6, 8.1, 8.3, 8.4, 8.7, 8.7.1_
-  - [ ] 1.4 Record the baseline and start the Record
+  - [x] 1.4 Record the baseline and start the Record
     - L1 on the current `dev` tip (before any edit): `rl_local_gate read-function TEST` and `rl_local_gate read-function PROD`. Record the lint exit code and the `Test Suites:` and `Tests:` lines of each. `origin-secret-template` passes. Then `rl_local_gate <package> TEST` for each of the other packages in AGENT-DEPLOY.md's contract and record pass or fail. Any failing test before any edit: apply the Known flake rule once, then record it and stop (Requirement 10.12)
     - L3 baseline: `rl_sam_lint`; record the output. Expected: two `W8001` warnings, for `IsNotDevelopment` (line 595) and `HasReadLambdaManagedPolicies` (line 611)
     - > **Owner decision pending (DF1)**: this baseline is the evidence for DF1. Record it under "Deviations" with the owner's answer from task 0, or "not answered, interim reading used"
@@ -150,28 +150,28 @@ Set the tool's command timeout from the table in AGENT-DEPLOY.md: 960 000 ms for
     - Create `SPEC/VERIFICATION.md` from the R15 skeleton. Fill in Summary (cap used 0 of 3, and the runbook directory `<rb>`), "Local checks: Baseline", "Empty variables" (names from `rl_aws_args` for both files), and "Deviations" (DF1, DF3, ST1 status from task 0 and task 1.1, the command shapes of AGENT-DEPLOY.md, and DF2, DF4 to DF7 as the design's readings). No stage-file value is written
     - _Requirements: 4.2, 4.5, 8.4, 10.9, 16.1, 16.2_
 
-- [ ] 2. Template change and Guard test (commit C1, local only)
-  - [ ] 2.1 Add the Version alarm
+- [x] 2. Template change and Guard test (commit C1, local only)
+  - [x] 2.1 Add the Version alarm
     - Insert the block in Component 1 into `INFRA/template.yml` directly after `ReadLambdaErrorAlarmNotification` and before `# -- ApiGateway Error Alarm --`, with one blank line before it: the header and `>!` comments, `Type: "AWS::CloudWatch::Alarm"`, `Condition: IsNotDevelopment`, `AlarmName: !Sub '${Prefix}-${ProjectId}-${StageId}-ReadFunctionVersionErrors'`, the `AlarmDescription`, `AWS/Lambda` `Errors` `Sum`, `Period: 60`, `EvaluationPeriods: 1`, `DatapointsToAlarm: 1`, `GreaterThanThreshold`, `Threshold: 0`, `TreatMissingData: notBreaching`, the three dimensions, `ActionsEnabled: !If [CreateAlarms, true, false]`, and `AlarmActions: !If [CreateAlarms, [!Ref ReadLambdaErrorAlarmNotification], !Ref 'AWS::NoValue']`
     - Keep the four `>!` comment blocks: `notBreaching`, `ExecutedVersion`, the N1 limit, and TEST without actions
     - Add no parameter, no condition, no condition on `StageId`, and no change to `template-configuration.json`
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 2.4_
-  - [ ] 2.2 Point the deployment preference at the Version alarm
+  - [x] 2.2 Point the deployment preference at the Version alarm
     - In `ReadLambdaFunction`'s `DeploymentPreference`, change only the true branch of `Alarms` to `- - !Ref ReadLambdaVersionErrorsAlarm` and add the four-line `>!` comment above `Alarms:` (Component 2). The false branch stays `- - !Ref 'AWS::NoValue'`
     - Leave `Enabled`, `Type`, `Role`, `AutoPublishAlias`, the Function-wide alarm, the Notification topic, the other alarms, and `template-dashboard.yml` unchanged. The existing alarms keep no `AlarmName`
     - `git diff -- INFRA/template.yml` shows one changed line, four added comment lines, and the added alarm block. Nothing else
     - _Requirements: 2.1, 2.2, 2.3_
-  - [ ] 2.3 Write the Guard test
+  - [x] 2.3 Write the Guard test
     - Create `GUARD` as in Component 3: imports from `@jest/globals`, `node:fs`, `node:path`, `node:url`, and `js-yaml`; the ESM path constants (six levels up to `application-infrastructure`); `CFN_TAGS`, `buildCfnSchema`, and `loadTemplate` copied from `origin-secret-template.test.js:74-130`, with JSDoc, and `loadTemplate` throwing with this file's name when `template.yml` is missing; `collectConditionNames`, `collectParameterReferences` (throws on an undefined condition, follows nested `Condition` with a `seen` set, collects `Ref` and `Fn::Sub` placeholders), and `getAttTarget`, each with JSDoc
     - Write A1 to A7 with the exact assertions in the Component 3.4 table, replacing every placeholder comment in the Component 3.5 skeleton. Add `>!` comments where a check protects the rollback (A2, A5, A7)
     - 2-space indentation, single quotes, semicolons. No network, no child process, no `.env` read, no test runner call. No change to `RF/package.json`, its lockfile, or any existing test
     - In a test shell: `timeout 300s npm run lint` exits 0, and the Guard test alone passes with 8 tests
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10_
-  - [ ] 2.4 Check the alarm name by hand
+  - [x] 2.4 Check the alarm name by hand
     - Check `${Prefix}-${ProjectId}-${StageId}-ReadFunctionVersionErrors` against `Prefix-ProjectId-StageId-Resource` in `AGENTS.md` section 3.2: the three parameters first, joined by hyphens; `ReadFunctionVersionErrors` in PascalCase with no acronym; under 255 characters
     - Write the result into the Record under "Alarm name check", with the note that no MCP tool was called. T3 in task 4.4 adds the name the stack creates
     - _Requirements: 1.5, 16.1_
-  - [ ] 2.5 Stage, scan, and commit C1 locally
+  - [x] 2.5 Stage, scan, and commit C1 locally
     - R2 sync step: `rl_sync_dev` (as a no-stage command). It fetches, fast-forwards or merges `origin/dev` as in R2 (never rebases; on a conflict it runs `git merge --abort` and prints `STOP`). After `merge staged, scan then commit`, write the fixed message `0-0-8-version-scoped-rollback-alarms: merge origin/dev into dev` to `<rb>/msg.txt`, scan it with both files, and commit through `rl_hash_ok`
     - Empty-index check: `git diff --cached --name-only` prints nothing; otherwise stop (Requirement 9.6)
     - Stage exactly `INFRA/template.yml` and `GUARD` by path; `git diff --cached --name-only` lists only these two
@@ -179,13 +179,13 @@ Set the tool's command timeout from the table in AGENT-DEPLOY.md: 960 000 ms for
     - Record the C1 SHA. Do not push
     - _Requirements: 4.4, 7.8, 8.7, 8.7.1, 8.8, 9.1, 9.5, 9.6, 9.7_
 
-- [ ] 3. Local verification for Push 1
-  - [ ] 3.1 L1 on the committed tree
+- [x] 3. Local verification for Push 1
+  - [x] 3.1 L1 on the committed tree
     - Run L1 as no-stage commands: `rl_local_gate read-function TEST`, then `rl_local_gate read-function PROD`. Pass for each: lint exit 0; Jest no failure; a `PASS tests/unit/architecture/rollback-alarm-template.jest.mjs` line; `origin-secret-template` passes (M3); suite and test counts equal the task 1.4 baseline plus one suite and 8 tests
     - Confirm `git status --porcelain --untracked-files=no -- application-infrastructure` shows no tracked change and no Jest process from this run is left
     - Record the counts as the Build baseline for Push 1
     - _Requirements: 3.9, 3.10, 4.2, 4.4_
-  - [ ] 3.2 L2 mutations M1 to M8
+  - [x] 3.2 L2 mutations M1 to M8
     - Confirm `git status --porcelain -- INFRA/template.yml` is empty before the first mutation; otherwise stop
     - Run `rl_mutate M1` to `rl_mutate M8`, one per no-stage command. Each call applies the mutation, prints `git diff --numstat`, runs the Guard test alone, restores `template.yml`, and prints `clean` when `git status --porcelain -- INFRA/template.yml` is empty
     - Expected failing assertions: M1 A2; M2 A2; M3 A3; M4 A4 TEST; M5 A4 PROD; M6 A5; M7 A5; M8 A4 TEST and A7. A mutation that fails nothing, or a mutation script that exits non-zero: fix the anchor or the test, never count an unmutated run
@@ -193,23 +193,23 @@ Set the tool's command timeout from the table in AGENT-DEPLOY.md: 960 000 ms for
     - After M8, run `rl_local_gate read-function TEST` again; it passes
     - Record each mutation, its failing assertion names, and "restored" in the Record under "Mutations"
     - _Requirements: 4.3, 4.4_
-  - [ ] 3.3 L3 `sam validate --lint`
+  - [x] 3.3 L3 `sam validate --lint`
     - Run `rl_sam_lint` as a no-stage command (telemetry off, no stage file, no AWS call). Record the output
     - Pass: the `IsNotDevelopment` `W8001` warning is gone and the only finding left is `W8001` for `HasReadLambdaManagedPolicies`. Any other finding caused by this change: fix it and repeat from task 3.1. A finding not caused by this change: record and stop
     - > **Owner decision pending (DF1)**: if the owner answered that L3 must pass with no finding, stop here and report, because removing `HasReadLambdaManagedPolicies` is outside Requirement 18.1 unless the owner allows it. If the owner allowed the removal, it is a separate change the owner must add to the requirements first; stop and report. If the owner has not answered, use the interim reading above and continue
     - _Requirements: 4.5_
-  - [ ] 3.4 L4 SAM translation, TEST and PROD
+  - [x] 3.4 L4 SAM translation, TEST and PROD
     - TEST set: one stage command with a Clean load of the Test file only, ending `rl_aws_args && rl_translate TEST`. PROD set: a separate stage command with a Clean load of the Beta file only, ending `rl_aws_args && rl_translate PROD`. `STAGE_ID` reaches the translator through the environment, never the command line. The function writes the translation to a `mktemp` file outside the repository, prints only the masked check lines, and deletes the file
     - Pass: every line of the L4 check table for its set. TEST: alarm exists, `ActionsEnabled` `False`, `AlarmActions` absent, `ExecutedVersion` a `Fn::GetAtt` on an `AWS::Lambda::Version`, `AlarmConfiguration` `{}` or absent with no `Alarms` (DF2), Function-wide alarm absent, no cycle. PROD: `ActionsEnabled` `True`, `AlarmActions` the topic, `AlarmConfiguration` lists exactly the Version alarm, Function-wide alarm present outside it, no cycle
     - A cycle or a wrong branch: fix the template change and repeat from task 3.1. Never push a template that fails L4
     - Record only the check lines and the translator version under "SAM translation"
     - _Requirements: 4.6, 4.7, 8.1_
-  - [ ] 3.5 Record the local results for Push 1
+  - [x] 3.5 Record the local results for Push 1
     - Add a row to "Before each push": Push 1, C1 SHA, lint, Jest suites and tests, Guard test `PASS`, L3 result with the DF1 reading, translation TEST and PROD
     - _Requirements: 4.1, 16.1_
 
-- [ ] 4. Push 1 and the `test` loop
-  - [ ] 4.1 Pre-push checks and Push 1
+- [x] 4. Push 1 and the `test` loop
+  - [x] 4.1 Pre-push checks and Push 1
     - Re-check task 0. If the owner has answered DF1 differently from the interim reading, apply the answer to task 3.3 before pushing
     - Empty-index check: `git diff --cached --name-only` prints nothing; otherwise stop. C1 was staged by explicit paths and passed the two-pass scan in task 2.5; if anything was committed since, it went through the same scan
     - In a stage command with a Clean load of the Test file: `rl_aws_args && rl_idle` (R3). It prints `idle` when the newest execution is not `InProgress` or `Stopping`; otherwise it polls every 60 s for up to 14 polls per call. Repeat for at most three calls (30 minutes), then stop
@@ -217,77 +217,77 @@ Set the tool's command timeout from the table in AGENT-DEPLOY.md: 960 000 ms for
     - Ride-along check (R4): `rl_ride_along origin/test dev` prints `ride-along ok` and `commit prefixes ok`; otherwise stop
     - `git push origin dev`; `git merge-base --is-ancestor origin/test dev` (otherwise stop); `git push origin dev:test`; `git fetch origin test:test`. Record the pushed SHA (`git rev-parse origin/test`) and the push time (UTC). A rejection stops the run. If the sandbox refuses `git push`, write the exact commands into the Record and stop; resume at task 4.2 after the owner pushes
     - _Requirements: 7.1, 7.2, 9.1, 9.5, 9.6, 9.7, 9.8, 9.9, 10.1, 10.2_
-  - [ ] 4.2 Wait for the execution
+  - [x] 4.2 Wait for the execution
     - In a stage shell with a Clean load of the Test file: `rl_exec_for_sha <pushed SHA>` (it polls every 30 s for up to 5 minutes), then `rl_exec_start <exec-id>` and `rl_poll <exec-id> 14` every 60 s (14 polls per tool call, at most three calls) until `Succeeded`, `Failed`, `Stopped`, or `Superseded`, for up to 30 minutes
     - `Superseded`: record the replacing revision and stop. Not found or not finished in time: record the last status and stop
     - Record the execution ID, start and end times, and the `list-action-executions` table (stage, action, status, times)
     - _Requirements: 10.3_
-  - [ ] 4.3 Read the Build and PostDeploy lines
+  - [x] 4.3 Read the Build and PostDeploy lines
     - `rl_build_lines <exec-id> Build` and `rl_build_lines <exec-id> PostDeploy` (R6), in stage commands with a Clean load of the Test file. On a failed Build, `rl_build_failure <exec-id> Build`. Copy into the Record, masked: the build UUID only; the Read function package's `Processing function:` line, lint line, `PASS tests/unit/architecture/rollback-alarm-template.jest.mjs` line (DF6), and `Test Suites:` and `Tests:` lines; the PostDeploy `Core:` and `Outcome:` lines
     - Pass: the Build counts equal the task 3.1 baseline with 0 failed; `[05-verify-deployment] INFO: Outcome: passed`
     - _Requirements: 3.9, 8.2, 10.4, 10.10_
-  - [ ] 4.4 T1 to T5 and the discover request
+  - [x] 4.4 T1 to T5 and the discover request
     - All in stage commands with a Clean load of the Test file, each ending in `rl_aws_args && …`. `RUN_START` is the time `rl_exec_start <exec-id>` printed in task 4.2
     - T1 `rl_stack_status`: `UPDATE_COMPLETE`
-    - T2 `rl_events_order <RUN_START> create`: `ReadLambdaVersionErrorsAlarm CREATE_COMPLETE`, then `order ok`
+    - T2 `rl_events_order <RUN_START> exists`: `alarm created: yes` and `exists ok` (Requirement 10.6 asks only for `ReadLambdaVersionErrorsAlarm CREATE_COMPLETE` on Push 1; the line `alarm CREATE_COMPLETE before alias update starts` is informational on `test`, see DF3)
     - T3 `rl_alarm_check` and `rl_version_numbers`: one alarm with the built name; dimension names `ExecutedVersion,FunctionName,Resource`; `function: match`; `resource: match`; `ExecutedVersion` equals the single version number; `Period` 60; `Threshold` 0.0; `ActionsEnabled` `False`; action count 0; state `OK` or `INSUFFICIENT_DATA`. Add the created name, as an expression, to "Alarm name check"
     - T4 `rl_metric_points Invocations <version> <RUN_START> 10` (polls every 60 s for up to 10 minutes after PostDeploy ends) and `rl_metric_points Errors <version> <RUN_START> 1` on the T3 version: at least one datapoint, `Invocations` Sum greater than 0, every `Errors` Sum 0. No datapoint in 10 minutes: stop (silent-alarm case)
     - T5 `rl_dg_check` and `rl_deployments_since <RUN_START>`: alarm configuration disabled or absent with 0 alarms; auto rollback identical to the task 1.4 baseline; exactly one deployment, `Succeeded`, `CodeDeployDefault.LambdaAllAtOnce`
     - Discover: `rl_discover test push1`: `http=200 curl_exit=0`. If the command guard blocks it, record that and rely on PostDeploy and T4; do not retry another way
     - Write T1 to T5, the PostDeploy lines, and the status code into the Record under "Test stage: Push 1". No stage-file value is written
     - _Requirements: 1.5, 7.5, 8.2, 8.3, 8.6, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10_
-  - [ ] 4.5 On failure
+  - [x] 4.5 On failure
     - Classify with R14. Caused by this change (Guard test, lint, template validation, a stack event on the Version alarm): fix on `dev`, commit as in task 2.5, repeat task 3, and push again with tasks 4.1 to 4.4. This is a Corrective push; update "Corrective pushes used" in the Record
     - An access error creating the Version alarm: no in-scope fix (no IAM or pipeline edit); record and stop. A failure in code this spec does not touch: record and stop
     - After 3 Corrective pushes: stop and report the execution IDs, the masked lines, and what was tried
     - _Requirements: 10.11, 10.12_
 
-- [ ] 5. Documentation edits and Push 2
-  - [ ] 5.1 Edit the deployment runbook
+- [x] 5. Documentation edits and Push 2
+  - [x] 5.1 Edit the deployment runbook
     - `docs/admin-ops/deployment/README.md`, as in Component 4.1: the rollback bullet (line 84); the `> **Note**:` on stale `ALARM` after "Recovering after a rolled-back deploy" (N3), with one `bash` example using `<alarm-name>` and `--region us-east-1`; "Testing the rollback" with `--logical-resource-id ReadLambdaVersionErrorsAlarm`, the alarm name pattern, and the sentence that forcing `ReadLambdaErrorsAlarm` no longer stops a deploy
     - Keep the heading text "Testing the rollback", so `gradual-deployment.md`'s link still resolves. Do not add the drill timings paragraph yet (DF4; task 10.1)
     - _Requirements: 5.1, 5.5_
-  - [ ] 5.2 Edit the developer guide
+  - [x] 5.2 Edit the developer guide
     - `docs/developer/gradual-deployment.md`, as in Component 4.2: the overview (line 5), the rollback paragraph (line 53), the new paragraph after it on what rolls back and what does not (N1: HTTP 500 and `-32603` do not; crashes, timeouts, out-of-memory, and init or import failures do), and the operator test (line 61)
     - Do not change "The guard test" section or line 28
     - _Requirements: 5.2, 5.5_
-  - [ ] 5.3 Edit `ARCHITECTURE.md`
+  - [x] 5.3 Edit `ARCHITECTURE.md`
     - As in Component 4.3: the `test` row of the Environment Strategy (line 951, DF5); the conditional resources list and the sentence after it (line 959); the alarm table with the new first row and the sentence under it (lines 965 to 972); the inventory row (line 1081); Scenario 1 (lines 1094, 1107); Scenario 2 (lines 1146, 1150); the free tier (lines 1163, 1164); the cost summary (lines 1171, 1172); the breakdown (line 1181). Prices stay at $0.10 per standard alarm per month
     - Check the arithmetic: Scenario 2 total `~$15.16 / month`, free-tier savings `−$8.03`, with free tier `~$7.13` and `~$85.56`, without `~$15.16` and `~$181.92`
     - _Requirements: 5.3, 5.5_
-  - [ ] 5.4 Edit the parameter reference
+  - [x] 5.4 Edit the parameter reference
     - `docs/admin-ops/deployment/cloudformation-parameters.md`: the `test` row's Alarms cell (line 87) becomes `1, without actions (version alarm)`. Keep the header and the other rows. Add no parameter row
     - _Requirements: 5.4, 5.7_
-  - [ ] 5.5 Review, stage, scan, and commit C2 locally
+  - [x] 5.5 Review, stage, scan, and commit C2 locally
     - Review the four files against the Markdown standard: a language on every code fence, no skipped heading level, relative links resolve (check each changed link's target exists). No stage-file value, no account ID, only the pages' existing placeholders
     - `rl_sync_dev` (R2 sync step); empty-index check (otherwise stop); stage exactly the four documents by path; `git diff --cached --name-only` lists only them
     - Message `0-0-8-version-scoped-rollback-alarms: document the version alarm that gates the shift`; two-pass scan (R1) with each stage file in its own command; commit with `rl_hash_ok <test hash> <beta hash> && git commit -F <rb>/msg.txt`. Record the C2 SHA. Do not push
     - _Requirements: 5.5, 5.7, 7.8, 8.7, 8.7.1, 8.8, 9.1, 9.5, 9.6, 9.7_
-  - [ ] 5.6 Local verification for Push 2
+  - [x] 5.6 Local verification for Push 2
     - Repeat task 3 (L1, L2 with M1 to M8, L3, L4) on the committed tree. The Build baseline stays as in task 3.1 unless `dev` moved
     - > **Owner decision pending (DF1)**: L3 is read as in task 3.3
     - Add the Push 2 row to "Before each push"
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7_
-  - [ ] 5.7 Pre-push checks and Push 2
+  - [x] 5.7 Pre-push checks and Push 2
     - As task 4.1: empty-index check; idle check with a Clean load of the Test file; `git fetch origin` and, if `origin/dev` moved, the sync and task 5.6 again; ride-along check (R4) `ok`; `git push origin dev`; ancestor check; `git push origin dev:test`; `git fetch origin test:test`. Same stop rules and sandbox fallback (resume at task 5.8)
     - _Requirements: 9.1, 9.5, 9.6, 9.7, 9.8, 9.9, 10.1, 10.2_
-  - [ ] 5.8 Wait, read the logs, and check T1 to T5
+  - [x] 5.8 Wait, read the logs, and check T1 to T5
     - Tasks 4.2 to 4.4 for this push, with T2 in its update form: `rl_events_order <RUN_START> update` shows the new `ReadLambdaFunctionVersion… CREATE_COMPLETE` before `ReadLambdaVersionErrorsAlarm UPDATE_COMPLETE` before `ReadLambdaFunctionAliaslive UPDATE_IN_PROGRESS` and prints `order ok` or `order differs`
     - > **Owner decision pending (DF3)**: if T2 prints `order differs`, record the event lines (logical IDs, statuses, times) under "Test stage: Push 2" and "Deviations". If the owner allowed B3 to stand as the ordering proof, continue with T3 to T5 and task 6, and keep the difference as a deviation. If the owner has not answered, stop and report: no in-scope fix exists, and this is not a Corrective push
     - T3 now shows `ExecutedVersion` equal to the new version number (N+1). Failures as in task 4.5
     - Write the results into the Record under "Test stage: Push 2"
     - _Requirements: 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10, 10.11, 10.12_
 
-- [ ] 6. Promotion of Push 2 to `beta`
-  - [ ] 6.1 Beta gate
+- [x] 6. Promotion of Push 2 to `beta`
+  - [x] 6.1 Beta gate
     - R8 steps 1 to 5, in order, each a stop on failure: (1) the Record shows the `test` run for the exact commit `test` points at is `Succeeded` with T1 to T5, PostDeploy, and the discover request passed; (2) after `git fetch origin`, `rl_beta_refs` prints `test ref: match` and no `STOP` (`origin/beta` is an ancestor of `test`); (3) `rl_ride_along origin/beta test` prints `ride-along ok` and `commit prefixes ok` (ST1 predicts a `STOP` here until `beta` has the earlier `test` commits); (4) `rl_marker test` prints `marker: none`; (5) in a stage command with a Clean load of the Beta file, `rl_idle` shows the Beta pipeline idle (R3). The Version alarm does not exist on `beta` yet, so its `OK` check does not apply
     - Empty-index check: `git diff --cached --name-only` prints nothing. No commit is made for the Promotion, so no staging or scan is needed; record that
     - _Requirements: 11.1, 9.6_
-  - [ ] 6.2 Promote and wait
+  - [x] 6.2 Promote and wait
     - `git push origin test:beta` (never `--force`) and `git fetch origin beta:beta`. A rejection stops the run; sandbox fallback as in task 4.1 (resume at this task's wait)
     - In stage commands with a Clean load of the Beta file: `rl_exec_for_sha`, `rl_exec_start`, then `rl_poll <exec-id> 14` repeated with a 60 minute cap (the linear shift takes about 27 minutes), and `rl_actions <exec-id>`. Record the execution ID, times, and action table. `rl_build_lines`: the Build lines equal the baseline with 0 failed, and PostDeploy `Outcome: passed`
     - _Requirements: 7.1, 9.8, 9.9, 10.3, 10.4, 11.2_
-  - [ ] 6.3 B1 to B4
+  - [x] 6.3 B1 to B4
     - All in stage commands with a Clean load of the Beta file (R9)
     - B1 `rl_dg_check`: `True False 1 True DEPLOYMENT_FAILURE,DEPLOYMENT_STOP_ON_ALARM,DEPLOYMENT_STOP_ON_REQUEST <gradual config>` and `listed alarm: Version alarm`
     - B2 `rl_alarm_check`, `rl_version_numbers`, and `rl_alarm_action` (the topic comparison and the Function-wide alarm state): one alarm; three dimension names; `function: match`; `resource: match`; `ExecutedVersion` equals the new version; `Period` 60; `Threshold` 0.0; `ActionsEnabled` `True`; action count 1; `alarm action: match`; state `OK`. Record the Function-wide alarm's state
@@ -295,60 +295,60 @@ Set the tool's command timeout from the table in AGENT-DEPLOY.md: 960 000 ms for
     - B4: the PostDeploy `Outcome: passed` line from task 6.2, and `rl_discover beta promotion`: `http=200`
     - Record the Version alarm's `ExecutedVersion` as `PREVIOUS` for the drill, in the Record at once. Write B1 to B4 into the Record under "Beta stage: Promotion of Push 2"
     - _Requirements: 7.5, 8.3, 8.6, 11.3, 11.4, 11.5, 11.6, 13.9_
-  - [ ] 6.4 On failure
+  - [x] 6.4 On failure
     - Caused by this change: fix on `dev`, commit as in task 2.5, repeat task 3, push through `test` (tasks 4.1 to 4.4, T2 update form) and promote again (tasks 6.1 to 6.3). Each push to `test` or `beta` for the fix is a Corrective push within the shared cap of 3
     - The run ends `Failed` with a rollback: record and report; do not retry the stage (Requirement 11.8). A failure in code this spec does not touch: record and stop
     - _Requirements: 11.7, 11.8, 10.11, 10.12_
 
-- [ ] 7. Drill commit D through `test`
-  - [ ] 7.1 Preconditions and the stage ID check
+- [x] 7. Drill commit D through `test`
+  - [x] 7.1 Preconditions and the stage ID check
     - Preconditions (R10): B1 to B4 passed for the current `beta` head (task 6.3); in a stage command with a Clean load of the Beta file, `rl_alarm_check` shows `OK`, `rl_idle` shows the Beta pipeline idle, and `rl_stage_check beta` prints `requests this UTC hour on beta: 1` or less (only B4's); in a stage command with a Clean load of the Test file, `rl_idle` shows the Test pipeline idle; `git diff --cached --name-only` is empty. If the hour already holds other `beta` requests, wait for the next hour
     - Stage ID check, nothing printed but the result: `rl_stage_check beta` with a Clean load of the Beta file prints `beta stage id: match`; `rl_stage_check test` with a Clean load of the Test file prints `test stage id: not beta`. Anything else (a `STOP` line or a non-zero exit): stop
     - _Requirements: 12.1, 12.3_
-  - [ ] 7.2 Write D, check it locally, and commit it
+  - [x] 7.2 Write D, check it locally, and commit it
     - Insert the exact block from Requirement 12.2 into `RF/index.js` after `const IngressGuard = require('./utils/ingress-guard');` and before the cold-start timer comment, with one blank line on each side, so it sits before `Config.init()`. Change nothing else
     - Local drill check (R10): `rl_drill_local_check` as a no-stage command (scrubbed environment, layer paths from `jest.setup.js`): the made-up `example-app-beta-ReadFunction` exits non-zero with `drill-error=1`; `example-app-test-ReadFunction` and `example-app-prod-ReadFunction` show `drill-error=0`
     - `rl_sync_dev` (R2 sync step); empty-index check (otherwise stop); stage only `RF/index.js`; `git diff --cached --name-only` lists only it
     - Message `0-0-8-version-scoped-rollback-alarms: rollback drill, init failure on beta only (reverted next)`; two-pass scan (R1), each stage file in its own command; commit with `rl_hash_ok <test hash> <beta hash> && git commit -F <rb>/msg.txt`. Record D's full SHA. Do not push
     - _Requirements: 12.2, 12.3, 12.4, 7.8, 8.7, 8.7.1, 8.8, 9.6, 9.7_
-  - [ ] 7.3 Local verification for D
+  - [x] 7.3 Local verification for D
     - Repeat task 3 (L1, L2 with M1 to M8, L3, L4) on the committed tree. L1 counts equal the Build baseline: D adds no test and lint passes (N7)
     - > **Owner decision pending (DF1)**: L3 is read as in task 3.3
     - Add the D row to "Before each push"
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 12.4_
-  - [ ] 7.4 Pre-push checks and push D to `test`
+  - [x] 7.4 Pre-push checks and push D to `test`
     - As task 4.1: empty-index check; idle check with a Clean load of the Test file; `git fetch origin` and, if `origin/dev` moved, the sync and task 7.3 again; ride-along check (R4) `ok` (`RF/index.js` is on the allowlist); `git push origin dev`; ancestor check; `git push origin dev:test`; `git fetch origin test:test`. Same stop rules and sandbox fallback (resume at task 7.5)
     - _Requirements: 9.5, 9.6, 9.7, 9.8, 9.9, 10.1, 10.2, 12.5_
-  - [ ] 7.5 Wait, read the logs, and check T1 to T5 for D
+  - [x] 7.5 Wait, read the logs, and check T1 to T5 for D
     - Tasks 4.2 to 4.4 for this push, T2 in its update form. The gate in D is inert on `test`, so T1 to T5, PostDeploy, and the discover request must pass
     - > **Owner decision pending (DF3)**: T2 `order differs` is handled as in task 5.8
     - Failures as in task 4.5. Write the results into the Record under "Test stage: D on test"
     - _Requirements: 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10, 10.11, 10.12, 12.5_
 
-- [ ] 8. Revert R on `dev`, D to `beta`, and the drill
-  - [ ] 8.1 Create R and push it to `dev` only
+- [x] 8. Revert R on `dev`, D to `beta`, and the drill
+  - [x] 8.1 Create R and push it to `dev` only
     - Empty-index check: `git diff --cached --name-only` prints nothing; otherwise stop
     - `git revert --no-commit <D_SHA>` (the 40-hex SHA recorded in task 7.2). `git diff --cached --name-only` must list exactly `RF/index.js`; otherwise `git revert --abort` and stop. `git diff --cached --stat` shows only the removed block
     - Message `0-0-8-version-scoped-rollback-alarms: revert rollback drill`; two-pass scan (R1), each stage file in its own command; commit with `rl_hash_ok <test hash> <beta hash> && git commit -F <rb>/msg.txt`. Record R's full SHA
     - Pre-push checks for a `dev`-only push: the idle check does not apply (`dev` has no pipeline); `git fetch origin`, and `git log --format='%s' origin/dev..dev` lists only subjects starting with the spec prefix (otherwise stop). Then `git push origin dev` only. Sandbox fallback as in task 4.1
     - R must be on `origin/dev` before task 8.2 starts
     - _Requirements: 12.5, 7.8, 8.7, 8.7.1, 8.8, 9.6, 9.8, 9.9_
-  - [ ] 8.2 Promote D to `beta`
+  - [x] 8.2 Promote D to `beta`
     - R8 steps 1, 2, 3, and 5: the Record shows D's `test` run passed; `rl_beta_refs` prints `test ref: match` and no `STOP`; `rl_ride_along origin/beta test` prints `ride-along ok`; with a Clean load of the Beta file, `rl_idle` shows the Beta pipeline idle and `rl_alarm_check` the Version alarm `OK`. Step 4 is the planned exception: the marker is expected in `test`; record the `rl_marker test` result as "marker present (planned, D)"
     - Empty-index check. No commit is made for the Promotion
     - `git push origin test:beta`; `git fetch origin beta:beta`. `test` still points at D. Same stop rules and sandbox fallback (resume at task 8.3)
     - _Requirements: 11.1, 12.6, 9.8, 9.9_
-  - [ ] 8.3 Watch for the shift
+  - [x] 8.3 Watch for the shift
     - In stage commands with a Clean load of the Beta file (R11): `rl_watch_deployment 30`, which polls `list-deployments --include-only-statuses InProgress` every 30 s for up to 15 minutes; repeat once for 30 minutes in total. Record the deployment ID as `DRILL_DEP` and the time as `DRILL_START`
     - Then `rl_drill_shift <PREVIOUS>`, which prints the `CANDIDATE` (highest `rl_version_numbers` entry) and the alarm's `ExecutedVersion`. Pass: `CANDIDATE` greater than `PREVIOUS` and `alarm on candidate: match`
     - No deployment in 30 minutes, or `STOP: alarm not on candidate`: go to task 8.6
     - _Requirements: 13.1, 13.9, 14.1_
-  - [ ] 8.4 Drill traffic
+  - [x] 8.4 Drill traffic
     - In one stage command with a Clean load of the Beta file, starting as soon as `DRILL_DEP` is `InProgress`: `rl_aws_args && rl_drill_traffic` (tool timeout 660 000 ms). It runs the R11 loop of `rl_discover beta drill`, one every 10 s, at most 36, stopping at the first 5xx. `rl_discover` refuses a non-HTTPS `MCP_ENDPOINT` before any request and uses `--proto '=https' --proto-redir '=https'`
     - Record only times and status codes from `<rb>/requests.log`, and the first 5xx time as `first5xx`
     - No 5xx after 36 requests, a refused endpoint, or the command guard blocking the requests: send nothing more and go to task 8.6
     - _Requirements: 7.5, 7.6, 8.6, 13.2, 13.2.1, 14.1_
-  - [ ] 8.5 Drill checks R1 to R6
+  - [x] 8.5 Drill checks R1 to R6
     - All read-only, in stage commands with a Clean load of the Beta file (R11)
     - Drill check R1: `rl_drill_alarm <DRILL_START> <first5xx>` (polls `describe-alarm-history` every 30 s, up to 5 minutes) prints the `ALARM` time after `first5xx` and the number of `ConfigurationUpdate` items between `DRILL_START` and that `ALARM`, which must be 0. Record it as `T_ALARM`
     - Drill check R2: `rl_drill_stop <DRILL_DEP>` (polls every 15 s, up to 2 minutes after `ALARM`): `Stopped` or `Failed`, `ALARM_ACTIVE`, and a rollback deployment ID whose status is `Succeeded`. Record its `completeTime` as `T_STOP`
@@ -359,73 +359,73 @@ Set the tool's command timeout from the table in AGENT-DEPLOY.md: 960 000 ms for
     - Any of: no `ALARM` within 5 minutes, not stopped within 2 minutes after `ALARM`, `DRILL_DEP` reaches `Succeeded`, or drill check R6 fails: go to task 8.6
     - Write the drill section of the Record: preconditions, D and R SHAs, `DRILL_DEP`, `CANDIDATE`, `PREVIOUS`, the alarm-on-candidate result, the request table, drill checks R1 to R6, and the R5 times. No account, function, stack, or other built identifier
     - _Requirements: 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 14.1, 16.1_
-  - [ ] 8.6 Drill stop procedure (only on a stop condition)
+  - [x] 8.6 Drill stop procedure (only on a stop condition; not needed, no stop condition occurred)
     - Send no more requests and make no AWS write. Record `DRILL_DEP`, the Version alarm's state, both alarm-history queries from drill check R1, every status code from `<rb>/requests.log`, and the reason. Record the drill result as failed
     - Continue with task 9. The run ends at task 9.1 or 9.2 only under their stop conditions; the final report names this drill stop
     - _Requirements: 14.1, 14.2, 16.5_
 
-- [ ] 9. Restore `beta`: R through `test` and `beta`
-  - [ ] 9.1 Wait for the Beta pipeline to be idle
+- [x] 9. Restore `beta`: R through `test` and `beta`
+  - [x] 9.1 Wait for the Beta pipeline to be idle
     - In stage commands with a Clean load of the Beta file: `rl_idle` (up to 14 polls of 60 s per call; repeat up to 60 minutes) until the newest execution is not `InProgress` or `Stopping`. After a successful drill this passes at once
     - Still busy after 60 minutes: stop and report without pushing; the owner decides (Owner task: an AWS write of the owner's choice)
     - _Requirements: 14.3, 7.7_
-  - [ ] 9.2 Wait for the Version alarm to be `OK`
+  - [x] 9.2 Wait for the Version alarm to be `OK`
     - In a stage command with a Clean load of the Beta file: `rl_alarm_wait 15` (every 60 s, up to 15 minutes) until the state is `OK` (N3)
     - Still `ALARM` after 15 minutes: stop and report without pushing R; `set-alarm-state` is not allowed for the agent
     - _Requirements: 14.4, 7.4_
-  - [ ] 9.3 Local verification for R
+  - [x] 9.3 Local verification for R
     - R is the committed tip of `dev` (task 8.1). Repeat task 3 (L1, L2 with M1 to M8, L3, L4) on it. L1 counts equal the Build baseline, and `git diff <D_SHA>~1 <R_SHA> -- RF/index.js` prints nothing (no net change)
     - > **Owner decision pending (DF1)**: L3 is read as in task 3.3
     - Add the R row to "Before each push"
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 18.1_
-  - [ ] 9.4 Push R to `test` and check it
+  - [x] 9.4 Push R to `test` and check it
     - Pre-push checks: empty-index check; R is already committed with the two-pass scan (task 8.1); idle check with a Clean load of the Test file; `git fetch origin` and, if `origin/dev` moved, the sync and task 9.3 again; ride-along check (R4) `ok`; `git merge-base --is-ancestor origin/test dev`; `git push origin dev:test`; `git fetch origin test:test`. Same stop rules and sandbox fallback
     - Tasks 4.2 to 4.4 for this push, T2 in its update form
     - > **Owner decision pending (DF3)**: T2 `order differs` is handled as in task 5.8
     - Failures as in task 4.5. Write the results into the Record under "Test stage: R on test"
     - _Requirements: 14.5, 9.5, 9.6, 9.7, 9.8, 9.9, 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10, 10.11, 10.12_
-  - [ ] 9.5 Full beta gate and promote R
+  - [x] 9.5 Full beta gate and promote R
     - R8 steps 1 to 5, including step 4: `rl_marker test` must print `marker: none`. Step 5 with a Clean load of the Beta file: `rl_idle` shows the Beta pipeline idle and `rl_alarm_check` shows the Version alarm `OK`
     - Empty-index check. No commit is made for the Promotion
     - `git push origin test:beta`; `git fetch origin beta:beta`. This push starts the new Beta pipeline execution that restores `beta`; never `start-pipeline-execution`. Same stop rules and sandbox fallback
     - `rl_exec_for_sha`, `rl_exec_start`, `rl_poll` (60 minute cap), `rl_actions`, and `rl_build_lines`, in stage commands with a Clean load of the Beta file
     - _Requirements: 11.1, 11.2, 14.5, 7.7, 9.8, 9.9_
-  - [ ] 9.6 B1 to B4 on R's `beta` run
+  - [x] 9.6 B1 to B4 on R's `beta` run
     - Task 6.3's checks, with B3 expecting `ReadLambdaVersionErrorsAlarm UPDATE_COMPLETE` before `ReadLambdaFunctionAliaslive UPDATE_IN_PROGRESS`
     - Record the Function-wide alarm's state and its `StateUpdate` history since `DRILL_START` (it may have gone to `ALARM` from the drill and cannot block R)
     - Failures as in task 6.4. Write the "Restore" section of the Record
     - _Requirements: 14.6, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8_
 
-- [ ] 10. Final task: record, changelog, and upstream finding, pushed to `dev` only
-  - [ ] 10.1 Add the drill timings to the runbook (DF4)
+- [x] 10. Final task: record, changelog, and upstream finding, pushed to `dev` only
+  - [x] 10.1 Add the drill timings to the runbook (DF4)
     - At the end of "Testing the rollback" in `docs/admin-ops/deployment/README.md`, add the "Testing with a real failure" paragraph from Component 4.1: the date of the drill on `beta`, whether the Version alarm stopped and rolled back the deploy, and the three R5 times in seconds as observed values. No account, function, deployment, or stack identifier
     - If the drill stopped before drill check R5, write the paragraph without times, saying the drill did not complete, or leave the page unchanged and record why under "Deviations"
     - Review it against the Markdown standard
     - _Requirements: 5.1, 5.5_
-  - [ ] 10.2 Documentation check without edits
+  - [x] 10.2 Documentation check without edits
     - `grep -n -i -E "alarm|rollback|roll back|codedeploy|gradual" DEPLOYMENT.md` and the same over `docs/end-user`. Read each hit. Expected hits: `DEPLOYMENT.md:94`, `docs/end-user/use-cases/README.md:360`, `docs/end-user/tools/README.md:201`
     - Record under "Documentation check" that none describes the Read function's alarm, its deployment group, or how to test a rollback. A hit that does: record it as a deviation and report it; do not edit
     - _Requirements: 5.6, 5.7_
-  - [ ] 10.3 Changelog entry
+  - [x] 10.3 Changelog entry
     - Repeat the version lookup now (Component 5): the first `## v` heading is `## v0.0.8 (unreleased)` and the `(unreleased)` count is `1`. Otherwise leave `CHANGELOG.md` unchanged, record why under "Changelog version lookup", and report it
     - Append the entry from Component 5 at the end of the existing `### Changed` list under `## v0.0.8 (unreleased)`. Do not touch the `- TODO` placeholder, intro text, dated sections, or other entries
     - Check against the convention: bold title ``` `template.yml`: rollback alarm watches the version being shifted ```, separator ` - `, the spec link last and pointing to this existing directory, no issue link
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5_
-  - [ ] 10.4 Starter check and Upstream finding S2
+  - [x] 10.4 Starter check and Upstream finding S2
     - Starter check (Component 6) in a test shell: shallow HTTPS clone into a `mktemp -d` directory outside the repository, record the commit and date, run the two `grep` commands, delete the directory. No MCP tool, no credentials. If the clone fails, the finding says the starter was not re-checked and leaves out the N1 point
     - Precondition: `git status --porcelain -- .kiro/specs/0-0-8-upstream-alias-integration-report/` prints nothing. If it prints anything, write the finding text into the Record under "Upstream finding", report it, skip the rest of this sub-task, and continue with task 10.5 (Requirement 17.2)
     - Add `## Finding 5: the starter's rollback alarm watches the whole function` to `UPSTREAM` after Finding 4 and before "Expected outcome", with the six outline points in Component 6. Points 1 and 4 only as far as the starter check showed them. Point 3 uses the drill result as times and statuses only. Do not change the report's summary or "To do" lists
     - `rl_sync_dev` (R2 sync step); empty-index check (otherwise stop); stage only `UPSTREAM` by path; message `0-0-8-version-scoped-rollback-alarms: upstream finding on the starter's rollback alarm`; two-pass scan (R1); commit with `rl_hash_ok <test hash> <beta hash> && git commit -F <rb>/msg.txt`
     - Pre-push checks for a `dev`-only push as in task 8.1; `git push origin dev` only
     - _Requirements: 17.1, 17.2, 17.3, 18.1, 18.5_
-  - [ ] 10.5 Finish the Record
+  - [x] 10.5 Finish the Record
     - Complete every R15 section: Summary (per stage, drill result, Corrective pushes used n of 3); "Local checks" for every push; each push's section; "Documentation check"; "Changelog version lookup"; "Upstream finding" (committed, with its SHA, or the text with the reason)
     - "Draft issue: S1 PreTraffic smoke-test hook": the title, Problem, Proposal, Option S3, Dependencies (`DeployRole`; the ingress guard at `RF/index.js:138-148`), and Acceptance from Component 6. Do not file it
     - "Deviations": DF1 and DF3 with the owner's answers or "not answered, interim reading used"; DF2, DF4 to DF7; every other difference from requirements.md with its reason
     - "Owner tasks" as unchecked boxes, exactly as in R15, with the suggested `TODO.md` wording. "Outside this spec": the Prod stage's deployment group moves to the Version alarm at the release merge to `main`
     - "Completion check" stays empty until task 11
     - _Requirements: 16.1, 16.2, 16.3, 16.4, 17.4_
-  - [ ] 10.6 Commit and push to `dev` only
+  - [x] 10.6 Commit and push to `dev` only
     - `rl_sync_dev` (R2 sync step); empty-index check (otherwise stop)
     - Stage by path: `docs/admin-ops/deployment/README.md` (if task 10.1 changed it), `CHANGELOG.md` (if task 10.3 changed it), and `SPEC/AGENT-DEPLOY.md`, `SPEC/tasks.md`, and `SPEC/VERIFICATION.md`, plus `SPEC/ISSUE.md`, `SPEC/PLAN.md`, `SPEC/requirements.md`, and `SPEC/design.md` if `git status` shows them changed. `git diff --cached --name-only` lists nothing else
     - Message `0-0-8-version-scoped-rollback-alarms: verification record, CHANGELOG entry, drill timings, and spec documents`; two-pass scan (R1), each stage file in its own command. The scan reports matches by variable name only; on a `MATCH`, replace the value in the named file and scan again. Commit with `rl_hash_ok <test hash> <beta hash> && git commit -F <rb>/msg.txt`

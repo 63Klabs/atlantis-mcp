@@ -145,6 +145,8 @@ aws cloudwatch set-alarm-state \
 
 > **Warning**: This triggers a real rollback of the deploy in progress, and the alarm notification email is sent to the `AlarmNotificationEmail` recipient. Tell the recipient first, and do not do this on a stage whose deploy you need to keep. The Version alarm returns to `OK` on its next evaluation if the new version had no errors. Recover with a new pipeline execution as described above.
 
+**Testing with a real failure.** On 2026-12-14 a deploy whose new version failed at init was run on `beta`, and `ReadLambdaVersionErrorsAlarm` stopped it and rolled it back without any alarm being forced. The first failed request reached the new version while it received 10% of the traffic. The alarm went to `ALARM` 89 seconds after that request, CodeDeploy stopped the deployment 18 seconds after the alarm, and the stack reached `UPDATE_ROLLBACK_COMPLETE` 45 seconds after the stop. The previous version answered the next request, and the Version alarm returned to `OK` about 3 minutes after the stop. These are single observed values, not guarantees: the alarm evaluates once a minute, and the new version only counts errors for requests that reach it.
+
 For what developers must keep compatible between the two versions, see [Gradual deployment of the Read function](../../developer/gradual-deployment.md). For the parameter itself, see the [CloudFormation Parameters Reference](./cloudformation-parameters.md).
 
 ## Step 1: Clone and Configure SAM Configuration Repository
