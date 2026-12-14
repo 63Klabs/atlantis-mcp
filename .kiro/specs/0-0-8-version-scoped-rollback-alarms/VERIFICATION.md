@@ -212,7 +212,7 @@ Starter check (read-only; shallow HTTPS clone into a temporary directory outside
 
 ## Draft issue: S1 PreTraffic smoke-test hook (Requirement 17.4)
 
-Not filed (Requirement 17.4); an Owner task files it.
+Filed by the owner's request on 2026-12-14 as [#28](https://github.com/63Klabs/atlantis-mcp/issues/28) in `63Klabs/atlantis-mcp`, after a search for the title found no duplicate. No labels and no assignee. The body is this draft; its ingress-guard reference names `IngressGuard.shouldRefuse` instead of the draft's line numbers, which moved when the drill block was reverted.
 
 **Title:** Read function: PreTraffic smoke-test hook so a broken tool stops the shift
 
@@ -254,7 +254,7 @@ None. `rl_aws_args` printed no `EMPTY:` line for either stage file.
 - [ ] Push dev, test, or beta if the sandbox refused git push, then let the agent resume. Not needed: every push in this run was accepted.
 - [ ] Any AWS write you choose if a run or the drill went wrong (deploy stop-deployment, set-alarm-state, start-pipeline-execution, retry-stage-execution). Not needed: the drill ended in a clean rollback and the restore ran through git alone.
 - [ ] Update the TODO.md line for this spec. Suggested wording: "0-0-8-version-scoped-rollback-alarms: done on `test` and `beta`; the real-error drill on `beta` passed (see VERIFICATION.md); `prod` gets the version alarm with the release merge".
-- [ ] File S1 as a new issue in this repository from the draft above.
+- [x] File S1 as a new issue in this repository from the draft above. Done: [#28](https://github.com/63Klabs/atlantis-mcp/issues/28).
 - [ ] Decide what to do with the second known intermittent test, `read-function/tests/unit/utils/rate-limit-cache-property.test.js` (Property 5): it failed one `beta` Build in this run and is outside this spec (Deviation 11).
 - [ ] Add the lessons in AGENT-DEPLOY.md (14 to 18, and the corrected lesson 5) to the skill when the three AGENT-DEPLOY files are merged.
 
