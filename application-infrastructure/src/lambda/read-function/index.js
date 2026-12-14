@@ -27,13 +27,6 @@ const RateLimiter = require('./utils/rate-limiter');
 const AuthResolver = require('./utils/auth-resolver');
 const IngressGuard = require('./utils/ingress-guard');
 
-// ROLLBACK-DRILL-0-0-8 (0-0-8-version-scoped-rollback-alarms): deliberate init failure on beta only.
-// Reverted by the next commit of this spec, through test and beta, before the spec is complete.
-if (process.env.DEPLOY_ENVIRONMENT === 'PROD'
-  && String(process.env.AWS_LAMBDA_FUNCTION_NAME || '').endsWith('-beta-ReadFunction')) {
-  throw new Error('ROLLBACK-DRILL-0-0-8: deliberate init failure');
-}
-
 // >! Log a cold start and time it using Timer - stop Timer in finally block
 const coldStartInitTimer = new Timer('coldStartTimer', true);
 
