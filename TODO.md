@@ -10,16 +10,24 @@ Target: December 2026
 - [x] [prune-tests-and-ensure-automation](.kiro/specs/0-0-8-prune-tests-and-ensure-automation/ISSUE.md) - runs in two parts around revive-postdeploy-tests: phase 1 (tasks 1-6, the Build-loop gate) first, phase 3 (tasks 7-18) after revive lands. Prune dead, skipped, and one-off test files, run every remaining test package in a named pipeline stage, and fix Dependabot (its only npm entry points at a directory with no `package.json`) and `npm audit` coverage
 - [x] [check-bucket-access-tag](.kiro/specs/0-0-8-check-bucket-access-tag/ISSUE.md) - the `atlantis-mcp:Allow=true` bucket tag is now enforced and the Read role S3 access is scoped to `AtlantisS3Buckets`. Built, deployed, and checked on `test` and `beta` at `823edb9`; `dev` is pushed. Phase R passed on `test` and `beta` after `63klabs` was tagged (all three lists return items); prod is in the same account, its buckets are tagged, and the `63klabs` tag-read grant is not needed; the only open item is the merge to `main`. Owner tasks are in the spec's `VERIFICATION.md`; spin-off issues #23 to #26 are filed
 - [x] [rate-limit-record-shared-across-tiers](.kiro/specs/0-0-8-rate-limit-record-shared-across-tiers/ISSUE.md) - a tier change reuses the old tier's Sessions record until the window ends (paid/private always; registered in 00:00-00:59 UTC): fixed in v0.0.8; the PutItem race is tracked in https://github.com/63Klabs/atlantis-mcp/issues/27
+- [x] [version-scoped-rollback-alarms](.kiro/specs/0-0-8-version-scoped-rollback-alarms/ISSUE.md) - the PROD rollback alarm is function-level
 
-- [ ] [version-scoped-rollback-alarms](.kiro/specs/0-0-8-version-scoped-rollback-alarms/ISSUE.md) - the PROD rollback alarm is function-level
+## 0-0-9
 
-- [ ] [upstream-alias-integration-report](.kiro/specs/0-0-8-upstream-alias-integration-report/ISSUE.md) - report the starter alias pattern and permission-pair convention to Atlantis
+Target: Late December 2026
 
 - [ ] Remove `ReadLambdaPermission` (unqualified grant) from `template.yml` - unused since 0-0-7-api-gateway-live-alias, kept one release for revert safety (v0.0.8)
+
+- [ ] [upstream-alias-integration-report](.kiro/specs/0-0-8-upstream-alias-integration-report/ISSUE.md) - report the starter alias pattern and permission-pair convention to Atlantis
 
 - [ ] Ensure keys expire after 120 days, Display api key expiration date on profile page even if api key is not displayed, Display expiration of current tier (if using a voucher, list expiration of voucher, and then underlying tier), do not display Upgrade to Paid Tier if user already has Paid or Private tier. Fold in admin based password reset from GitHub issues. Must use the v6 API (`CognitoUserPool`, `CognitoUser`) on the SDK version pinned by specs/0-0-8-pin-auth-page-cdn-script, and new pages must pass `src/static/tests/external-scripts-pinned.jest.mjs`.
 
 - [ ] Re-check the dev-tool `minimatch` overrides (remove them once eslint, @eslint/config-array, test-exclude, and jest's glob accept minimatch 11) and the 11 dismissed `deepmerge` alerts at each release (see docs/developer/release-process.md#dev-tool-overrides and specs/0-0-7-dependabot-minimatch-deepmerge)
+
+
+## 0-0-10
+
+Backlog - Target January 2027
 
 ## Future
 
