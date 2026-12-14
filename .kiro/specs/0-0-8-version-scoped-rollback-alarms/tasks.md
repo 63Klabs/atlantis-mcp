@@ -432,18 +432,18 @@ Set the tool's command timeout from the table in AGENT-DEPLOY.md: 960 000 ms for
     - Pre-push checks for a `dev`-only push as in task 8.1; `git push origin dev` only. Do not push `test` or `beta`
     - _Requirements: 9.4, 6.1, 7.8, 8.2, 8.7, 8.7.1, 8.8, 16.2_
 
-- [ ] 11. Completion check
-  - [ ] 11.1 Run R13
+- [x] 11. Completion check
+  - [x] 11.1 Run R13
     - Git part, as no-stage commands after `git fetch origin`: `rl_marker origin/dev origin/test origin/beta` prints `marker: none` for each ref; `rl_in_refs <R_SHA> origin/beta origin/test origin/dev` prints `R in origin/beta`, `R in origin/test`, and `R in origin/dev`
     - AWS part, in a stage command with a Clean load of the Beta file: `rl_aws_args && rl_completion_aws` prints `newest execution on beta tip: Succeeded`, `UPDATE_COMPLETE`, and `alarm on deployed version: match`
     - Any `FAIL` line: record it, report it, and do not report the spec complete
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5_
-  - [ ] 11.2 Record the result and push it to `dev` only
+  - [x] 11.2 Record the result and push it to `dev` only
     - Write the R13 lines into the Record under "Completion check" and update the Summary
     - Empty-index check; stage only `SPEC/VERIFICATION.md`; message `0-0-8-version-scoped-rollback-alarms: record the completion check`; two-pass scan (R1); commit with `rl_hash_ok <test hash> <beta hash> && git commit -F <rb>/msg.txt`; pre-push checks for a `dev`-only push as in task 8.1; `git push origin dev` only
     - Repeat the git part of task 11.1 for `origin/dev` (marker and R ancestry). This commit reaches no stage, so the AWS part stands
     - _Requirements: 15.1, 15.5, 9.4, 8.7_
-  - [ ] 11.3 Clean up and report
+  - [x] 11.3 Clean up and report
     - Delete the runbook directory `<rb>` (it holds the runbook, `msg.txt`, `requests.log`, the ride-along regex, the mutation script, and the `samtx` translator environment) and every other `mktemp` file or directory this work created, such as the starter clone. Copy the final request log counts into the Record first
     - Confirm `git status --short` shows only the paths saved in task 1.1, minus this spec's committed documents, and no Jest process from this package is running
     - Report: commit SHAs (C1, C2, D, R, S2, final, completion), each pipeline execution and its result, the drill result and the R5 times, the completion check result, Corrective pushes used, the DF1 and DF3 status, deviations, and the Owner tasks waiting in the Record

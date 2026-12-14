@@ -186,6 +186,16 @@ PROD set (Beta file): `alarm exists: true`; `ActionsEnabled: True`; `AlarmAction
 
 ## Completion check (Requirement 15)
 
+Run last, 2026-12-14, after the final commit `ce526fe` was pushed to `dev` and after `git fetch origin`.
+
+Git part (`rl_marker`, `rl_in_refs`): `marker: none origin/dev`, `marker: none origin/test`, `marker: none origin/beta` (search of `ROLLBACK-DRILL-0-0-8` under `application-infrastructure/` only); `R in origin/beta`, `R in origin/test`, `R in origin/dev` for R `5f4d75042c213bbcf76d51744124e1c4a18a244a`.
+
+AWS part (Beta file, `rl_completion_aws`): `newest execution on beta tip: Succeeded` (the restore execution `9733d244-7b95-4e3b-b6ce-2f266116bd0d` is on `origin/beta` = `5f4d750`); stack `UPDATE_COMPLETE`; `alarm on deployed version: match` (version 77).
+
+No `FAIL` line. The spec is complete. The final commit `ce526fe` and the commit that records this check reach `dev` only; `test` and `beta` stay at R (`5f4d750`), so the last two commits carry only spec documents, the changelog, and the runbook page, which reach the stages with the next promotion of `dev`.
+
+Request log (response bodies were never kept; only stage, purpose, and status code): 15 unkeyed `server/discover` POSTs in total. `beta`: 10 (6 drill `200`, 1 drill `502`, 1 `drill-after` `200`, 1 `promotion` `200`, 1 `restore` `200`). `test`: 5 (`push1`, `push2`, `rerun`, `drill-d`, `restore-r`, each `200`). No pipeline run had more than one request, and the 19:00 UTC hour on `beta` held 8 (limit 45). No keyed request, no Prod request, no Cognito call, no MCP tool call.
+
 ## Documentation check (Requirement 5.6)
 
 Run in the final task, 2026-12-14: `grep -n -i -E "alarm|rollback|roll back|codedeploy|gradual"` over `DEPLOYMENT.md` and `docs/end-user`. Hits and what each is: `DEPLOYMENT.md:94` the length of the gradual shift and its effect on the rate-limit bucket (not the alarm); `DEPLOYMENT.md:106` "Roll back in the reverse order" for the origin-protection steps (not the Read function's deployment group); `docs/end-user/use-cases/README.md:360` "Production: Alarms, dashboards, longer retention" in a user's own templates; `docs/end-user/tools/README.md:201` "Find specific versions for rollback" for template versions. None describes the Read function's alarm, its deployment group, or how to test a rollback. No file was edited (Requirement 5.7). The drill timings paragraph (DF4) was added to `docs/admin-ops/deployment/README.md` under "Testing the rollback" ("Testing with a real failure"): the date, that the Version alarm stopped and rolled back the deploy, and the three R5 times (89 s, 18 s, 45 s) as observed values, with no account, function, deployment, or stack identifier.
@@ -236,6 +246,7 @@ None. `rl_aws_args` printed no `EMPTY:` line for either stage file.
 12. **R6's supporting log-stream evidence was not met literally.** The design's R6 lists the newest Read function log streams as supporting evidence that the previous version answered (`[PREVIOUS]` in the names). `rl_log_streams` printed a `[76]` stream first. Requirement 13.8 itself asks only for a `200` served by the previous version and for the Deploy failure to be recorded, so the run replaced the stream list with `Invocations` of versions 75 and 76 after the stop (see Drill proof). `describe-log-streams` orders by `LastEventTime`, which CloudWatch Logs updates lazily and can lag.
 13. **Shape slips by the agent.** Three commands broke the shape contract of AGENT-DEPLOY.md and ran without a prompt: one used a variable assignment (`id="$(…)"`) and two used a `$(…)` substitution as an argument. They only read values and no stage value was printed. Separately, two mutation commands (M1 and M2) were issued in one tool-call block and ran at the same time; both restored cleanly and were re-run on their own. Neither slip changed a result. AGENT-DEPLOY.md lesson 18 records both.
 14. **AGENT-DEPLOY.md updated during the run.** Lesson 5 now gives the real cause of the `None` line (per-page `--query`) and lessons 14 to 18 are new; the contract rows for `rl_alarm_action`, `rl_build_failure`, `rl_drill_local_check`, and `rl_events_order` (modes `exists`, `create`, `update`) match the final runbook.
+15. **The completion commit also carries `tasks.md`.** Task 11.2 says to stage only `VERIFICATION.md`. The owner asked that `tasks.md` shows progress, and the last ticks (11.1 to 11.3) were made after the previous commit, so `tasks.md` is staged with the Record in the same commit rather than in a commit of its own. Both are this spec's own files.
 
 
 ## Owner tasks
