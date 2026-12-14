@@ -84,7 +84,7 @@ ProjectId: mcp-server
 
 | Stage | Environment | Deployment | Log Retention | Alarms | Dashboards |
 |-------|-------------|------------|---------------|--------|------------|
-| test | TEST | Immediate | 7 days | No | No |
+| test | TEST | Immediate | 7 days | 1, without actions (version alarm) | No |
 | beta | PROD | Gradual | 30 days | Yes | Yes |
 | stage | PROD | Gradual | 30 days | Yes | Yes |
 | prod | PROD | Gradual | 90 days | Yes | Yes |

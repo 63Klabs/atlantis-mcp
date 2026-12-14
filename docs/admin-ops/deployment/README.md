@@ -81,7 +81,7 @@ API Gateway invokes the Read Function through its `live` alias, and CodeDeploy m
 - **Seeing which version answered:** use the CloudWatch `AWS/Lambda` `Invocations` metric with the `FunctionName` and `Resource` dimensions, where `Resource` is `<function-name>:live`. Log streams written through the alias are named `YYYY/MM/DD/[<version>]<32 hex characters>`, for example `2026/10/28/[47]02639d9680684eaaa10bef683581e9ba`, where `47` is the published version the `live` alias pointed to. Streams written before the alias integration are named `[$LATEST]` in the same position.
 - **Deploy time:** a PROD stack update takes about 28 minutes, because CloudFormation waits for the whole CodeDeploy shift before it finishes the alias update. The pipeline's Deploy stage takes as long. Allow about 35 minutes from push to a finished pipeline (about 5 for Build, about 28 for Deploy, about 2 for PostDeploy). The `test` stage moves its alias at once and takes about a minute.
 - **First deploy after the alias integration:** this one deploy was slower and was not protected by the shift. CloudFormation updates the alias first and waits for the shift to finish, and only then updates the REST API. Until then the API still called the unqualified function ARN, which was already running the new code, so callers were not shifted gradually. The API moved to the alias once the shift completed. Every later deploy is protected, because the API already calls the alias.
-- **Rollback:** `ReadLambdaErrorsAlarm` is checked by CodeDeploy during the shift. When the alarm goes to `ALARM`, CodeDeploy stops the deployment within seconds (status `Stopped`, reason `ALARM_ACTIVE`) and runs its own rollback deployment. The stack ends in `UPDATE_ROLLBACK_COMPLETE` about 40 seconds after the alarm, the alias stays on the previous version, and the stack rollback deletes the candidate version. The alarm watches the function's `Errors` metric as a whole and is not scoped to a version, so errors from either version can trigger it. When the Deploy stage fails this way, the PostDeploy stage does not run.
+- **Rollback:** on every PROD stage (`beta` and `prod`), CodeDeploy checks `ReadLambdaVersionErrorsAlarm` during the shift. The alarm counts the Lambda `Errors` of the version being deployed only (dimensions `FunctionName`, `Resource` set to `<function-name>:live`, and `ExecutedVersion`) over a 60 second period and goes to `ALARM` on the first error. CloudFormation points it at each new version before the alias starts to move, so errors from the previous version do not count. When the alarm goes to `ALARM`, CodeDeploy stops the deployment within seconds (status `Stopped`, reason `ALARM_ACTIVE`) and runs its own rollback deployment. The stack ends in `UPDATE_ROLLBACK_COMPLETE` about 40 seconds after the alarm, the alias stays on the previous version, and the stack rollback deletes the candidate version. When the Deploy stage fails this way, the PostDeploy stage does not run. The alarm sees only what Lambda counts as an error (timeouts, out-of-memory, init or import failures, and crashes), not the handler's HTTP 500 responses or JSON-RPC `-32603` results, and it sees nothing when no request reaches the new version during the shift. `ReadLambdaErrorsAlarm` still watches the whole function and sends the alarm email, but it is no longer in the deployment group. The `test` stage has the same Version alarm with its actions disabled and outside its deployment group, so it never stops a deploy there.
 - **Other functions:** the Auth Function and the other functions are not behind an alias and deploy at once. Only the Read Function's API traffic is shifted gradually.
 
 To count invocations answered through the alias over the last hour:
@@ -112,15 +112,25 @@ aws codepipeline start-pipeline-execution \
 
 The new execution builds again, creates a new change set against the stack in `UPDATE_ROLLBACK_COMPLETE`, and deploys with a full shift. The deleted candidate version is not reused, so the next version number skips it.
 
+> **Note**: CloudWatch keeps an alarm's state when CloudFormation updates its definition. If `ReadLambdaVersionErrorsAlarm` is still in `ALARM` when a fix-forward deploy starts, the deploy points the alarm at the new version, but the state stays `ALARM` until the next evaluation, about a minute later, and CodeDeploy can stop the fix. Wait until the alarm is `OK`, then start the new pipeline execution or push the fix:
+>
+> ```bash
+> aws cloudwatch describe-alarms \
+>   --alarm-names <alarm-name> \
+>   --query 'MetricAlarms[0].StateValue' \
+>   --output text \
+>   --region us-east-1
+> ```
+
 #### Testing the rollback
 
-To check that the rollback path works on a stage, force the alarm into `ALARM` while a shift is in progress:
+To check that the rollback path works on a stage, force the Version alarm into `ALARM` while a shift is in progress. The alarm's name is `<Prefix>-<ProjectId>-<StageId>-ReadFunctionVersionErrors`. Forcing `ReadLambdaErrorsAlarm` still sends its email but no longer stops a deploy, because it is not in the deployment group, and on `test` neither alarm stops a deploy.
 
 ```bash
 # Find the alarm name of the stage's application stack
 aws cloudformation describe-stack-resource \
   --stack-name <application-stack-name> \
-  --logical-resource-id ReadLambdaErrorsAlarm \
+  --logical-resource-id ReadLambdaVersionErrorsAlarm \
   --query StackResourceDetail.PhysicalResourceId \
   --output text \
   --region us-east-1
@@ -133,7 +143,7 @@ aws cloudwatch set-alarm-state \
   --region us-east-1
 ```
 
-> **Warning**: This triggers a real rollback of the deploy in progress, and the alarm notification email is sent to the `AlarmNotificationEmail` recipient. Tell the recipient first, and do not do this on a stage whose deploy you need to keep. The alarm returns to `OK` on its next evaluation if no errors occurred. Recover with a new pipeline execution as described above.
+> **Warning**: This triggers a real rollback of the deploy in progress, and the alarm notification email is sent to the `AlarmNotificationEmail` recipient. Tell the recipient first, and do not do this on a stage whose deploy you need to keep. The Version alarm returns to `OK` on its next evaluation if the new version had no errors. Recover with a new pipeline execution as described above.
 
 For what developers must keep compatible between the two versions, see [Gradual deployment of the Read function](../../developer/gradual-deployment.md). For the parameter itself, see the [CloudFormation Parameters Reference](./cloudformation-parameters.md).
 

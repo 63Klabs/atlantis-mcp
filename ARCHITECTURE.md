@@ -975,7 +975,7 @@ SSM parameters are created using the `generate-put-ssm.py` build script, which o
 
 | Branch | StageId | DeployEnvironment | Characteristics |
 |--------|---------|-------------------|-----------------|
-| test   | test    | TEST              | Immediate deploys, short log retention, verbose logging, no alarms/dashboards |
+| test   | test    | TEST              | Immediate deploys, short log retention, verbose logging, one alarm without actions (the Version alarm), no dashboards |
 | beta   | beta    | PROD              | Gradual deploys, long log retention, alarms, dashboards |
 | main   | prod    | PROD              | Gradual deploys, long log retention, alarms, dashboards |
 
@@ -983,9 +983,11 @@ Production environments use CodeDeploy gradual deployment (`Linear10PercentEvery
 
 ### Conditional Resources (PROD only)
 
-- CloudWatch Alarms: Read Lambda errors, Read Lambda latency, API Gateway errors, Doc Indexer errors
+- CloudWatch Alarms: Read Lambda version errors (the only alarm in the Read function's CodeDeploy deployment group), Read Lambda errors, Read Lambda latency, API Gateway errors, Doc Indexer errors
 - SNS Topics: Email notifications on alarm triggers
 - CloudWatch Dashboard: Operational visibility across all components
+
+TEST stacks create one of these resources, the Read Lambda version errors alarm, with its actions disabled and outside the deployment group.
 
 ## Monitoring
 
@@ -993,10 +995,13 @@ Production environments use CodeDeploy gradual deployment (`Linear10PercentEvery
 
 | Alarm | Metric | Threshold | Period |
 |-------|--------|-----------|--------|
-| Read Lambda Errors | Errors (Sum) | > 1 | 15 min |
+| Read Lambda Version Errors (deployment group) | Errors (Sum), the version being deployed | > 0 | 1 min |
+| Read Lambda Errors (email and dashboard only) | Errors (Sum) | > 1 | 15 min |
 | Read Lambda Latency | Duration (Avg) | > 5,000 ms | 5 min (2 eval periods) |
 | API Gateway Errors | Errors (Sum) | > 1 | 15 min |
 | Doc Indexer Errors | Errors (Sum) | > 1 | 15 min |
+
+The Version alarm is the only alarm CodeDeploy checks during the Read function's shift. TEST creates only the Version alarm, without actions, and it never stops a deploy there.
 
 ### Observability
 
@@ -1105,7 +1110,7 @@ Sources: [API Gateway](https://aws.amazon.com/api-gateway/pricing/), [Lambda](ht
 | CognitoUserPool | Cognito User Pool | Per MAU |
 | SSM Parameters (~8) | SSM Parameter Store (standard) | Free |
 | CloudWatch Log Groups (5) | CloudWatch Logs | Per GB ingested |
-| CloudWatch Alarms (4) | CloudWatch Alarms (PROD only) | Per alarm |
+| CloudWatch Alarms (5 in PROD, 1 in TEST) | CloudWatch Alarms | Per alarm |
 | EventBridge Rule (1) | EventBridge scheduled rule | Free |
 | S3 Static Site | S3 + CloudFront (separate stack) | Storage + transfer |
 
@@ -1118,7 +1123,7 @@ A test environment with no traffic. The Doc Indexer runs weekly. No users are re
 - Doc Indexer runs 4 times/month (weekly), ~60 seconds each at 1024 MB
 - 0 registered users (no Cognito MAUs)
 - DynamoDB tables exist but have no traffic
-- No CloudWatch Alarms (TEST environment)
+- One CloudWatch alarm (the Version alarm, TEST, no actions)
 - Minimal log output (~1 KB per indexer run)
 
 | Component | Calculation | Cost |
@@ -1131,7 +1136,7 @@ A test environment with no traffic. The Doc Indexer runs weekly. No users are re
 | Cognito | 0 MAUs | $0.00 |
 | SSM Parameter Store | Standard params, ~4 reads | $0.00 |
 | CloudWatch Logs | < 10 KB total | $0.00 (free tier) |
-| CloudWatch Alarms | Not created in TEST | $0.00 |
+| CloudWatch Alarms | 1 standard alarm × $0.10 | $0.00 (free tier) |
 | EventBridge rule | 1 scheduled rule | $0.00 |
 | S3 static site | < 10 MB | $0.00 (free tier) |
 | **Total** | | **$0.00 / month** |
@@ -1170,11 +1175,11 @@ A production environment serving 1M MCP tool calls per month from AI assistants,
 | **SSM Parameter Store** | Standard params, cached reads | $0.00 |
 | **CloudWatch Logs** | ~2 GB ingestion (Read Lambda dominant) | $1.00 |
 | | ~2 GB storage (90-day retention) | $0.06 |
-| **CloudWatch Alarms** | 4 standard alarms × $0.10 | $0.40 |
+| **CloudWatch Alarms** | 5 standard alarms × $0.10 | $0.50 |
 | **X-Ray** | ~1M traces (under free tier + sampling) | $0.00 |
 | **EventBridge** | 1 scheduled rule | $0.00 |
 | **S3 static site** | ~50 MB storage | $0.00 |
-| **Total (before free tier)** | | **~$15.06 / month** |
+| **Total (before free tier)** | | **~$15.16 / month** |
 
 ### Free Tier Impact
 
@@ -1187,8 +1192,8 @@ The always-free tier significantly reduces costs, especially for Lambda and Dyna
 | DynamoDB: 25 RRU + 25 WRU capacity (always free) | −$0.50 (est.) |
 | DynamoDB: 25 GB storage free | −$0.50 |
 | CloudWatch Logs: 5 GB ingestion free | −$1.00 |
-| CloudWatch: 10 alarms free | −$0.40 |
-| **Total free tier savings** | **−$7.93** |
+| CloudWatch: 10 alarms free | −$0.50 |
+| **Total free tier savings** | **−$8.03** |
 
 ### Cost Summary
 
@@ -1196,7 +1201,7 @@ The always-free tier significantly reduces costs, especially for Lambda and Dyna
 |----------|-------------|-------------|
 | Test instance at rest | $0.00 | $0.00 |
 | 1M requests (with always-free tier) | ~$7.13 | ~$85.56 |
-| 1M requests (no free tier) | ~$15.06 | ~$180.72 |
+| 1M requests (no free tier) | ~$15.16 | ~$181.92 |
 
 ### Cost Breakdown by Service (1M Requests, Before Free Tier)
 
@@ -1205,7 +1210,7 @@ API Gateway     █████████████████████�
 Lambda compute  ████████████████████████████████████████████  $6.93  (46%)
 DynamoDB        █████████████████████  $3.13  (21%)
 CloudWatch Logs ███████  $1.06  (7%)
-CloudWatch Alarms ██  $0.40  (3%)
+CloudWatch Alarms ██  $0.50  (3%)
 ```
 
 Lambda compute is the largest cost driver, followed by API Gateway and DynamoDB. The serverless architecture means costs scale linearly with traffic and drop to zero when idle.

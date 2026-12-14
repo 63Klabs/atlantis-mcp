@@ -2,7 +2,7 @@
 
 ## Overview
 
-API Gateway invokes the Read function through its `live` alias. In PROD stages (`DeployEnvironment` `PROD`, currently `beta` and `prod`), CodeDeploy moves that alias to a new version gradually and rolls it back when `ReadLambdaErrorsAlarm` fires. This page is for developers who change code or data shapes. It explains what that means for the code you write: two versions answer requests at the same time, so anything they share has to work with both.
+API Gateway invokes the Read function through its `live` alias. In PROD stages (`DeployEnvironment` `PROD`, currently `beta` and `prod`), CodeDeploy moves that alias to a new version gradually and rolls it back when `ReadLambdaVersionErrorsAlarm`, which counts only the new version's Lambda errors, fires. This page is for developers who change code or data shapes. It explains what that means for the code you write: two versions answer requests at the same time, so anything they share has to work with both.
 
 Operators who deploy, tune, or override the shift should read the [deployment guide](../admin-ops/deployment/README.md) and the [CloudFormation parameters](../admin-ops/deployment/cloudformation-parameters.md). The requirements and design are in the [spec](../../.kiro/specs/0-0-7-api-gateway-live-alias/requirements.md) ([design](../../.kiro/specs/0-0-7-api-gateway-live-alias/design.md)).
 
@@ -50,7 +50,9 @@ while true; do
 done
 ```
 
-If `ReadLambdaErrorsAlarm` (created in PROD stages) fires during the shift, CodeDeploy stops the deployment within seconds (reason `ALARM_ACTIVE`) and runs its own rollback deployment. The alias stays on N, N+1 is deleted by the stack rollback, and the stack ends in `UPDATE_ROLLBACK_COMPLETE` about 40 seconds after the alarm. Everything that N+1 wrote while it was serving traffic is then read by N. The alarm watches the function's `Errors` metric and is not scoped to a version, so errors from N can also trigger it.
+If `ReadLambdaVersionErrorsAlarm` (PROD stages) sees one Lambda error from N+1 in a 60 second period during the shift, CodeDeploy stops the deployment within seconds (reason `ALARM_ACTIVE`) and runs its own rollback deployment. The alias stays on N, N+1 is deleted by the stack rollback, and the stack ends in `UPDATE_ROLLBACK_COMPLETE` about 40 seconds after the alarm. Everything that N+1 wrote while it was serving traffic is then read by N. Errors from N do not count, because the alarm's `ExecutedVersion` dimension is N+1. The `test` stage has the same alarm without actions, outside its deployment group, so it never stops a deploy there.
+
+A change that breaks a tool does not roll back. The handler turns an exception into an HTTP 500 response, and the JSON-RPC router returns a tool failure as HTTP 200 with error `-32603`. Lambda counts neither as an error. Only crashes, timeouts, out-of-memory, and init or import failures (for example a missing production dependency or layer module) count. With little traffic during a shift, the new version may also receive no request at all. Test tool behavior before you push.
 
 After a rollback the pipeline's Deploy stage cannot be retried, because its change set was consumed (`ChangeSetNotFound`). Fix the cause, then push a new commit, or start a new execution of the same pipeline:
 
@@ -58,7 +60,7 @@ After a rollback the pipeline's Deploy stage cannot be retried, because its chan
 aws codepipeline start-pipeline-execution --name <pipeline-name> --region us-east-1
 ```
 
-To see the rollback work on a stage, an operator can force `ReadLambdaErrorsAlarm` into `ALARM` with `aws cloudwatch set-alarm-state` during a shift. This triggers a real rollback and sends the alarm email, so tell the recipient first. The commands are in the [deployment guide](../admin-ops/deployment/README.md#testing-the-rollback).
+To see the rollback work on a stage, an operator can force `ReadLambdaVersionErrorsAlarm` (not `ReadLambdaErrorsAlarm`, which no longer stops a deploy) into `ALARM` with `aws cloudwatch set-alarm-state` during a shift. This triggers a real rollback and sends the alarm email, so tell the recipient first. The commands are in the [deployment guide](../admin-ops/deployment/README.md#testing-the-rollback).
 
 ## Compatibility rule
 
