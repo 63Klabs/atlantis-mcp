@@ -839,10 +839,14 @@ Resources:
         Enabled: !If [ IsProduction, True,  False]
         Type: !If [ IsProduction, !Ref FunctionGradualDeploymentType, "AllAtOnce"]
         Role: !Ref DeployRole
+        # >! 0-0-8-version-scoped-rollback-alarms: in PROD (beta and prod alike) the shift is
+        # >! gated only by the Version alarm, which counts the errors of the version being
+        # >! deployed. ReadLambdaErrorsAlarm stays for email and the dashboard (Q1, Q9).
+        # >! TEST and DEV list no alarm. Guarded by rollback-alarm-template.jest.mjs (A5).
         Alarms:
           Fn::If:
             - CreateAlarms
-            - - !Ref ReadLambdaErrorsAlarm
+            - - !Ref ReadLambdaVersionErrorsAlarm
             - - !Ref 'AWS::NoValue'
 
       CodeUri: src/lambda/read-function/
@@ -2345,6 +2349,54 @@ Resources:
         Subscription:
           - Endpoint: !Ref AlarmNotificationEmail
             Protocol: 'email'
+
+  # -- Read Lambda Function Version Error Alarm (rollback gate) --
+  # 0-0-8-version-scoped-rollback-alarms
+  # >! In PROD (beta and prod alike) this is the only alarm in ReadLambdaFunction's
+  # >! DeploymentPreference.Alarms, so CodeDeploy stops and rolls back a shift on the
+  # >! errors of the version being deployed, not on the errors of every version (Q1, Q9).
+  # >! It also exists in TEST, without actions and outside the deployment group, so the
+  # >! test stage can prove that its exact dimension set receives datapoints. A silent
+  # >! alarm cannot stop a bad deploy, and nothing else would show the mistake (Q3).
+  # >! Guarded by read-function/tests/unit/architecture/rollback-alarm-template.jest.mjs.
+
+  ReadLambdaVersionErrorsAlarm:
+    Type: "AWS::CloudWatch::Alarm"
+    Condition: IsNotDevelopment # TEST and PROD; not created for local DEV deploys
+    Properties:
+      AlarmName: !Sub '${Prefix}-${ProjectId}-${StageId}-ReadFunctionVersionErrors'
+      AlarmDescription: "Read Lambda Function errors > 0 in 60 s for the version being deployed only. Gates the Read function's CodeDeploy shift in PROD. Inert in TEST (no actions, not in the deployment group)."
+      MetricName: Errors
+      Statistic: Sum
+      ComparisonOperator: GreaterThanThreshold
+      Threshold: 0
+      Period: 60
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      # >! notBreaching: a candidate that receives no request during the shift must not block
+      # >! the deploy. The cost is that wrong dimensions would also read as OK, so the guard
+      # >! test pins them and the test and beta checks prove they receive datapoints.
+      TreatMissingData: notBreaching
+      Namespace: AWS/Lambda
+      # >! ExecutedVersion is the version CloudFormation just published (SAM's documented
+      # >! pattern). CloudFormation updates it in place after the new version exists and before
+      # >! the alias update starts the shift, so only the candidate's errors count. Resource
+      # >! must name the AutoPublishAlias (live); Lambda publishes no other qualifier here.
+      # >! Lambda Errors counts timeouts, out-of-memory, init or import failures, and crashes.
+      # >! The handler's HTTP 500 responses and the JSON-RPC -32603 results are not Lambda
+      # >! errors and do not trip this alarm (PLAN.md N1; spin-off S1 covers them).
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref ReadLambdaFunction
+        - Name: Resource
+          Value: !Sub '${ReadLambdaFunction}:live'
+        - Name: ExecutedVersion
+          Value: !GetAtt ReadLambdaFunction.Version.Version
+      # >! Actions follow CreateAlarms, the condition that creates the topic, so the topic is
+      # >! referenced only where it exists. TEST: no actions and no email (Q3). PROD: the
+      # >! existing topic; no new email subscription (Q1).
+      ActionsEnabled: !If [CreateAlarms, true, false]
+      AlarmActions: !If [CreateAlarms, [!Ref ReadLambdaErrorAlarmNotification], !Ref 'AWS::NoValue']
 
   # -- ApiGateway Error Alarm --
 
