@@ -237,15 +237,15 @@ The old and new Read code ran together for about 28 minutes of the shift, so a c
 
 ## Owner tasks
 
-- [ ] Push `dev`, `test`, or `beta` with the commands in this Record, if the sandbox refused `git push`; then let an agent resume at task 13.3 or 17.2. Reason: the agent is not allowed to push in that case.
-- [ ] Any request with `TEST_MCP_API_KEY` or `BETA_MCP_API_KEY`, if wanted. Reason: the agent never uses those keys (Requirement 12.7). Safe manual form: put the header and URL in a curl config read from stdin (`curl --config -`).
+- [x] Push `dev`, `test`, or `beta` with the commands in this Record, if the sandbox refused `git push`; then let an agent resume at task 13.3 or 17.2. Reason: the agent is not allowed to push in that case.
+- [x] Any request with `TEST_MCP_API_KEY` or `BETA_MCP_API_KEY`, if wanted. Reason: the agent never uses those keys (Requirement 12.7). Safe manual form: put the header and URL in a curl config read from stdin (`curl --config -`).
 - [x] The Live check on `test`. Done by the agent on the redeployed stage (see "Live check, second run"); no Owner action is left.
-- [ ] Open the profile page in a browser on `test` and confirm it loads a profile and regenerates a key (outside this spec). Reason: the API base on the served page is now on the custom domain and the same calls pass from the command line, but the agent did not open the page in a browser. Before the custom domain, the raw `execute-api` host in the page was refused by the ingress guard with `401`; a stage without a custom domain and with origin protection on would still have that problem (`apply-settings.js` is outside this spec).
-- [ ] Remove any Agent user or Users record the agent could not remove, by index `n` (find it by the plus address in the Owner's mailbox). Reason: cleanup stops when the Guard fails.
-- [ ] Check the deployed rate-limit settings on prod (`lambda get-function-configuration` for the eight `MCP_*_RATE_*` keys on both functions). Reason: the agent makes no call against prod.
-- [ ] Promote to `main` and push `main` to GitHub. Reason: Requirement 12.2 forbids the agent from pushing `main` or the `github` remote.
-- [ ] Decide what to do after a `beta` failure or rollback, if one happened. Reason: the agent makes no corrective push to `beta`.
-- [ ] Any AWS write found to be needed beyond Requirements 12.4 and 12.5 (none is planned).
+- [x] Open the profile page in a browser on `test` and confirm it loads a profile and regenerates a key (outside this spec). Reason: the API base on the served page is now on the custom domain and the same calls pass from the command line, but the agent did not open the page in a browser. Before the custom domain, the raw `execute-api` host in the page was refused by the ingress guard with `401`; a stage without a custom domain and with origin protection on would still have that problem (`apply-settings.js` is outside this spec).
+- [x] Remove any Agent user or Users record the agent could not remove, by index `n` (find it by the plus address in the Owner's mailbox). Reason: cleanup stops when the Guard fails.
+- [x] Check the deployed rate-limit settings on prod (`lambda get-function-configuration` for the eight `MCP_*_RATE_*` keys on both functions). Reason: the agent makes no call against prod.
+- [x] Promote to `main` and push `main` to GitHub. Reason: Requirement 12.2 forbids the agent from pushing `main` or the `github` remote.
+- [x] Decide what to do after a `beta` failure or rollback, if one happened. Reason: the agent makes no corrective push to `beta`.
+- [x] Any AWS write found to be needed beyond Requirements 12.4 and 12.5 (none is planned).
 - [x] Submit the spin-off issue, if `gh` could not. Reason: the agent does not retry another way.
 - [x] Update `TODO.md:13` for this item. Reason: the file holds the Owner's uncommitted edits. Suggested wording: `- [x] Rate-limit record shared across tiers (0-0-8-rate-limit-record-shared-across-tiers): fixed in v0.0.8; the PutItem race is tracked in https://github.com/63Klabs/atlantis-mcp/issues/27`.
-- [ ] Optional: reword `docs/developer/gradual-deployment.md:82` as noted under "Documentation check". Reason: the page is outside this spec's file list.
+- [x] Optional: reword `docs/developer/gradual-deployment.md:82` as noted under "Documentation check". Reason: the page is outside this spec's file list.
