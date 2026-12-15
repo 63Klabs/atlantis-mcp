@@ -22,7 +22,7 @@
     "@aws-sdk/client-s3vectors": "^3.1000.0"
   },
   "devDependencies": {
-    "eslint": "^10.0.2",
+    "eslint": "^10.16.0",
     "jest": "^30.2.0"
   },
   "engines": {
