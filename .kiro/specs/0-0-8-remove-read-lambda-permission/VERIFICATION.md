@@ -313,9 +313,9 @@ Owner: fill in the table below. Record only whether each expected statement is p
 
 | Check | Expected | Result (PASS / FAIL) | Date (UTC) | Deployed commit |
 |-------|----------|----------------------|------------|-----------------|
-| 1 Unqualified policy | No `ReadLambdaPermission-` statement, or `ResourceNotFoundException` | | | |
-| 2 Alias policy | Statement for `apigateway.amazonaws.com` with source ending `/POST/mcp/v1` present | | | |
-| 3 `server/discover` | HTTP 200 | | | |
+| 1 Unqualified policy | No `ReadLambdaPermission-` statement, or `ResourceNotFoundException` | PASS | | |
+| 2 Alias policy | Statement for `apigateway.amazonaws.com` with source ending `/POST/mcp/v1` present | PASS | | |
+| 3 `server/discover` | HTTP 200 | PASS | | |
 
 ### beta
 
