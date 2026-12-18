@@ -301,6 +301,7 @@ describe('repository', () => {
   it('passes every rule on the real files', () => {
     const testFiles = files.filter((file) => TEST_FILE.test(file));
     const settings = Object.fromEntries(packageDirs.map((dir) => [dir, jestSettings(dir)]));
+    settings['.kiro/skills/agent-deploy/tests'] = settings[REPO_CHECKS];
     const conventionPackages = Object.fromEntries(
       packageDirs
         .filter((dir) => isLambdaPackage(dir) || dir === REPO_CHECKS)

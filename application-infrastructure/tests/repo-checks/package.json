@@ -2,10 +2,11 @@
   "name": "repo-checks",
   "version": "0.0.1",
   "private": true,
-  "description": "Repository checks: skill format conformance and the pipeline guard test",
+  "description": "Repository checks: skill format conformance, the pipeline guard test, and the agent-deploy kit tests",
   "scripts": {
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0 && npm run lint:kit",
+    "lint:kit": "cd ../../.. && node application-infrastructure/tests/repo-checks/node_modules/eslint/bin/eslint.js --config application-infrastructure/tests/repo-checks/eslint.config.js --max-warnings 0 .kiro/skills/agent-deploy"
   },
   "devDependencies": {
     "@jest/globals": "30.5.2",
