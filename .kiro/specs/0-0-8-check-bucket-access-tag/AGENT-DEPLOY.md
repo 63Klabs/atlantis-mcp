@@ -1,3 +1,4 @@
+> **Historical.** Superseded by the agent-deploy kit 1.0.0 ([0-0-8-agent-deploy-kit](../0-0-8-agent-deploy-kit/)).
 # Agent-run deployments on `test` and `beta`: permissions and commands
 
 This document records the Kiro permission rules and the command shapes that let spec-task agents commit, push, deploy, and check the `test` and `beta` stages with no approval prompts. It was written after running spec `0-0-8-check-bucket-access-tag` end to end. It is a record for reuse in other projects, not a finished guide. A fuller review is planned.

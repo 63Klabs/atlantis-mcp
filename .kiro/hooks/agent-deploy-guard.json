@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "agent-deploy guard",
+      "description": "Blocks shell commands that read stage files, push outside dev/test/beta, call raw AWS writes or SSM, or send curl to stage hosts. Mode is set by hookMode in .kiro/agent-deploy.json.",
+      "trigger": "PreToolUse",
+      "matcher": "shell",
+      "action": { "type": "command", "command": ".kiro/agent-deploy/ad local hook" },
+      "timeout": 10,
+      "enabled": true
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+> **Historical.** Superseded by the agent-deploy kit 1.0.0 ([0-0-8-agent-deploy-kit](../0-0-8-agent-deploy-kit/)).
 # Agent command shapes and permission rules for this spec
 
 This addendum makes the runbook in [design.md](design.md) (R0 to R12) run without approval prompts. It builds on [../0-0-8-check-bucket-access-tag/AGENT-DEPLOY.md](../0-0-8-check-bucket-access-tag/AGENT-DEPLOY.md), which found that Kiro allows only command shapes that match an allow rule exactly, and that a model judge (`approve-for-me`) refuses anything unmatched.

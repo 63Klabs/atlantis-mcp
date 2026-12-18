@@ -1,3 +1,4 @@
+> **Historical.** Superseded by the agent-deploy kit 1.0.0 ([0-0-8-agent-deploy-kit](../0-0-8-agent-deploy-kit/)).
 # Agent command shapes and permission rules for this spec
 
 This addendum makes the runbook in [design.md](design.md) (R0 to R15, L1 to L4) run without approval prompts. It is the third in a series and builds on the two before it:

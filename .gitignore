@@ -30,3 +30,8 @@ __pycache__/
 !.git-blame-ignore-revs
 
 .kiro/settings
+
+# agent-deploy (0-0-8-agent-deploy-kit)
+.env-*
+!.env-*.example
+.agent-run/
