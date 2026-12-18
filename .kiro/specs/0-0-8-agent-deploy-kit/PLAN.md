@@ -1,10 +1,10 @@
 # Reusable kit for agent-run deploys and checks on test and beta
 
-> **Status**: Draft, 14 open questions
-> **Source of intent**: the owner's request in chat on 2026-12-15 (quoted in Section 1), plus the three AGENT-DEPLOY.md files it names. This directory has no `SPEC.md`. The plan treats the request as given intent. It treats the "Carrying this into a skill" proposals in [rollback-alarms AGENT-DEPLOY.md:329-352](../0-0-8-version-scoped-rollback-alarms/AGENT-DEPLOY.md) as proposals to review, because an agent wrote them.
-> **Reviewed against**: `test` at `699e2b6` on 2026-12-15. `dev`, `test`, and their `origin` refs are level. `beta` is at `5f4d750`, `main` at `f960c9c`.
+> **Status**: Locked on 2026-12-16. All 22 questions are answered and recorded in Section 9.
+> **Source of intent**: the owner's request in chat on 2026-12-15 (quoted in Section 1), the owner's answers to Q1 to Q22 on 2026-12-16, and the three AGENT-DEPLOY.md files the request names. This directory has no `SPEC.md`. The plan treats the request and the answers as given intent. It treats the "Carrying this into a skill" proposals in [rollback-alarms AGENT-DEPLOY.md:329-352](../0-0-8-version-scoped-rollback-alarms/AGENT-DEPLOY.md) as proposals to review, because an agent wrote them.
+> **Reviewed against**: `dev` at `c600e8b` on 2026-12-16. `test`, `beta`, and `main` and their `origin` refs are at `699e2b6`.
 
-Short names used below. **BT** = [`0-0-8-check-bucket-access-tag`](../0-0-8-check-bucket-access-tag/). **RL** = [`0-0-8-rate-limit-record-shared-across-tiers`](../0-0-8-rate-limit-record-shared-across-tiers/). **RA** = [`0-0-8-version-scoped-rollback-alarms`](../0-0-8-version-scoped-rollback-alarms/). **AD** = a spec's `AGENT-DEPLOY.md`, **V** = its `VERIFICATION.md`, **D** = `design.md`, **T** = `tasks.md`, **Rq** = `requirements.md`. "Owner" means the maintainer.
+Short names used below. **BT** = [`0-0-8-check-bucket-access-tag`](../0-0-8-check-bucket-access-tag/). **RL** = [`0-0-8-rate-limit-record-shared-across-tiers`](../0-0-8-rate-limit-record-shared-across-tiers/). **RA** = [`0-0-8-version-scoped-rollback-alarms`](../0-0-8-version-scoped-rollback-alarms/). **AD** = a spec's `AGENT-DEPLOY.md`, **V** = its `VERIFICATION.md`, **D** = `design.md`, **T** = `tasks.md`, **Rq** = `requirements.md`. "Owner" means the maintainer. In name patterns, **P** = Prefix, **J** = ProjectId, **S** = StageId, **R** = Region, **A** = AccountId, **O** = S3OrgPrefix.
 
 ## 1. Summary
 
@@ -14,67 +14,72 @@ The request:
 
 Six specs in this repository grew the method step by step. Each run rewrote it: a new runbook in `/tmp` written by the agent, 30 to 55 new permission rules added by the owner, and 100 or more lines of authority and secret-handling requirements. The last run (RA) needed no approval prompts. The owner still had to install 54 rules before it, and answer a stop during it.
 
-**Headline finding.** The permission rules stop prompts. They do not keep prod safe. The user file allows `source *`, `set *`, `python3 *`, `node -e *`, `curl *`, `git *`, and `aws cloudformation *` ([`~/.kiro/settings/permissions.yaml:11-135`](#34-permission-files-today)). Kiro does not read function bodies. In RA, three commands broke the shape rules and ran without a prompt ([RA V:247](../0-0-8-version-scoped-rollback-alarms/VERIFICATION.md)). Nobody has checked what the stage AWS profiles are allowed to do ([RA AD:315, 324](../0-0-8-version-scoped-rollback-alarms/AGENT-DEPLOY.md)). The real safety boundary has to be the AWS identity and the git host. That is also where the current guidance points: OWASP LLM06 Excessive Agency, the OWASP Top 10 for Agentic Applications (ASI03, identity and privilege abuse), and the AWS Well-Architected Agentic AI Lens (AGENTSEC03).
+**Headline finding.** The permission rules stop prompts. They do not keep prod safe. The user file allows `source *`, `set *`, `python3 *`, `node -e *`, `curl *`, `git *`, and `aws cloudformation *` (Section 3.4). Kiro does not read function bodies. In RA, three commands broke the shape rules and ran without a prompt ([RA V:247](../0-0-8-version-scoped-rollback-alarms/VERIFICATION.md)). Nobody has checked what the stage AWS profiles are allowed to do. The safety boundary has to be the AWS identity and the git host (decisions 5 and 6).
 
-**Recommended shape** (details in Section 6, open points in Section 10):
+**The kit after the owner's answers.** Working name **`agent-deploy`**, command `ad`.
 
-1. A committed **project manifest**. It lists stage names, branches, stage-file paths, variable names and their classes, local-gate packages, and caps. It holds no values.
-2. A reviewed, versioned **`ad` executable**. It loads one stage file in a clean child process and runs named operations. This removes the `unset` line, the `. ./.env-*` part that the model judge refused, and the runbook the agent writes in every spec.
-3. **Generated Kiro rules.** About ten rules per machine instead of about 40 per spec. A `PreToolUse` guard hook ships in the project's `.kiro/hooks/`.
-4. **Per-stage agent IAM roles**, from a policy template, and a git-host rule that blocks pushes to `main`.
-5. A **preflight** that refuses to start until rules, ignore status, credentials, and refs are right. A **Record template** and a **resume protocol**.
-6. A **standard agent-run policy** that specs reference, so each spec writes only what differs from it.
-
-The kit is packaged as an Agent Skill with `scripts/` and wrapped as a Kiro power so other projects can import it. Checks that belong to one spec become extension modules.
+1. **Atlantis-specific, Kiro-first, Linux-first.** It stays generic where that costs little, for example time handling in Node and a standard Agent Skill core.
+2. **Names derived, not stored.** From P, J, S, R, A and the Atlantis templates a project uses, `ad` derives the pipeline, CodeBuild projects, log groups, and the pipeline, application, and network stack names. Values that the templates do not fix, such as the CloudFront domain, API endpoints, and custom domains, are read from stack outputs. Stage files shrink to a few identifiers and secret references.
+3. **Secrets from SSM.** Stage files name SSM Parameter Store paths under an allowed root such as `/DEV/`. `ad` reads them inside its own process and never prints them.
+4. **A reviewed `ad` executable.** It runs each stage operation in a clean child process. Three Kiro rules cover it (`local`, `test`, `beta`), plus a committed `PreToolUse` guard hook. There is no MCP server. Projects may add small committed extensions written by agents.
+5. **Safety outside Kiro.** Dedicated per-stage agent IAM roles and a separate agent git identity that cannot push to `main`. An administrator deploys both from a kit template as one `P-J-agent-access` stack. Until then, a transition period runs on owner profiles. In that period agents may push only after the broad permission allows are removed and the guard hook is proven.
+6. **Distribution.** A Kiro power built in this repository under `.kiro/skills/agent-deploy/` and published to [`63Klabs/atlantis-with-kiro-ai`](https://github.com/63Klabs/atlantis-with-kiro-ai). Users install it from its GitHub folder URL. The Atlantis MCP lists that URL once it learns a `powers` asset type, which is a spin-off in this repository. The power is not submitted to the public Kiro registry, because it is specific to Atlantis.
 
 ## 2. Assessment of the request
 
-### 2.1 Requirements from the request (given)
+### 2.1 Requirements (given)
 
-| ID | Requirement | Verdict | Evidence |
-|----|-------------|---------|----------|
-| R1 | Standardize the method: preset commands, stage files, and approved permission rules | Clear and feasible | The three ADs share a core: BT AD:217-225, RL AD:24-43, RA AD:69-106 |
-| R2 | Reusable in other projects. Exportable as a skill, power, or other method | Feasible, with limits | Kiro skills can bundle `scripts/` and powers can bundle skills (kiro.dev/docs/skills, /docs/powers/create). Permission rules **cannot** ship in a repo or a power: "A cloned repo cannot inject permission rules" (kiro.dev/docs/permissions). A person must install them. See Q3 and Q7 |
-| R3 | Agents run tests, send traffic, and read logs on live test and beta without the maintainer | Feasible | RA ran with no prompt and no refusal ([RA V:45, 254](../0-0-8-version-scoped-rollback-alarms/VERIFICATION.md)) |
-| R4 | Only when safe, and never affecting prod | **Incomplete** | Prod is kept safe today by instructions and deny patterns only. The profiles were never checked ([RA AD:315, 324](../0-0-8-version-scoped-rollback-alarms/AGENT-DEPLOY.md)). In this project all stages, prod included, are in one AWS account ([BT V:16](../0-0-8-check-bucket-access-tag/VERIFICATION.md)). See Q5 and Q6 |
-| R5 | Draw on industry standards | Clear | Section 4.2 maps the controls |
-| R6 | Free up maintainer time during task execution | Clear. Needs a measure | Section 3.2 counts the owner's work per run. Proposed target: one setup per machine and project, then no stop during a run other than decisions declared before the run |
-| R7 | Ask clarifying questions now | Clear | Section 10 |
+| ID | Requirement | Source | Verdict | Evidence |
+|----|-------------|--------|---------|----------|
+| R1 | Standardize the method: preset commands, stage files, and approved permission rules | Request | Clear and feasible | The three ADs share a core: BT AD:217-225, RL AD:24-43, RA AD:69-106 |
+| R2 | Reusable in other projects and exportable as a skill or power | Request, Q3 | Feasible, with limits | Kiro skills can bundle `scripts/`, and powers can bundle skills (kiro.dev/docs/skills, /docs/powers/create). Permission rules cannot ship in a repo or a power ("A cloned repo cannot inject permission rules", kiro.dev/docs/permissions), so a person installs them |
+| R3 | Agents run tests, send traffic, and read logs on live test and beta without the maintainer | Request | Feasible | RA ran with no prompt and no refusal ([RA V:45, 254](../0-0-8-version-scoped-rollback-alarms/VERIFICATION.md)) |
+| R4 | Never affect prod | Request | Feasible with decisions 5, 6, and 22 | Today prod is protected only by instructions and deny patterns. All stages are in one account ([BT V:16](../0-0-8-check-bucket-access-tag/VERIFICATION.md)) |
+| R5 | Draw on industry standards | Request | Clear | Section 4.2 |
+| R6 | Free up maintainer time | Request | Clear | Target: one setup per machine and project, then no stop during a run except decisions declared before it |
+| R7 | Atlantis-specific. Kiro-first and Linux-first. Generic and cross-platform where that costs little | Q1 | Clear | Section 4.3 |
+| R8 | Keep it tight. Derive all resource names and ARNs (pipeline, network, storage, and application stacks) from the Atlantis naming convention and the templates in use | Q1 | Feasible. A few values need a stack-output lookup | Section 3.6 |
+| R9 | Pipelines with a GitHub source (deployed through CodePipeline) are in scope | Q1, Q19 | Clear | `template-pipeline-github` v2.0.7 through CodeConnections (decision 26). A push to the stage branch on GitHub starts the pipeline |
+| R10 | Distribute through the Atlantis MCP as an asset. Users install it from a link | Q1, Q3, Q20 | Feasible with spin-off S1 | The MCP has no `powers` asset type, and its `hooks` type is enabled with no content (Section 3.7). Kiro documents no one-click link for a power from a repository URL (Section 3.3), so the link is the GitHub folder URL with import steps (decision 27) |
+| R11 | No new MCP server. If a tool is needed later, add it to the Atlantis MCP after evaluation | Q2, Q14 S1 | Clear | |
+| R12 | Agent-written code is allowed in small amounts inside each project | Q2, Q22 | Clear | Committed extensions with read-only helpers (decision 29) |
+| R13 | Secrets come from SSM Parameter Store. A stage file gives a path such as `/DEV/*`, and the scripts read the secret from it | Q11, Q18 | Feasible. Replaces the earlier rule of no SSM reads (BT Rq19.4, RL Rq12.7, RA Rq7.4) | The earlier rule blocked reads of application secrets. This one reads developer-held secrets under an allowed root, inside `ad`. Decisions 21 and 25 limit it |
 
 ### 2.2 Proposals from RA AD "Carrying this into a skill" (reviewed, not given)
 
-| ID | Proposal | Verdict |
-|----|----------|---------|
-| P1 | Keep the shape contract, the `unset` line, and the command templates as the core | **Superseded if Q2 = A.** An `ad` executable that loads stage files in its own clean process makes the `unset` line and the sourcing templates unnecessary |
-| P2 | Move spec-specific values (package list, message prefix, ride-along regex, logical IDs) into a config file | Agree. This becomes the manifest plus a per-spec run file (Section 6.4) |
-| P3 | Rename `rl_` and `/tmp/rl0-0-8.*` to a neutral prefix | Agree. `ad`, with no version in any path |
-| P4 | Bundle rules by capability (`core`, `aws-read-extra`, `drill`, `live-user`) | Agree as **modules**. See Q10 |
-| P5 | Choose one dispatcher rule or one rule per function | Open. Q7. The answer depends on Q5 |
-| P6 | Preflight that lists missing rules | Agree. Extended in Section 6.8 |
-| P7 | Self-test of every function with fake values | Agree. Jest with a fake `aws` and `git` on `PATH` (Section 6.14) |
-| P8 | `rl_probe` as a standard first step, with the IAM actions next to it | Agree. Extended with an IAM simulation that the forbidden writes are denied |
-| P9 | Names check of both stage files | Agree. It moves into `ad preflight` |
-| P10 | Resume protocol | Agree. Q9 |
-| P11 | Starting-state check (branches level, ride-along clean) | Agree |
-| P12 | Open: keep `approve-for-me`, runbook location, one source for the variable list | Q8. Location: Q4. One source: the manifest |
+| ID | Proposal | Disposition |
+|----|----------|-------------|
+| P1 | Keep the shape contract, the `unset` line, and the command templates | Superseded by decision 2. `ad` loads stage files in its own clean process |
+| P2 | Move spec-specific values into a config file | Accepted: manifest plus a per-spec run file (Section 6.4) |
+| P3 | Rename `rl_` and `/tmp/rl0-0-8.*` | Accepted: `ad`, with no version in any path |
+| P4 | Bundle rules by capability | Accepted as modules (decision 10) |
+| P5 | One dispatcher rule or one rule per function | Decided: three rules (decision 7) |
+| P6 to P9 | Preflight, self-test, probe, names check | Accepted (Section 6.8) |
+| P10 | Resume protocol | Accepted, with state files (decision 9) |
+| P11 | Starting-state check | Accepted |
+| P12 | `approve-for-me`, runbook location, one source for the variable list | Decided: keep it on (decision 8). Location: decision 4. One source: the manifest |
 
 ### 2.3 Needs runtime verification
 
-| ID | What | How |
-|----|------|-----|
-| V1 | A `PreToolUse` hook in `.kiro/hooks/` receives the shell command text in the Kiro IDE, and exit code 2 blocks the call | The docs do not show the `tool_input` key for `execute_bash`, and the pages disagree on other exit codes (kiro.dev/docs/hooks/types, /docs/hooks/actions). Test with a hook that logs stdin to a file and blocks one harmless marker command |
-| V2 | A rule such as `"<path>/ad *"` matches `<path>/ad test poll <id> 14`, and arguments with `:` or `/` do not break the match | One harmless call per form, with `approve-for-me` off for that session |
-| V3 | What each stage profile may do: the read calls succeed, and the writes in Section 6.7 are `implicitDeny` or `explicitDeny` | `aws iam simulate-principal-policy` per profile. This is a read call, but it touches AWS, so the owner runs it or approves it |
-| V4 | Which identity `git push origin` uses (CodeCommit credential helper and profile) | `git config --get-regexp credential` and the helper's profile. Read only |
-| V5 | How long a Kiro MCP tool call may run (only if Q2 = B) | Kiro docs, then a test call |
-| V6 | Whether the projects that should use the kit run on macOS (BSD `date`, `sed`) | Ask (Q1) |
-| V7 | Why the IDE shell inherited `.env-beta` values ([BT PLAN:118](../0-0-8-check-bucket-access-tag/PLAN.md)) | `ad` cleans the environment either way. Find the cause so it does not recur in other projects |
+| ID | What | How and when |
+|----|------|--------------|
+| V1 | A `PreToolUse` hook in `.kiro/hooks/` receives the shell command in the Kiro IDE (probably `tool_input.command`), and exit code 2 blocks it | Hook files run in the IDE and matcher `shell` is documented, but the docs do not show the field ([kiro.dev/docs/hooks/types](https://kiro.dev/docs/hooks/types.md#pre-tool-use)). Log one real event to a file and block one harmless marker command. Pilot step 1 |
+| V2 | A rule such as `"<shim> test *"` matches `<shim> test poll <id> 14` | One harmless call per form. Pilot |
+| V3 | What each stage identity may do: the reads succeed, and the writes in Section 6.7 are denied | `iam simulate-principal-policy`. The owner approves the call. Pilot, then on every preflight |
+| V4 | Which identity `git push origin` uses | `git config --get-regexp credential`. Read only. Pilot |
+| V6 | Linux is the target. Show which GNU-only tools remain | `selftest` on Linux. macOS is best effort (decision 1) |
+| V7 | Why the IDE shell inherited `.env-beta` values ([BT PLAN:118](../0-0-8-check-bucket-access-tag/PLAN.md)) | `ad` cleans the environment either way. Find the cause for other projects |
+| V8 | The derived names match the deployed resources for this repository on `test` and `beta` | `ad <stage> names` confirms each one with a describe call. Pilot |
+| V9 | A Kiro power imported by GitHub folder URL keeps `skills/<name>/scripts/` and installs to `~/.kiro/powers/installed/<name>/` | Import from a branch of `atlantis-with-kiro-ai`. The permissions page names this path, and the import page does not describe it (kiro.dev/docs/permissions, /docs/powers/installation) |
+| V10 | The organization's SAM config scripts can deploy `agent-access.yml` as a stack without a StageId (`P-J-agent-access`), the way they deploy `P-J-storage` | Read the scripts' supported infrastructure types before the template is written. If they cannot, the admin deploys it with the scripts' generic template path or as a service-role stack. Migration step 4 |
 
-### 2.4 Trade-offs the request makes
+V5 (MCP tool timeouts) is dropped, because decision 2 rules out an MCP server.
 
-- **Autonomy against a person in the loop.** No prompts means no per-step review. The plan moves review earlier, to the manifest, the kit version, and the IAM policy, and keeps fixed stop points.
-- **A general tool against the proven runs.** The proven contract is tied to Kiro and to Atlantis CodePipeline. More general means more abstraction and less proof. Q1.
-- **One setup against per-spec flexibility.** A fixed operation catalog removes the owner's rule work in each spec. New kinds of checks then need a kit release or an extension module.
+### 2.4 Trade-offs
+
+- **Autonomy against a person in the loop.** Review moves earlier: to the manifest, the kit version, the IAM policy, and committed extensions. Fixed stop points stay.
+- **Derived names against stored names.** Derivation removes values from stage files and catches drift. It ties the kit to Atlantis template versions. Section 8 covers pattern changes.
+- **SSM secrets against plain files.** SSM removes secrets from disk. It adds an AWS read on every call that needs one, an IAM grant, and a setup step for the owner.
 
 ## 3. Current state
 
@@ -83,562 +88,519 @@ The kit is packaged as an Agent Skill with `scripts/` and wrapped as a Kiro powe
 | Spec | What it added | What went wrong |
 |------|---------------|-----------------|
 | `0-0-8-pin-auth-page-cdn-script` | Agent-run read checks on `test` | The sandbox refused `git push`, so the owner pushed ([V:60, 100](../0-0-8-pin-auth-page-cdn-script/VERIFICATION.md)) |
-| `0-0-8-revive-postdeploy-tests` | One `.env`, a runbook in `/tmp`, value scan and redaction, `poll_execution` ([D:637-655](../0-0-8-revive-postdeploy-tests/design.md)) | `None` line in CLI output |
+| `0-0-8-revive-postdeploy-tests` | One `.env`, a runbook in `/tmp`, value scan and redaction ([D:637-655](../0-0-8-revive-postdeploy-tests/design.md)) | `None` line in CLI output |
 | `0-0-8-prune-tests-and-ensure-automation` | `awsq` wrapper ([D:945-965](../0-0-8-prune-tests-and-ensure-automation/design.md)) | |
-| BT | Two stage files, the clean-stage `unset` prefix, the scan gate bound to the staged tree, push to `beta`, rules in the **user** file | One model-judge refusal ([V:378-385](../0-0-8-check-bucket-access-tag/VERIFICATION.md)). Local gate covered one package, so the first build failed. Two corrective pushes. `/tmp` runbook lost |
-| RL | The `rl_*` function contract, a Live check with Cognito test users and cleanup, the Run record in `.agent-run/` | A stage log line printed in the session ([V:235](../0-0-8-rate-limit-record-shared-across-tiers/VERIFICATION.md)). Live check blocked by origin protection, so the owner fixed the custom domain ([V:166-180](../0-0-8-rate-limit-record-shared-across-tiers/VERIFICATION.md)) |
+| BT | Two stage files, the clean-stage `unset` prefix, a scan gate bound to the staged tree, push to `beta`, rules in the **user** file | One model-judge refusal ([V:378-385](../0-0-8-check-bucket-access-tag/VERIFICATION.md)). Local gate covered one package. Two corrective pushes. Runbook in `/tmp` lost |
+| RL | The `rl_*` function contract, a Live check with Cognito test users and cleanup, the Run record in `.agent-run/` | A stage log line printed in the session ([V:235](../0-0-8-rate-limit-record-shared-across-tiers/VERIFICATION.md)). Live check blocked by origin protection ([V:166-180](../0-0-8-rate-limit-record-shared-across-tiers/VERIFICATION.md)) |
 | RA | A failing-deploy drill on `beta`, capped traffic, CloudWatch and CodeDeploy reads, 20 AWS-write denies, 18 lessons | Three shape slips ran without a prompt. Two mutations ran in parallel. One DF3 stop. A flaky test cost a corrective push ([V:111, 138, 247](../0-0-8-version-scoped-rollback-alarms/VERIFICATION.md)) |
-| `0-0-8-remove-read-lambda-permission` | No agent deploy, by decision ([PLAN:113](../0-0-8-remove-read-lambda-permission/PLAN.md)). Owner-run stage blocks that check themselves and print `STOP` on a wrong `STAGE_ID` ([V:252-271](../0-0-8-remove-read-lambda-permission/VERIFICATION.md)) | |
+| `0-0-8-remove-read-lambda-permission` | No agent deploy, by decision ([PLAN:113](../0-0-8-remove-read-lambda-permission/PLAN.md)). Owner-run stage blocks that check themselves ([V:252-271](../0-0-8-remove-read-lambda-permission/VERIFICATION.md)) | |
 
 ### 3.2 What the owner did in each run
 
 | Run | Before the run | During the run | After the run |
 |-----|----------------|----------------|---------------|
 | BT | About 40 rules in the user file | Allowed a ride-along commit, allowed `build_failure *` after a refusal, tagged a bucket | Owner tasks, merge to `main` |
-| RL | About 30 rules, advised `chmod 600` | Fixed the profile page's custom domain (a file the agent may not edit) | Browser check, owner tasks |
-| RA | 54 allow and deny rules, levelled the refs (ST1) | Answered DF3 after a stop, asked for an issue to be filed | Owner tasks |
+| RL | About 30 rules | Fixed the profile page's custom domain | Browser check, owner tasks |
+| RA | 54 allow and deny rules, levelled the refs | Answered DF3 after a stop | Owner tasks |
 
-Most of the owner's time went to rules that are specific to one spec. Those rules are now in the user file, where they apply to every project. The remaining stops were real decisions (DF3), or failures outside the agent's authority (custom domain).
-
-### 3.3 How Kiro decides (official docs, fetched 2026-12-15)
+### 3.3 How Kiro decides and installs (official docs, fetched 2026-12-15 and 2026-12-16)
 
 | Fact | Source |
 |------|--------|
-| Effects are `deny` > `ask` > `allow` > `evaluate`. No scope overrides another. The most restrictive effect wins | kiro.dev/docs/permissions |
-| Shell globs: `*` only. A command is split at `;`, `&&`, `\|\|`, and `\|`, and each part is checked | same |
-| Assignments, `export`, and `for` headers are separate parts with no default allow (IDE 1.7.2+). `FOO=1 cmd` stays one part. Commands Kiro cannot parse are blocked (IDE 1.4.51+) | same |
-| `approve-for-me` sends parts that no rule matches to a classifier. It never overrides `deny` | same |
-| Permission rules cannot be committed to a repository. Agents can never write `~/.kiro/settings/`, `.kiro/settings/`, or `~/.kiro/workspace-roots/`. Writes to `.kiro/hooks`, `.kiro/agents`, and `.kiro/powers` always ask | same |
-| Sub-agent calls are checked against the parent policy and their own. The stricter one wins | kiro.dev/docs/custom-agents/subagents |
-| `PreToolUse` can block with exit code 2. `PermissionRequest` (IDE 1.4.236+) can answer a prompt with allow or deny, but never overrides a `deny` | kiro.dev/docs/hooks, /docs/hooks/types |
-| Powers follow the Agent Plugins format (`plugin.json`, `skills/`, steering, `mcp.json`). They install from a repository URL in the IDE. Power hooks run only in Kiro CLI 3.9+ | kiro.dev/docs/powers, /docs/powers/create |
-| The IDE ignores a custom agent profile that has a `hooks` field | kiro.dev/docs/ide/whats-new-v1/agent-config |
-| The sandbox (`~/.kiro/settings/sandbox.json`) is off here (`"enabled": false`) | `~/.kiro/settings/sandbox.json` |
+| `deny` > `ask` > `allow` > `evaluate`. No scope overrides another | [kiro.dev/docs/permissions](https://kiro.dev/docs/permissions.md) |
+| Shell globs support only `*`. Commands are split at `;`, `&&`, `\|\|`, and `\|`, and each part is checked. Assignments are separate parts with no default allow | same |
+| `approve-for-me` sends unmatched parts to a classifier. It never overrides `deny` | same |
+| Rules cannot be committed. Agents can never write `~/.kiro/settings/` or `~/.kiro/workspace-roots/`. Writes to `.kiro/hooks` and `.kiro/powers` always ask | same |
+| `PreToolUse` blocks with exit code 2. Hook files in `.kiro/hooks/` run in the IDE. Power-shipped hooks run only in Kiro CLI 3.9+ | [kiro.dev/docs/hooks/types](https://kiro.dev/docs/hooks/types.md), [/docs/powers/create](https://kiro.dev/docs/powers/create.md) |
+| Powers install from a public GitHub folder URL (**Add Custom Power → Import power from a repository URL**). With no branch in the URL, Kiro installs from `main`. One repository can hold several powers. Updates use **Check for updates**. Tag pinning is not documented | [kiro.dev/docs/powers/installation](https://kiro.dev/docs/powers/installation.md) |
+| No documented link installs a power from a repository URL. Catalog powers use `kiro.dev/launch/powers/add/?name=<name>`, whose parameters are not documented. MCP servers have a documented link: `kiro.dev/launch/mcp/add?name=…&config=…` | [/docs/powers](https://kiro.dev/docs/powers.md), [/docs/mcp/share](https://kiro.dev/docs/mcp/share.md) |
+| Skills can be imported from a GitHub folder URL (a subdirectory, `main` by default) | [kiro.dev/docs/skills](https://kiro.dev/docs/skills.md) |
+| Public registry submissions go through `kiro.dev/registry/submit`. No private registry format is documented | [/docs/powers](https://kiro.dev/docs/powers.md) |
 
 ### 3.4 Permission files today
 
-- User file (`~/.kiro/settings/permissions.yaml`, 254 lines):
+- **User file** (`~/.kiro/settings/permissions.yaml`, 254 lines):
   - BT's spec rules, including this project's 14-name `unset` line (lines 190-245). These apply to every project on the machine.
-  - Broad allows: `rm *` (22), `echo *` (41), `node -e *` (57), `node *` (67), `cat *` (78), `python3 *` (80), `git *` (90), `set *` (98), `read *` (102), `gh api *` (112), `curl *` (114), `aws cloudformation *` (115), `aws cloudfront *` (117), `env` (135), `source *` (11).
+  - Broad allows: `source *` (11), `rm *` (22), `echo *` (41), `node -e *` (57), `node *` (67), `cat *` (78), `python3 *` (80), `git *` (90), `set *` (98), `read *` (102), `gh api *` (112), `curl *` (114), `aws cloudformation *` (115), `aws cloudfront *` (117), `env` (135).
   - `policies: [approve-for-me]` (253-254).
-- Workspace file (`~/.kiro/workspace-roots/7cfe3063d7236cf7/permissions.yaml`): about 120 entries. They include one-off shapes from earlier specs (a multi-line `bash -c '…'` at line 30, `for f in …` headers), `aws codepipeline *` (line 11), all `rl_*` rules, and the RA deny list.
-- The `grep *.env-*` deny also blocks harmless names-only checks and searches for the text `.env-`. A sub-agent hit it in this review.
+- **Workspace file** (`~/.kiro/workspace-roots/7cfe3063d7236cf7/permissions.yaml`): about 120 entries, including one-off shapes (a multi-line `bash -c '…'` at line 30), `aws codepipeline *` (11), every `rl_*` rule, and the RA deny list.
+- The `grep *.env-*` deny also blocks harmless names-only checks.
 
-### 3.5 Pipeline facts the kit relies on
+### 3.5 Pipeline facts
 
-- Branch model `dev → test → beta → main` (AGENTS.md 4.1). `beta` is a PROD-type environment. A guard must test `STAGE_ID`, never `DeployEnvironment`.
-- `buildspec.yml` builds `tests/repo-checks`, five Lambda packages, and three layers. PostDeploy runs `src/static`, `tests/postdeploy-verify`, and `tests/postdeploy`. A local gate must cover every package (lesson 6, [RA AD:25-48](../0-0-8-version-scoped-rollback-alarms/AGENT-DEPLOY.md)).
-- Measured run times. On `test`, about 8 to 9 minutes ([RA V:87, 101](../0-0-8-version-scoped-rollback-alarms/VERIFICATION.md), [RL V:113](../0-0-8-rate-limit-record-shared-across-tiers/VERIFICATION.md)). On `beta`, 37 to 39 minutes, because of the gradual shift ([RL V:206](../0-0-8-rate-limit-record-shared-across-tiers/VERIFICATION.md), [RA V:142](../0-0-8-version-scoped-rollback-alarms/VERIFICATION.md)).
-- `origin` is CodeCommit (`git-codecommit.us-east-2`). `github` is a separate remote that agents must not touch.
-- The 14 stage variable names are listed in the `unset` line ([RL AD:31](../0-0-8-rate-limit-record-shared-across-tiers/AGENT-DEPLOY.md)). Three are secrets or personal data (`TEST_MCP_API_KEY`, `BETA_MCP_API_KEY`, `AGENT_TEST_EMAIL`). The rest are identifiers. Each run treated every value as secret.
-- `.env-test`, `.env-beta`, and `.agent-run/` are ignored only by the catch-all `.*` rule (`.gitignore:2`). Other Atlantis projects may not have that rule.
+- Branch model `dev → test → beta → main` (AGENTS.md 4.1). `beta` is a PROD-type environment, so a guard must test `STAGE_ID`, never `DeployEnvironment`.
+- `buildspec.yml` builds `tests/repo-checks`, five Lambda packages, and three layers. PostDeploy runs three packages.
+- Run times: `test` about 8 to 9 minutes; `beta` 37 to 39 minutes, because of the gradual shift ([RL V:113, 206](../0-0-8-rate-limit-record-shared-across-tiers/VERIFICATION.md), [RA V:87, 142](../0-0-8-version-scoped-rollback-alarms/VERIFICATION.md)).
+- `origin` is CodeCommit (`git-codecommit.us-east-2`). `github` is the public release mirror (`.github/workflows/release-gate.yml:12-13`, `docs/developer/release-process.md:90`). Agents must not touch it.
+- The 14 stage variables are named in the `unset` line ([RL AD:31](../0-0-8-rate-limit-record-shared-across-tiers/AGENT-DEPLOY.md)). Six of them can be derived or looked up (Section 3.6).
+- `.env-test`, `.env-beta`, and `.agent-run/` are ignored only by the catch-all `.*` rule (`.gitignore:2`).
+
+### 3.6 What Atlantis naming lets an agent derive
+
+Sources: Atlantis MCP, `template-pipeline` v2.0.25, `template-pipeline-github` v2.0.7, `template-network-route53-cloudfront-s3-apigw` v0.2.1, `atlantis-sam-config-scripts` v0.0.22 (`ConfigManager.get_stack_name`), and this repository's `template.yml` and `template-configuration.json`.
+
+| Item | Pattern | How |
+|------|---------|-----|
+| Pipeline | `P-J-S-Pipeline`, ARN `arn:aws:codepipeline:R:A:P-J-S-Pipeline` | Template resource `ProjectPipeline`, both source variants |
+| CodeBuild projects | `P-J-S-Build`, `P-J-S-PostDeploy`, `P-J-S-Promote` | Pipeline template |
+| Build log groups | `/aws/codebuild/P-J-S-Build`, `/aws/codebuild/P-J-S-PostDeploy` | Pipeline template modules |
+| Application stack | `P-J-S-application` | Hard-coded in the pipeline's change-set actions |
+| Pipeline stack | `P-J-S-pipeline` | SAM config scripts convention |
+| Network stack | `P-J-S-network` | SAM config scripts convention. Confirm by lookup |
+| Storage stack | `P-J-storage` (no StageId) | SAM config scripts convention |
+| SSM app hierarchy | `${ParameterStoreHierarchy}${DeployEnvironment}/P-J-S/` | Pipeline parameter. `ParameterStoreHierarchy` is read from the pipeline stack's parameters |
+| Tags | `atlantis:ApplicationDeploymentId = P-J-S` | `template-configuration.json:29` |
+| Project resources (this repo) | `P-J-S-ReadFunction`, `-AuthFunction`, `-WebApi`, `-Users`, `-UserPool`, `/aws/lambda/<function>` | `template.yml:831, 1151, 672, 1058, 1096, 1250` |
+| CloudFront domain and distribution ID | Network stack outputs `CloudFrontDomain`, `CloudFrontDistributionId` | Lookup |
+| Custom API URL | Network stack output `CustomURLForApi` | Lookup |
+| Project endpoints (this repo's MCP endpoint) | Application stack output `ApiEndpoint` (`template.yml:2497-2498`) | Lookup, declared in the manifest |
+| Alarms without `AlarmName` | Generated by CloudFormation | Lookup through stack resources (`template.yml:2311, 2392, 2425, 2446`) |
+
+What cannot be derived:
+- **Branch to stage mapping.** The pipeline template says StageId "does not need to match RepositoryBranch or DeployEnvironment", so the manifest declares it.
+- **Artifact bucket choice.** It is a free-form parameter, and the kit does not need it.
+- **API Gateway ID**, for execution logs only. It comes from a lookup.
+
+Upstream notes, not for this spec:
+- The per-prefix artifacts bucket policy trusts role patterns (`CodePipelineServiceRole-${Prefix}-*`) that do not match the current `P-Worker-J-S-*` role names.
+- No Atlantis template creates a read-only role per stage for an agent.
+
+### 3.7 Atlantis MCP agent assets
+
+- **Registry:** `application-infrastructure/src/lambda/read-function/config/agent-asset-types.js:40-69`. It defines `steering` (12 assets), `hooks` (`.kiro.hook`, `.json`, 0 assets), `agents-md` (0), and `skills` (8, flat `skills/{name}.md`). There is no `powers` type.
+- **S3 layout:** `{namespace}/utilities/v2/agent_assets/{folder}/{name}` (`models/s3-agent-assets.js:41-47`).
+- **Publishing:** assets are published by the `atlantis-with-kiro-ai` pipeline (`content/agent-assets/README.md` there), not by this repository.
+- **Multi-file skills:** a skill with `scripts/` cannot be served as one flat file (`.kiro/skills/README.md`, "Publishing as agent assets").
 
 ## 4. Review
 
 ### 4.1 Architecture
 
-The application is serverless and event-driven. It deploys only through the Atlantis CodePipeline on each branch (AGENTS.md 1, 4.2). The kit is developer tooling that runs on the maintainer's machine. It deploys nothing to AWS, so it fits the guardrails: no change to platform templates, no shared infrastructure, deployment through git pushes only. The one AWS-side item, the per-stage agent role, is an identity the organization owns. The kit provides a policy template, and an administrator deploys it the way the organization already deploys roles (Q5).
+The application is serverless and deploys only through the Atlantis pipeline on each branch (AGENTS.md 1, 4.2). The kit is developer tooling on the maintainer's machine. It deploys nothing, edits no platform template, and pushes only through git. The per-stage agent role is an identity the organization owns (Q15).
 
-**Where the operations run.**
-
-| Option | Fit | Main cost |
-|--------|-----|-----------|
-| **A. Reviewed `ad` executable plus generated rules and a hook** | Fits. It is the proven model with the weak points removed: the library is versioned instead of agent-written, stage values live in a child process instead of the agent's shell, and there is one command form | Kiro-specific rules and hook. Shell code needs care with portability |
-| B. Local MCP server with typed tools (`pipeline_poll`, `build_lines`, …) | Fits, and is what AWS recommends for agent access ([AWS Security Blog](https://aws.amazon.com/blogs/security/secure-ai-agent-access-patterns-to-aws-resources-using-model-context-protocol/)). Arguments get JSON-schema checks, there is one rule per tool, values never reach the shell, and it works in any MCP client | Large effort (a new server and its tests). Polls of 15 minutes or more may hit tool-call timeouts (V5). The agent still uses the shell for `git` |
-| C. Keep agent-written runbooks and add templates | Does not fit R6. The owner still adds rules each spec, and lesson 18 stays open | None now. The cost recurs every spec |
-
-Recommendation: A now, with B as a spin-off to evaluate (Q2). The `ad` operation names and arguments can map one-to-one to MCP tools later.
-
-**Kit components.**
+**Components and fit.**
 
 | Component | Fit | Note |
 |-----------|-----|------|
-| Project manifest (committed, no values) | Fits | One source for variable names, the hook's rules, the scan, and the generated rule snippet |
-| `ad` executable (versioned, in the skill's `scripts/`) | Fits | Replaces runbooks in `/tmp` |
-| Per-run state in `.agent-run/<run-id>/` (git-ignored, `0700`) | Fits | RL already uses `.agent-run/` ([RL Rq:310](../0-0-8-rate-limit-record-shared-across-tiers/requirements.md)) |
-| `PreToolUse` guard hook in `.kiro/hooks/` | Fits (V1) | Committable, deterministic, works in the IDE. Power-shipped hooks are CLI only |
-| Per-stage agent IAM role template | Fits with changes | Owned by the organization, not by this application stack |
-| Git-host branch protection | Fits | CodeCommit `codecommit:References` ([AWS docs](https://docs.aws.amazon.com/codecommit/latest/userguide/how-to-conditional-branch.html)). GitHub rulesets for GitHub-sourced projects |
-| Standard agent-run policy document | Fits | Replaces requirement blocks that each spec rewrote (BT Rq19-22, RL Rq12-17, RA Rq7-8) |
+| Project manifest `.kiro/agent-deploy.json` (committed, no identifiers) | Fits | Lists the templates in use, branch-to-stage mapping, variable names and classes, gate packages, caps, endpoint lookups, and allowed SSM roots |
+| Naming module | Fits | Derives names from the patterns in Section 3.6. Pinned to the template major versions it knows. Confirms each name with a describe call |
+| `ad` executable and shim | Fits | The kit is versioned. A committed shim `.kiro/agent-deploy/ad` finds the kit (workspace skill first, then the installed power) and checks the pinned checksum. Every project uses the same command text, so rules are identical |
+| Project extensions `.kiro/agent-deploy/ext/*.sh` | Fits | The small amount of agent-written code the owner allowed (decision 2) |
+| Per-run state `.agent-run/<run-id>/` | Fits | Git-ignored, mode `0700` |
+| `PreToolUse` guard hook in `.kiro/hooks/` | Fits (V1) | Committed and deterministic. Can also be published as a `hooks` asset in the Atlantis MCP |
+| Per-stage agent IAM roles and agent git identity | Fits | Kit template `agent-access.yml`, deployed by an administrator as `P-J-agent-access` through the SAM config scripts (decision 22). No Atlantis template has one today |
+| Agent git identity with a `main` deny | Fits | CodeCommit `codecommit:References` ([AWS docs](https://docs.aws.amazon.com/codecommit/latest/userguide/how-to-conditional-branch.html)), or a GitHub ruleset |
+| SSM secret references | Fits | The Atlantis pattern already keeps configuration in Parameter Store |
+| Standard agent-run policy | Fits | Replaces requirement blocks that each spec rewrote |
+| Atlantis MCP `powers` asset type | Fits (spin-off) | Discovery through the existing server, no new server (decision 14) |
 
 ### 4.2 Security
 
-**Threats and controls, strongest layer first.** OWASP's three root causes of excessive agency are too much functionality, too many permissions, and too much autonomy ([OWASP LLM06:2025](https://owasp.org/www-project-top-10-for-large-language-model-applications/2_0_vulns/LLM06_ExcessiveAgency.html)). Each row below closes one of them at the layer that cannot be talked around.
+OWASP names three root causes of excessive agency: too much functionality, too many permissions, and too much autonomy ([OWASP LLM06:2025](https://owasp.org/www-project-top-10-for-large-language-model-applications/2_0_vulns/LLM06_ExcessiveAgency.html)). The OWASP Top 10 for Agentic Applications (December 2025) adds goal hijack (ASI01), tool misuse (ASI02), identity and privilege abuse (ASI03), and human-agent trust exploitation (ASI09). The AWS Agentic AI Lens asks for agent identities separate from human ones and least privilege at each layer ([AGENTSEC03-BP02](https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentsec03-bp02.html), [BP03](https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentsec03-bp03.html)).
 
-| Threat | Today | Proposed control (layer) |
-|--------|-------|--------------------------|
-| A change reaches prod (ASI03 identity and privilege abuse) | Instructions and deny patterns. Profiles unchecked. One account for all stages | **IAM**: per-stage role. Allows read calls only on test or beta resources by the `Prefix-ProjectId-StageId-*` naming. Explicit deny on writes and on `*-prod-*` resources. Preflight runs an IAM simulation and refuses to start if a forbidden write is allowed (Q5) |
-| Push to `main`, force push, history rewrite | Kiro deny patterns, which BT and RL found gaps in (`+branch`, `HEAD:refs/heads/main`) | **Git host**: IAM deny on `GitPush` for `refs/heads/main` with the documented `Null` condition. Kiro denies stay as a second layer (Q6) |
-| A stage value leaks into the session, a file, or a commit | Values loaded into the agent's shell. Masking. Two-pass scan | **Process**: `ad` loads values in a child process started with a cleaned environment, and prints only allowlisted fields. The scan stays as the commit gate. The session log keeps anything printed, so prevention matters more than redaction (RL V:235) |
-| Instructions injected through build logs, HTTP bodies, or issue text (ASI01 goal hijack) | Allowlisted log lines | Keep the line allowlist. Never print raw bodies. The skill tells the agent to treat output as data. A stop on any line outside the allowlist that looks like an instruction is not worth its false positives |
-| Unplanned traffic or cost (ASI02 tool misuse) | `rl_discover` caps, by instruction | `ad request` is the only traffic path. HTTPS only, a per-stage hourly cap from the manifest, and a request log. The hook blocks raw `curl` to stage hosts if the manifest lists them (V1) |
-| Code the agent wrote in a runbook does something unexpected (ASI05) | Agent writes all bodies each spec ([RA AD:324](../0-0-8-version-scoped-rollback-alarms/AGENT-DEPLOY.md)) | Reviewed, versioned library with a checksum check at load. Spec extensions are separate files the owner can review before the run |
-| Approval fatigue and judge inconsistency (ASI09) | 54 rules per run, and the classifier judges the rest | About ten generated rules, plus the deterministic hook (Q7, Q8) |
-| Two agents or two calls at once on one stage | Lesson 18, by instruction | A per-stage lock file in `.agent-run/`, so `ad` refuses a second mutating call while one holds the lock |
-
-[AWS Well-Architected Agentic AI Lens AGENTSEC03-BP02](https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentsec03-bp02.html) asks for agent identities separate from human ones. [BP03](https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentsec03-bp03.html) asks for least privilege at each identity layer. Today the agent uses the owner's profiles. With a dedicated role that has a session name such as `agent-<run-id>`, every agent call shows in CloudTrail under that name, which gives an audit trail (NIST SP 800-53 AU-2 and AU-12).
+| Threat | Today | Control (layer) |
+|--------|-------|-----------------|
+| A change reaches prod (ASI03) | Instructions and deny patterns. Profiles unchecked | **IAM**: per-stage roles allow reads only on `P-J-test-*` or `P-J-beta-*` resources, with an explicit deny on writes and on `*-J-prod-*`. During the transition (decision 5), owner profiles are allowed for reads at once and for pushes under decision 23 |
+| Push to `main`, force push, history rewrite | Kiro deny patterns with known gaps | **Git host**: separate agent git identity that cannot push to `main`. Kiro denies as a second layer |
+| A secret leaks | Values loaded into the agent's shell | **Process**: `ad` reads stage files and SSM inside a child process started with a cleaned environment, and prints allowlisted fields only. With SSM, no secret sits on disk. The commit scan fetches the secrets in a child process and compares fixed strings |
+| SSM access becomes a path to application secrets | n/a | IAM grants `ssm:GetParameter` only under the manifest's roots (default `/DEV/`), and `kms:Decrypt` only through SSM (`kms:ViaService`). The application's `${hierarchy}TEST/…` and `PROD/…` paths stay out of reach. Raw `aws ssm get-parameter` stays denied in Kiro |
+| Instructions injected through logs or HTTP bodies (ASI01) | Allowlisted log lines | Keep the allowlist. Never print raw bodies |
+| Unplanned traffic (ASI02) | Caps by instruction | `ad request` is the only traffic path: HTTPS, manifest caps, request log. The hook blocks raw `curl` to stage hosts |
+| Agent-written code misbehaves (ASI05) | Bodies written each spec | Reviewed kit plus checksum. Project extensions are committed, read-only, and refused when dirty (decision 29) |
+| Approval fatigue and judge inconsistency (ASI09) | 54 rules per run | Three generated rules plus the hook. `approve-for-me` stays on and never overrides `deny` (decision 8) |
+| Parallel calls on one stage | Lesson 18 | A per-stage lock in `.agent-run/` |
 
 **Fail closed.** `ad` refuses to run when any of these is true:
-- a manifest variable is empty;
-- `STAGE_ID` is not on the manifest's allowlist;
-- the other stage's secret is present;
+- a required variable is empty;
+- `STAGE_ID` is not on the manifest's allowlist, or matches a forbidden pattern (`^p`);
+- the caller account from `sts get-caller-identity` differs from `ACCOUNT_ID`;
 - the stage file is not git-ignored, or not mode `0600`;
-- the library checksum differs;
+- an SSM reference is outside the allowed roots or does not resolve;
+- the kit checksum differs;
 - an argument fails its pattern.
 
-**Secrets in the manifest.** The manifest holds names and classes only (`secret`, `pii`, `identifier`). Keeping the files `0600` and git-ignored stays the owner's job, and preflight checks both.
+An audit trail comes from the agent role's session name (for example `agent-<run-id>`), which shows every agent call in CloudTrail (NIST SP 800-53 AU-2, AU-12).
 
-**Residual risk.** The agent can still run `echo "$X"` after sourcing a file by hand, because `source *` is allowed in the user file. The hook can deny sourcing a stage file directly (`. ./.env-*`, `source *.env-*`) once `ad` does all loading. Tightening the broad allows is a spin-off owner task (Q14, S2).
+**Residual risk.** Until S2 removes the broad allows (`source *`, `aws cloudformation *`, `curl *`), an agent using owner profiles can still run raw commands that `ad` would refuse. The hook narrows this. Pushes on owner profiles therefore wait until S2 is done and the hook is proven (decision 23).
 
 ### 4.3 Software engineering
 
-- **A stable contract.** Operation names and arguments are the public API, versioned with semver. A rename is a major version. Bodies can change in a patch.
-- **One source.** The manifest generates the rule snippet, the hook's tables, the scan's variable list, and the docs table. This answers P12's third question.
-- **Lessons become code** (from [RA AD:25-48](../0-0-8-version-scoped-rollback-alarms/AGENT-DEPLOY.md)):
-  - lesson 5: `--no-paginate` for single-value queries;
-  - lesson 6: the local gate covers every manifest package, with TEST and PROD;
-  - lesson 7: allowlist the lines, mask, skip `VERIFY_REPORT`;
-  - lesson 10: compare times as epoch;
-  - lesson 13: carried values go to state;
-  - lesson 15: skip echoed buildspec text;
-  - lesson 17: prove the answering version with metrics.
-  - Lessons 8, 14, and 16 are specific to this project and go in its manifest (known flaky tests, with seeds).
-- **Testing.** Jest, as the workspace rule requires. The tests run `ad` through `execFile` against a temporary repository, with fake `aws`, `git`, and `curl` on `PATH` that record their arguments and return fixtures. Every spawn gets a timeout, property tests get few runs, and no test calls `npm test`. Run `shellcheck` when it is installed. The kit's tests ship with it, so a project that imports it can run them.
-- **Portability.** RA uses GNU `date -d`. If macOS projects are in scope (V6), use `date -u -d` with a `gdate` fallback, or move time handling into Node, which every Atlantis project already has.
-- **Language.** Bash for `ad` keeps zero dependencies. Logic that would need `jq` acrobatics (redaction, JSON fields) goes into one Node helper with no npm dependencies, as RL's `rl-node.mjs` did.
-- **Spec workflow fit.** Today each spec repeats the authority and secret requirements, a runbook design, and an AGENT-DEPLOY addendum (about 400 to 700 lines per spec). With the kit, a spec's design names the kit version, the stages, the manifest modules it needs, its caps, and only its extra checks (Q12).
-- **Docs to keep in sync.** The skill's SKILL.md and references, `.kiro/skills/README.md` (the Contents table), `docs/developer/` (a new page on agent-run deploys), and CHANGELOG.md under v0.0.8. The changelog convention gives tooling an entry when contributors need to know about it (`changelog-convention-application.md:117`).
+- **Stable contract.** Operation names and arguments are the public API, versioned with semver.
+- **One source.** The manifest generates the rule snippet, the hook's tables, the scan list, and the docs table.
+- **Naming module.** It is a table of patterns per template and major version (`pipeline@2`, `pipeline-github@2`, `network@0.2`), not code spread across operations. Preflight compares the pipeline and network stacks' template versions with the table and stops on an unknown major version. If the stack shows no template version, preflight relies on the describe-call confirmation.
+- **Lessons become code** (RA AD:25-48): `--no-paginate`, the full-package gate with TEST and PROD, line allowlists, epoch times, state for carried values, skipping echoed buildspec text, and metrics to prove which version answered. Project lessons, such as known flakes and their seeds, go in the manifest.
+- **Testing.** Jest, as the workspace rule requires. `ad` runs through `execFile` against a temporary repository, with fake `aws`, `git`, and `curl` on `PATH`. Every spawn gets a timeout, property tests get few runs, and no test calls `npm test`. Run `shellcheck` when it is installed. The kit ships its tests.
+- **Portability (decision 1).** Bash for dispatch. Time, JSON, and redaction in one Node helper with no npm dependencies, which removes GNU `date -d`. Linux is the target, macOS is best effort, and Windows only through WSL.
+- **Stage-file parsing.** `ad` parses `NAME=value` lines and never `source`s the file, so a stage file cannot run code. The format stays valid for a shell, so the owner's own scripts can still `set -a; . ./.env-test; set +a`.
+- **Docs to keep in sync.** SKILL.md and references, the Contents table in `.kiro/skills/README.md`, a new `docs/developer/agent-run-deploys.md`, and CHANGELOG.md under v0.0.8.
 
 ### 4.4 Cloud engineering
 
-**IAM actions the core and modules need, all read.** This is the union of BT Rq19.3, RL Rq12.3, and RA Rq7.3.
+**IAM actions (read, per stage role).**
 
 | Module | Actions |
 |--------|---------|
 | core | `codepipeline:ListPipelineExecutions`, `GetPipelineExecution`, `ListActionExecutions`; `codebuild:BatchGetBuilds`; `logs:FilterLogEvents`, `DescribeLogStreams`; `cloudformation:DescribeStacks`, `DescribeStackResource(s)`, `DescribeStackEvents`; `sts:GetCallerIdentity` |
+| secrets | `ssm:GetParameter` on `arn:aws:ssm:R:A:parameter/DEV/*` (manifest roots); `kms:Decrypt` with `kms:ViaService = ssm.R.amazonaws.com` |
 | aws-read-extra | `cloudwatch:DescribeAlarms`, `DescribeAlarmHistory`, `GetMetricStatistics`; `codedeploy:GetDeploymentGroup`, `ListDeployments`, `GetDeployment`; `lambda:GetFunctionConfiguration` |
-| preflight | `iam:SimulatePrincipalPolicy` on the agent's own role only |
-| live-user (opt-in) | The Cognito admin calls and DynamoDB conditional writes in RL Rq12.4-12.5. These are writes and need their own role or statement, on test only |
+| preflight | `iam:SimulatePrincipalPolicy` on the role itself |
+| live-user (v1.1, opt-in) | RL Rq12.4-12.5, on `test` only, in a separate statement |
 
-- **Scope by name.** The Atlantis convention `Prefix-ProjectId-StageId-*` (AGENTS.md 3.2) lets resources be scoped per stage: stacks, pipelines, log groups, and build projects. Some read actions may not support resource-level scoping (for example `cloudwatch:DescribeAlarms`). Check each one against the Service Authorization Reference before writing the template. Where an action needs `*`, it is read-only, and the template says so.
-- **Prod in the same account.** Explicit `Deny` on `*` for write actions, plus a `Deny` on reads of `arn:…:*-${ProjectId}-prod-*`. Separate prod accounts are the stronger pattern ([AWS SRA account boundaries](https://docs.aws.amazon.com/prescriptive-guidance/latest/security-reference-architecture-generative-ai/account-and-trust-boundaries.html)). They are an organization decision and out of scope here.
-- **Git push identity.** The CodeCommit HTTPS helper signs with a profile (V4). The branch deny goes on that identity. If the agent pushes with the owner's own git credential, the branch deny must not lock the owner out of `main`. The usual fix is a separate agent git profile (Q6).
-- **Polling.** One `ListPipelineExecutions` call per minute per stage is far below API limits. `beta` runs take about 40 minutes, so `ad poll` keeps the 14-poll limit per call that RA used (tool timeout 960000 ms).
-- **Notifications.** Drills and alarms send email to the stage's alarm address (RA Rq7.6). The drill module states this, and preflight prints it.
-- **Cost.** The kit creates no resources. Live-user checks create Cognito users and DynamoDB items that cleanup removes. Leftovers become owner tasks (RL Rq15).
+- **Scope by name.** Stacks, pipelines, build projects, and log groups follow `P-J-S-*`, so each role can be scoped to its stage. Some reads may need `*` (for example `cloudwatch:DescribeAlarms`). Check each action in the Service Authorization Reference when writing the template.
+- **Prod in the same account.** Explicit deny on write verbs, and a deny on resources named `*-J-prod-*`. Separate prod accounts are stronger ([AWS SRA account boundaries](https://docs.aws.amazon.com/prescriptive-guidance/latest/security-reference-architecture-generative-ai/account-and-trust-boundaries.html)). That is an organization decision.
+- **Who hosts the role.** The research found no Atlantis template for it. Putting the role in the application stack is possible (the CloudFormation service role allows `iam:*` on `P-J-S-*`), but then anyone who can push to `test` can widen it. So the roles live in a separate `P-J-agent-access` stack that an administrator deploys (decision 22, Section 6.7).
+- **GitHub-source pipelines.** A push to the GitHub branch starts the pipeline through CodeConnections (`template-pipeline-github`). The manifest names the push remote, and branch protection is a GitHub ruleset (decision 26).
+- **SSM.** Standard-tier parameters have no extra cost. Each `ad` call that needs a secret makes one `GetParameter` call. No secret is cached on disk.
+- **Polling, notifications, cost.** One pipeline read per minute per stage. Alarm emails during drills (RA Rq7.6). The kit creates no resources.
 
 ## 5. Gaps and observations
 
-- **No `SPEC.md`.** This plan quotes the request. If you want a source-of-truth file, add `SPEC.md` here. The plan does not create one.
-- **Profiles never verified** (V3). Until they are, "never affects prod" rests on instructions.
-- **Stale and cross-project rules.** BT's rules and this project's `unset` line sit in the user file (Section 3.4), so they apply to every project. The kit's migration removes them (S2).
-- **Session transcripts** in `~/.kiro/sessions/` keep anything an agent printed, including RL's leaked line. Redaction cannot fix this afterwards, so the kit has to prevent the print.
-- **`.kiro/skills/README.md` publishing.** Atlantis agent assets carry single-file skills only. A skill with `scripts/` "will force the archive option in WS5a". Publishing through the Atlantis MCP server is blocked until that work exists (S3).
-- **`test-requirements.md` suggests `git stash`** (`:113-120`), which every agent-run spec forbids. The kit's policy says no stash, and the steering conflict is a note (S5).
-- **Two known flaky tests** (lessons 8 and 16) cost a corrective push in RA. They go in the manifest's known-flake list with seeds, and the owner task to fix them stays open (RA V:258).
-- **Starting branch.** RA started on `beta` ([RA V:241](../0-0-8-version-scoped-rollback-alarms/VERIFICATION.md)). This review started on `test`. Preflight checks out nothing. It reports the branch and stops if it is not `dev`.
+- **No `SPEC.md`.** This plan quotes the request and the answers.
+- **Prior decision changed.** Earlier specs forbade any SSM read. Decision 21 allows reads only under the manifest's roots and only inside `ad`. The agent-run policy must say so explicitly.
+- **Install link.** Kiro documents no one-click link for a power from a repository URL. The link is the GitHub folder URL with import steps (decision 27). That is a little short of one click, and it is the closest documented option.
+- **AGENTS.md 2.1 and 3.1.** The `agent-access.yml` template creates IAM roles, which AGENTS.md keeps out of application repositories when they are account-level or meant for administrators. This template is project-scoped (`P-J-*` names), it ships with the kit rather than in the application stack, and an administrator deploys it through the SAM config scripts, so it fits those rules.
+- **Stale and cross-project rules** in the user file (Section 3.4). Cleaned up in migration step 2 (decision 15).
+- **Session transcripts** in `~/.kiro/sessions/` keep anything an agent printed. Prevention matters more than redaction.
+- **Atlantis upstream notes** (Section 3.6): the role-pattern mismatch in the artifacts bucket policy, and no agent-role template. These go to the Atlantis template repository as issues, not edits (AGENTS.md 2.1).
+- **`test-requirements.md`** suggests `git stash` (`:113-120`). Note only (decision 15, S5).
 
 ## 6. Proposed approach
 
-Working name: **`agent-deploy`** (the operation prefix is `ad`). Parts marked "pending Q#" depend on an answer.
+### 6.1 Layout
 
-### 6.1 Components
+In this repository during the build (decision 4):
 
 ```text
-agent-deploy/                      (pending Q3, Q4 for the outer wrapper)
-  plugin.json                      Kiro power wrapper (Agent Plugins format)
-  skills/agent-deploy/
-    SKILL.md                       When to use, the run lifecycle, stop rules, record rules
-    scripts/ad                     The executable (bash); dispatches to modules
-    scripts/ad-node.mjs            Redaction, JSON, and time helpers (no npm dependencies)
-    scripts/modules/core.sh        Stage loading, scan, commit gate, pipeline, build, stack, logs
-    scripts/modules/aws-read-extra.sh
-    scripts/modules/traffic.sh     Capped HTTPS requests and the request log
-    scripts/modules/live-user.sh   Opt-in (pending Q10)
-    scripts/hooks/pretooluse-guard.mjs
-    references/manifest.schema.json
-    references/agent-run-policy.md Standard authority and secret rules that specs cite
-    references/record-template.md  VERIFICATION.md sections for a run
-    references/iam-agent-role.json Policy template with placeholders
-    references/lessons.md          The lessons, with the code that now handles each
-    references/rules-snippet.md    How to install the generated permission rules
-    tests/                         Jest suite with fake aws, git, and curl
-  skills/agent-deploy-setup/SKILL.md  Writes the manifest, runs preflight, prints the rules
+.kiro/skills/agent-deploy/
+  SKILL.md                         When to use, run lifecycle, stop rules, record rules
+  scripts/ad                       Dispatcher (bash)
+  scripts/ad-node.mjs              Redaction, JSON, time, dotenv parsing (no npm dependencies)
+  scripts/naming/atlantis.json     Name patterns per template and major version
+  scripts/modules/core.sh          Stage loading, secrets, scan, commit gate, pipeline, build, stack, logs
+  scripts/modules/aws-read-extra.sh
+  scripts/modules/traffic.sh
+  scripts/hooks/pretooluse-guard.mjs
+  references/manifest.schema.json
+  references/agent-run-policy.md   Standard authority and secret rules that specs cite
+  references/record-template.md
+  templates/agent-access.yml       Per-stage agent roles and agent git role (Section 6.7)
+  references/lessons.md
+  tests/                           Jest suite with fake aws, git, curl
+.kiro/skills/agent-deploy-setup/
+  SKILL.md                         Writes the manifest, shim, hook, .gitignore lines; prints the rules
 ```
 
-A project gets:
-- `.kiro/agent-deploy.json`: the manifest, committed, no values.
-- `.kiro/hooks/agent-deploy-guard.json`: committed.
-- `.agent-run/`: git-ignored run state.
+Published layout in `atlantis-with-kiro-ai`:
+
+```text
+powers/agent-deploy/
+  plugin.json
+  skills/agent-deploy/…            Same as above
+  skills/agent-deploy-setup/…
+```
+
+In each project that uses it:
+- `.kiro/agent-deploy.json`: the manifest, committed.
+- `.kiro/agent-deploy/ad`: the shim, committed.
+- `.kiro/agent-deploy/ext/*.sh`: project extensions, committed.
+- `.kiro/hooks/agent-deploy-guard.json`: the hook, committed.
+- `.env-test`, `.env-beta`: stage files, git-ignored.
+- `.agent-run/`: run state, git-ignored.
 
 ### 6.2 Command contract
 
 | Kind | Form | Notes |
 |------|------|-------|
-| Stage operation | `<ad-path> test <op> [args]`, `<ad-path> beta <op> [args]` | `ad` starts a child process with a cleaned environment (`env -i` plus `PATH` and `HOME`), loads exactly one stage file, checks `STAGE_ID` against the manifest, and runs the operation. No `unset`, no `set -a`, no sourcing in the agent's command |
-| Local operation | `<ad-path> local <op> [args]` | Runs with every manifest variable removed from the environment. Covers the gate, the scan, refs, and ride-along |
-| Commit | `git add -- <paths>`, then `<ad-path> local commit <msg-file>` | `commit` scans the staged diff and the message against each stage's values in separate child processes. It commits with `git commit -F` only if every scan is clean, then prints the SHA. This replaces the four-command sequence |
-| Push | plain `git push origin dev`, `git push origin dev:test`, `git push origin <sha>:refs/heads/beta` | Kept visible so the Kiro deny rules and the hook see them. `ad <stage> prepush <ref>` runs the idle, fetch, ancestor, and ride-along checks first |
-| Everything else | plain read commands (`git log`, `git status`, `ls`) | No stage file |
+| Stage operation | `.kiro/agent-deploy/ad test <op> [args]`, `… beta <op> [args]` | `ad` starts a child process with a cleaned environment, parses one stage file, resolves its secret references, derives names, checks `STAGE_ID` and the caller account, and runs the operation |
+| Local operation | `.kiro/agent-deploy/ad local <op> [args]` | Runs with every manifest variable removed: gate, refs, ride-along, preflight |
+| Commit | `git add -- <paths>`, then `… ad local commit <msg-file>` | Scans the staged diff and the message against each stage's values and secrets in separate child processes. Runs `git commit -F` only if every scan is clean |
+| Push | plain `git push <remote> dev`, `… dev:test`, `… <sha>:refs/heads/beta` | Kept visible to Kiro denies and the hook. `ad <stage> prepush <ref>` runs the idle, fetch, ancestor, and ride-along checks first |
+| Other | plain reads (`git log`, `git status`, `ls`) | No stage file |
 
-Rules for every command: one tool call per mutating command, never two in one block (lesson 18). A refused or prompting command stops the run. The agent records it and does not rewrite it (lesson 12).
+There is one mutating command per tool call (lesson 18). A refused or prompting command stops the run (decision 6).
 
 ### 6.3 Operation catalog (core)
 
 | Operation | Replaces | Prints |
 |-----------|----------|--------|
-| `local preflight` | names check, tool check, starting state, rule check | One `ok`, `WARN`, or `STOP` line per check (Section 6.8) |
-| `local selftest` | none | Each operation run against the fakes |
-| `local gate <package\|all> <TEST\|PROD>` | `rl_local_gate` | Lint and Jest summary lines, process counts. A known flake re-runs once alone |
-| `local commit <msg-file>` | `rl_scan` ×2, `rl_hash_ok`, `git commit` | `scan ok <stage>` per stage, then the commit SHA, or `MATCH <name> in <file>` |
+| `local preflight` | names, tool, start-state, and rule checks | `ok`, `WARN`, or `STOP` per check (Section 6.8) |
+| `local selftest` | none | Each operation against the fakes |
+| `local gate <package\|all> <TEST\|PROD>` | `rl_local_gate` | Lint and Jest summaries, process counts. A known flake re-runs once alone |
+| `local commit <msg-file>` | `rl_scan` ×2, `rl_hash_ok`, `git commit` | `scan ok <stage>` per stage and the commit SHA, or `MATCH <name> in <file>` |
 | `local ride-along <base> <head>` | `rl_ride_along` | `ride-along ok` or `STOP: <path>` |
-| `local refs` | `rl_beta_refs`, starting state | Branch positions and `level` or `STOP` |
-| `<stage> probe` | `rl_probe` | One line per read action, plus the IAM simulation result for each forbidden write |
+| `local refs` | `rl_beta_refs` | Branch positions, then `level` or `STOP` |
+| `<stage> names` | parts of `stage_init` | Each derived name **as an expression** (`${P}-${J}-${S}-Pipeline`) with `exists` or `missing`. Never the value |
+| `<stage> probe` | `rl_probe` | One line per read action, plus the IAM simulation per forbidden write |
 | `<stage> prepush <ref>` | idle, ancestor, ride-along | `prepush ok` or `STOP: …` |
 | `<stage> exec-for-sha <sha>` | `rl_exec_for_sha` | Execution ID, also written to state |
 | `<stage> poll <exec-id> <polls>` | `rl_poll` | One status per poll |
 | `<stage> actions <exec-id>` | `rl_actions` | Stage, action, status, times |
 | `<stage> build-lines <exec-id> <action>` | `rl_build_lines` | Allowlisted, masked lines |
-| `<stage> build-failure <exec-id> <action>` | `rl_build_failure` | Failure context with echoed buildspec text removed |
-| `<stage> stack-status` | `rl_stack_status` | `StackStatus` |
-| `<stage> log-scan <logical-id> <start> [end] <pattern-set>` | `rl_log_scan`, `logs_check` | Counts, then masked lines only when the count is not zero. Patterns come from the manifest |
-| `<stage> request <purpose> <path-id>` | `rl_discover` | `<utc> <stage> <purpose> http=<n> curl_exit=<n>`. HTTPS only, capped per hour, requests come from the manifest's request list |
-| `<stage> alarms [<sha>]` | `rl_alarm_states`, `beta_extras` | `<logical id> <state>` |
+| `<stage> build-failure <exec-id> <action>` | `rl_build_failure` | Failure context without echoed buildspec text |
+| `<stage> stack-status [application\|network\|pipeline]` | `rl_stack_status` | `StackStatus` |
+| `<stage> log-scan <logical-id> <start> [end] <pattern-set>` | `rl_log_scan` | Counts, then masked lines when the count is not zero |
+| `<stage> request <request-id>` | `rl_discover` | `<utc> <stage> <request-id> http=<n> curl_exit=<n>`. HTTPS only, capped, logged |
+| `<stage> alarms [<sha>]` | `rl_alarm_states` | `<logical id> <state>` |
+| `<stage> x <ext> <op> [args]` | spec runbook functions | Whatever the extension prints, through the same masking |
 
-Module operations (`aws-read-extra`, `live-user`, drill helpers) follow the same rules. Spec extensions live in `.agent-run/ext/<spec>.sh`, are called as `<ad-path> <stage> x <op>`, and the owner reviews them before the run (pending Q7, Q12).
+### 6.4 Manifest and stage files (example for this repository)
 
-### 6.4 Manifest (example for this repository)
+`.kiro/agent-deploy.json`, committed:
 
 ```json
 {
   "kit": "agent-deploy@1",
+  "templates": { "pipeline": "pipeline@2", "network": "network@0.2", "storage": "storage-s3-artifacts@2" },
+  "pushRemote": "origin",
+  "neverTouchRemotes": ["github"],
+  "devBranch": "dev",
   "stages": {
-    "test": { "branch": "test", "file": ".env-test", "stageIdPattern": "^test$", "type": "TEST" },
-    "beta": { "branch": "beta", "file": ".env-beta", "stageIdPattern": "^beta$", "type": "PROD" }
+    "test": { "branch": "test", "file": ".env-test", "stageId": "^test$", "deployEnvironment": "TEST" },
+    "beta": { "branch": "beta", "file": ".env-beta", "stageId": "^beta$", "deployEnvironment": "PROD" }
   },
   "forbiddenStageIds": ["^p"],
-  "devBranch": "dev",
-  "remotes": { "push": "origin", "neverTouch": ["github"] },
   "variables": {
     "PREFIX": "identifier", "PROJECT_ID": "identifier", "STAGE_ID": "identifier",
-    "REGION": "identifier", "PROFILE": "identifier", "PIPELINE_ARN": "identifier",
-    "APPLICATION_STACK_NAME": "identifier", "NETWORK_STACK_NAME": "identifier",
-    "CLOUDFRONT_DIST_ARN": "identifier", "CLOUDFRONT_DOMAIN": "identifier",
-    "MCP_ENDPOINT": "identifier",
-    "TEST_MCP_API_KEY": { "class": "secret", "stages": ["test"] },
-    "BETA_MCP_API_KEY": { "class": "secret", "stages": ["beta"] },
-    "AGENT_TEST_EMAIL": { "class": "pii", "stages": ["test"] }
+    "REGION": "identifier", "ACCOUNT_ID": "identifier", "PROFILE": "identifier",
+    "MCP_API_KEY": { "class": "secret", "stages": ["test", "beta"], "source": "ssm" },
+    "AGENT_TEST_EMAIL": { "class": "pii", "stages": ["test"], "source": "ssm" }
   },
+  "ssmRoots": ["/DEV/"],
+  "endpoints": {
+    "mcp": { "stack": "application", "output": "ApiEndpoint" },
+    "site": { "stack": "network", "output": "CloudFrontDomain" }
+  },
+  "requests": { "discover": { "endpoint": "mcp", "method": "POST", "body": "fixtures/discover.json" } },
   "gate": { "packages": ["tests/repo-checks", "src/lambda/auth-function", "…"], "environments": ["TEST", "PROD"] },
-  "knownFlakes": [{ "file": "read-function/tests/unit/utils/naming-validation-property.test.js", "seed": -1585084864 }],
+  "knownFlakes": [],
   "caps": { "requestsPerStageHour": 45, "correctivePushes": 3 },
-  "requests": { "discover": { "var": "MCP_ENDPOINT", "method": "POST", "body": "fixtures/discover.json" } },
   "modules": ["core", "aws-read-extra", "traffic"]
 }
 ```
 
-Each spec adds a small run file, `.kiro/specs/<spec>/agent-run.json`. It holds the commit prefix, the ride-along allowlist, extra modules, extra caps, and its extension file. It holds no values.
+`.env-test`, git-ignored, mode `0600`:
 
-### 6.5 Permission rules (generated, installed once by a person)
+```bash
+PREFIX=<prefix>
+PROJECT_ID=<project-id>
+STAGE_ID=test
+REGION=us-east-2
+ACCOUNT_ID=<account-id>
+PROFILE=<agent-or-owner-profile>
+MCP_API_KEY=ssm:/DEV/local-keys/<project-id>-test/ATLANTIS_MCP_API_KEY
+AGENT_TEST_EMAIL=ssm:/DEV/<prefix>-<project-id>-test/AGENT_TEST_EMAIL
+```
 
-`<ad-path> local rules` prints the snippet, and `preflight` checks that it is installed. The draft allow list:
+`PIPELINE_ARN`, `APPLICATION_STACK_NAME`, `NETWORK_STACK_NAME`, `CLOUDFRONT_DIST_ARN`, `CLOUDFRONT_DOMAIN`, and `MCP_ENDPOINT` leave the stage files. They are derived or looked up. A stage file may still set one of them as an override, for example a custom domain during a migration. `ad` then prints `override: <NAME>`.
 
-- `"<ad-path> local *"`, `"<ad-path> test *"`, `"<ad-path> beta *"` (pending Q7)
-- `git push origin dev`, `git push origin dev:test`, `git push origin *:refs/heads/beta` (narrower than today's `git *`)
+A spec adds `.kiro/specs/<spec>/agent-run.json`. It holds the commit prefix, the ride-along allowlist, extra modules, extra caps, and the DF decisions with defaults.
 
-The deny list:
-- the BT, RL, and RA git denies (main, force, `+`, mirror, delete, all, rebase, amend, reset);
-- direct sourcing or reading of stage files (`. ./.env-*`, `source *.env-*`, `cat`, `head`, `tail`, `sed`, `awk`, `cut`, `sort`, `diff` on `*.env-*`);
-- `env`, `printenv`;
-- the RA AWS-write list.
+### 6.5 Permission rules (generated, installed once per project by a person)
 
-The rules go in the **workspace** file for each project, not the user file, so they never leak across projects.
+`ad local rules` prints the snippet, and preflight checks that it is installed in the workspace file.
 
-### 6.6 Guard hook (`PreToolUse`, matcher `shell`, pending V1)
+- **Allow:**
+  - `".kiro/agent-deploy/ad local *"`, `".kiro/agent-deploy/ad test *"`, `".kiro/agent-deploy/ad beta *"`
+  - `git push <remote> dev`, `git push <remote> dev:test`, `git push <remote> *:refs/heads/beta`
+- **Deny:**
+  - the git denies from BT, RL, and RA;
+  - direct sourcing or reading of stage files;
+  - `env`, `printenv`;
+  - raw `aws ssm get-parameter*` and `aws secretsmanager get-secret-value*`;
+  - the RA AWS-write list.
 
-The hook reads the manifest and blocks with exit code 2 and a reason when a command does any of these:
+### 6.6 Guard hook (`PreToolUse`, matcher `shell`, proven by V1 in the pilot)
+
+The hook reads the manifest and blocks, with exit code 2 and a reason, a command that does any of these:
 - sources or reads a stage file directly;
-- names a profile or stage ID that is not on the manifest's allowlist;
-- pushes to anything other than the three allowed refspecs;
-- uses `--profile` together with an AWS write verb;
-- sends `curl` to a host built from a manifest variable.
+- names a stage ID or profile outside the manifest;
+- pushes to anything other than the three refspecs on the push remote, or touches a `neverTouchRemotes` entry;
+- uses an AWS write verb;
+- calls `aws ssm` directly;
+- sends `curl` to a host the manifest's endpoints resolve to.
 
-It allows everything else and leaves approval to the rules. The hook is deterministic and committed. It works in the IDE and does not depend on the classifier.
+### 6.7 Identity setup
 
-### 6.7 AWS and git setup, done once by the organization (pending Q5, Q6)
+**The `agent-access.yml` template** ships in the kit's `templates/`. An administrator deploys it once per Prefix and ProjectId as the stack `P-J-agent-access`, through the organization's SAM config scripts, so the usual tags apply (decision 22). The agent cannot change this stack: it is not in the application stack, and no pipeline deploys it.
 
-- `references/iam-agent-role.json` holds a policy template with `Prefix`, `ProjectId`, `StageId`, and `AccountId` placeholders. It has the module statements from Section 4.4, an explicit deny on write verbs, and a deny on `*-prod-*` resources. Stage files then name the agent profile (for example `PROFILE=<prefix>-<project>-test-agent`).
-- For a CodeCommit origin, a `GitPush` deny on `refs/heads/main` for the agent's git identity, with the `Null` condition from the AWS example. For a GitHub origin, a ruleset that limits pushes to `main` to the owner.
+| Item | Detail |
+|------|--------|
+| Parameters | `Prefix`, `ProjectId`, `AgentStageIds` (default `test,beta`), `ProdStageIdPattern` (default `prod`), `AgentPrincipalArns` (the people or SSO roles allowed to assume the agent roles), `SsmRoots` (default `/DEV/`), `SourceType` (`codecommit` or `github`), `RepositoryName` (CodeCommit only) |
+| Stage roles | `P-J-<stage>-AgentReadOnly` for each stage in `AgentStageIds`. Trust: `AgentPrincipalArns`, with a session name required, so CloudTrail shows `agent-<run-id>`. Permissions: the Section 4.4 module statements scoped to `P-J-<stage>-*` names, `ssm:GetParameter` under `SsmRoots`, `kms:Decrypt` through SSM only, `iam:SimulatePrincipalPolicy` on itself. Explicit deny on write verbs and on `*-J-<ProdStageIdPattern>-*` resources |
+| Git role (CodeCommit) | `P-J-AgentGit`. Allows `codecommit:GitPull` and `GitPush` on the repository. Denies `GitPush` on `refs/heads/main` with the documented `Null` condition. Not created when `SourceType` is `github` |
+| GitHub source | The template creates nothing. The setup skill documents a ruleset that limits `main` to the owner, and a fine-grained token for the agent that can push only to this repository |
+| Outputs | The role ARNs. The setup skill prints the `~/.aws/config` profile entries (`role_arn` and `source_profile`), and the owner adds them |
+
+The stage files then name the agent profiles. The CodeCommit credential helper for the agent uses the git role's profile.
+
+**Transition (decision 5).** Until the stack exists, owner profiles may be used, and every preflight prints `WARN: owner profile`. Read-only runs, including the pilot, may run at once. Pushes are allowed only after S2 has removed the broad AWS and `source` allows and V1 has proven the hook (decision 23).
 
 ### 6.8 Preflight (`ad local preflight`)
 
-These checks run in order. Any `STOP` ends the run before a stage is touched.
-
-1. Kit checksum, kit version against the manifest, tool versions (`aws`, `node`, `git`, `jq`, `curl`, `timeout`), and the Kiro version when it can be read.
-2. Stage files: present, git-ignored (`git check-ignore`), mode `0600`. Variable names match the manifest for each stage, by name only. No stage-only secret appears in the other stage's file.
+1. Kit checksum and version against the manifest. Tool versions. The Kiro version if it can be read.
+2. Stage files: present, git-ignored, mode `0600`. Names match the manifest for each stage. A stage-only secret appears in no other stage's file.
 3. The agent's shell holds no manifest variable (V7).
-4. Rules: the generated snippet is present in the workspace permission file (read only). Missing lines are printed.
-5. Hook installed and enabled.
-6. Refs: current branch is `dev`. Positions of `dev`, `test`, `beta`, and `main` and their `origin` refs. Ride-along state for the next promotion (P11). Clean index.
-7. Per stage: `probe` (read calls succeed, forbidden writes are denied by simulation), caller identity is not the prod identity, and pipeline idle state.
-8. A summary for the Record, with no values.
+4. The rule snippet is installed. The hook is installed and enabled.
+5. Refs: current branch is `dev`, plus branch positions, ride-along state, and a clean index.
+6. Per stage:
+   - the caller account matches `ACCOUNT_ID`;
+   - `names` reports every derived name as `exists`;
+   - the template versions match the naming table;
+   - each SSM reference resolves, with no value printed;
+   - `probe` passes;
+   - the identity is the agent role, or `WARN: owner profile` during the transition;
+   - the pipeline is idle.
+7. A summary for the Record, with no values.
 
 ### 6.9 Run lifecycle (in SKILL.md)
 
 1. Preflight.
-2. Local gate (all packages, TEST and PROD).
+2. Local gate.
 3. Commit.
-4. `prepush`, push `dev` and `dev:test`.
-5. `exec-for-sha`, `poll`, `actions`, `build-lines`.
-6. Spec checks on `test`.
-7. Test gate.
-8. `prepush beta` with the verified SHA.
-9. Push to `beta`, then poll and run the checks.
-10. Write the Record and the owner tasks.
+4. `prepush`, then push `dev` and `dev:test`.
+5. Poll, actions, build lines.
+6. Spec checks on `test`, then the test gate.
+7. `prepush beta` with the verified SHA, then push `beta`.
+8. Poll and run the checks on `beta`.
+9. Write the Record and the owner tasks.
 
-Corrective pushes are capped by the manifest. Stops follow one table. Decisions that may stop the run must be declared before it starts, in the spec's run file, as DF items with defaults (from RA ST1, DF1, and DF3).
+Decisions that may stop a run are declared before it starts, as DF items with defaults in `agent-run.json`.
 
 ### 6.10 Record
 
-`references/record-template.md` gives each `VERIFICATION.md` the same sections:
-- Summary, with kit version, run ID, and `<run-state>` path
+`references/record-template.md` gives each `VERIFICATION.md` these sections:
+- Summary, with kit version and run ID
 - Preflight
 - Local gate
-- One table per stage: SHA, execution ID, times in UTC, statuses, counts
+- One table per stage
 - Carried values
 - Requests
-- Deviations, each with the exact refused text
+- Deviations, with the exact refusal text
 - Owner tasks
 
-Names appear as expressions, account IDs as `<account-id>`, and test users as "agent user N". Times are in UTC only (RA V:87 gave away the local offset).
+Names appear as expressions, accounts as `<account-id>`, test users as "agent user N", and times in UTC only.
 
 ### 6.11 Modules and extensions
 
-`core`, `traffic`, and `aws-read-extra` cover BT, RL (except the Live check), and RA (except the drill). `live-user` takes RL's generic parts: the Run record, the Guard pattern, address naming, the confirmations before cleanup, and the per-check request cap. The Cognito steps stay project-specific behind a small adapter. The drill stays a per-spec extension that uses `traffic` and `aws-read-extra` (pending Q10).
+- **v1:** `core` (including secrets and naming), `traffic`, and `aws-read-extra` (decision 10).
+- **v1.1:** `live-user`, opt-in.
+- **Drills:** project extensions that use `traffic` and `aws-read-extra`.
+- **Extensions:** committed shell files that call kit helpers (`ad_aws`, `ad_mask`, `ad_request`, `ad_name`). They never read stage files directly and make no AWS writes. They are reached through `ad <stage> x <ext> <op>`.
 
-### 6.12 Packaging and export (pending Q3, Q4)
+### 6.12 Packaging and discovery
 
-Write the kit in this repository first, under the path Q4 picks, with its Jest suite in the Build stage like `tests/repo-checks`. Publish it as a power repository that the Kiro IDE can import by URL. The skills inside follow the Agent Skills format ([agentskills.io/specification](https://agentskills.io/specification)), so other tools can read SKILL.md even without the Kiro rules and hook.
+- Build and test in this repository (decision 4).
+- Publish `powers/agent-deploy/` to `atlantis-with-kiro-ai`.
+- Users install it with **Add Custom Power → Import power from a repository URL**, using the folder URL (`https://github.com/63Klabs/atlantis-with-kiro-ai/tree/main/powers/agent-deploy`). Updates use **Check for updates**.
+- Spin-off **S1** adds a `powers` asset type to the Atlantis MCP. It holds metadata only: name, version, description, folder URL, and install steps, so multi-file content need not be served. S1 also publishes the guard hook as a `hooks` asset. The Atlantis MCP static site shows the same folder URL with a copy button and the steps (decision 27).
+- No submission to the public Kiro registry (decision 27).
+- **S3** (multi-file skills) stays separate, and the power does not need it.
 
 ### 6.13 Migration in this repository
 
-1. Write the manifest.
-2. Install the generated rules in the workspace file, and remove the BT, RL, and RA spec rules from both files, which is an owner task.
-3. Run a read-only pilot on `test` and `beta` (Q13).
-4. Record the outcome in this spec's `VERIFICATION.md`.
-5. Mark the three AGENT-DEPLOY.md files historical. Do not rewrite them.
+1. Write the manifest, the shim, and the hook. Move the secrets to SSM under `/DEV/…` (an owner task, using `aws ssm put-parameter --type SecureString`). Trim the stage files.
+2. Install the generated rules in the workspace file. Remove the BT, RL, and RA rules and review the broad allows in both files (owner task, decision 15).
+3. Run the read-only pilot on `test` and `beta` on owner profiles (decision 13). It covers preflight, names, probe, idle, and the newest execution's actions and build lines. It proves V1, V2, V4, V8, and V9, and runs V3 with the owner's approval. No push, no traffic.
+4. Owner task: deploy `P-J-agent-access` (Section 6.7), add the profile entries, and point the stage files at the agent profiles. Re-run preflight. The `WARN: owner profile` line must be gone. V10 is proven here.
+5. Record steps 1 to 4 in this spec's `VERIFICATION.md`.
+6. Mark the three AGENT-DEPLOY.md files historical. Do not rewrite them.
+
+Pushes by agents start with the next real spec. They need step 2 done and V1 proven (decision 23). Step 4 is not required for them.
 
 ### 6.14 Tests
 
-- Unit tests per operation, with fake binaries: argument validation, output allowlists, masking, `STOP` paths, and the lock.
-- Property tests with few runs:
-  - no manifest value ever reaches stdout or stderr for random values;
+- **Unit tests per operation, with fakes:** argument validation, output allowlists, masking, `STOP` paths, the lock, naming derivation for every template variant, SSM reference parsing, and root enforcement.
+- **Property tests with few runs:**
+  - no manifest value or secret ever reaches stdout or stderr;
   - the scan finds every planted value;
-  - arguments with shell metacharacters are refused.
-- Hook tests: allowed and blocked command samples.
-- Manifest schema test, and a rule-snippet test that the generated rules match the operation list.
+  - arguments with shell metacharacters are refused;
+  - stage files with shell code are not executed.
+- **Hook tests:** allowed and blocked command samples.
+- **Schema and drift tests:** a manifest schema test, and a test that the generated rules match the operation list.
 
 ### Resources
 
 | Resource | Origin | Fit | Alternative considered |
 |----------|--------|-----|------------------------|
-| `ad` executable and modules | Recommended | Fits | Local MCP server (Q2 B, spin-off S1). Agent-written runbooks (status quo) |
-| Project manifest | Recommended (P2) | Fits | Values and names in each spec's design |
-| `.kiro/hooks` guard | Recommended | Fits (V1) | `PermissionRequest` auto-approver. Classifier only |
-| Workspace permission rules | Request | Fits | User-file rules (today, which leak across projects) |
-| Per-stage agent IAM role | Recommended | Fits with changes (organization-owned) | Owner profiles (today) |
-| CodeCommit `GitPush` branch deny | Recommended | Fits | Kiro deny patterns only |
-| Kiro power and Agent Skill | Request | Fits | Single skill copied per project. User-global skill |
-| `.agent-run/` state | Existing (RL) | Fits | `/tmp` runbook directory |
+| `ad` executable, shim, modules | Recommended, decision 2 | Fits | MCP server (ruled out, decision 14). Agent-written runbooks (allowed only as extensions) |
+| Naming module | Q1 | Fits | Names stored in stage files (today) |
+| Project manifest | Recommended | Fits | Per-spec design values |
+| SSM secret references | Q11 | Fits | Secrets in stage files (today) |
+| `.kiro/hooks` guard | Recommended | Fits (V1) | Classifier only |
+| Workspace permission rules | Request | Fits | User-file rules (today) |
+| `agent-access.yml` stack (per-stage agent roles, agent git role) | Decisions 5, 22 | Fits | Application stack. Identity Center permission sets. Owner profiles (transition only) |
+| `main` push deny on the git host | Decision 6 | Fits | Kiro denies only |
+| Kiro power in `atlantis-with-kiro-ai` | Decision 3 | Fits | Single copied skill |
+| Atlantis MCP `powers` asset type | Q3, S1 | Fits | New MCP server (ruled out) |
 
 ## 7. Related improvements
 
 | Item | Class | Rationale | Effort | Risk |
 |------|-------|-----------|--------|------|
-| Lock file per stage in `.agent-run/` | Include | Closes lesson 18 for mutating calls | S | Low |
-| Hook denies direct stage-file sourcing | Include | Removes the residual `source *` path once `ad` loads the files | S | Low |
-| Narrow the push allows to three refspecs | Include | Today `git *` is allowed | S | Low |
-| S1. Evaluate a local MCP server with the same operation catalog | Spin off | Stronger isolation, works in any client. Large effort | L | Medium |
-| S2. Tighten the user permission file: move or remove spec rules, review `source *`, `set *`, `read *`, `curl *`, `node -e *`, `aws cloudformation *`, `env`, and the one-off `bash -c` and `for` rules | Spin off (owner task) | Agents cannot edit these files | S | Low |
-| S3. Multi-file skill support in Atlantis agent assets (WS5a archive option) | Spin off | Needed before the kit can be published through the Atlantis MCP server | M | Medium |
-| S4. Fix the two known flaky tests | Spin off (exists as an owner task, RA V:258) | Each one costs a corrective push | S | Low |
-| S5. Align `test-requirements.md` with the no-stash rule | Note | Steering conflict | S | Low |
-| Root cause of inherited stage values in the IDE shell (V7) | Note | `ad` makes it harmless here, but other projects should know | S | Low |
+| Lock file per stage | Include | Closes lesson 18 for mutating calls | S | Low |
+| Hook denies direct stage-file sourcing and `aws ssm` | Include | `ad` does all loading | S | Low |
+| Narrow push allows to three refspecs | Include | Today `git *` is allowed | S | Low |
+| S1. Atlantis MCP: `powers` asset type with metadata and folder URL, and publish the guard hook as a `hooks` asset | Spin off (create separately, this repository) | Decisions 3 and 14 | M | Low |
+| S2. Clean up the user and workspace permission files | Folded into migration step 2 as an owner task | Decision 15 | S | Low |
+| S3. Multi-file skill content in Atlantis agent assets (WS5a) | Spin off (create separately) | Decision 15. Not needed by the power if S1 serves metadata | M | Medium |
+| S4. Fix the two known flaky tests | Spin off: a separate small spec in v0.0.8 (decision 28) | Each one cost a corrective push | S | Low |
+| S5. `test-requirements.md` and `git stash` | Note | Decision 15 | S | Low |
+| U1. Atlantis templates: role-pattern mismatch in the per-prefix artifacts bucket policy | Note. Report to the Atlantis template repository | Upstream, not editable here (AGENTS.md 2.1) | S | Low |
+| U3. Enforce the Atlantis parameter rule (local reads of `DEV` only) for every developer and agent identity, through an SCP or a permission boundary on developer roles | Note. Belongs to the organization's administrators, not this repository (AGENTS.md 2.1) | Today the rule holds only by convention, and owner profiles in Transition mode are not bound by the agent roles' denies | M | Low |
+| U2. Offer `agent-access.yml` upstream as an Atlantis service-role template | Spin off: an issue in the Atlantis template repository after v1 (decision 22) | One upstream home for the role | M | Low |
+| V7 root cause (inherited stage values) | Note | `ad` makes it harmless | S | Low |
 
 ## 8. Risks and mitigations
 
 | Risk | Mitigation |
 |------|------------|
-| The hook gets the wrong input in the IDE, or does not block (V1) | Verify before the hook is relied on. Until then the rules and IAM are the layers. Preflight reports the hook as unproven |
-| A single `ad *` rule allows any operation, including module writes | Write operations only exist in opt-in modules that the manifest enables, and IAM denies writes the role lacks. Per-operation rules stay available (Q7 B) |
-| The organization cannot create agent roles soon | Preflight runs in "owner profile" mode with a `WARN`. Q5 B decides whether that mode may push |
-| Kit bugs break every project at once | Semver, the manifest pins a major version, a checksum check, a self-test before every run, and tests in CI |
-| Kiro changes how it parses or matches commands | One command form, rules generated, and preflight re-checks the rules. Record the Kiro version in each run |
-| Lessons specific to one project leak into the generic kit | Known flakes, request bodies, log patterns, and logical IDs live in the manifest, never in module code |
-| A spec needs a new kind of check mid-run | Extension file, reviewed by the owner. If not ready, the step becomes an owner task |
-| The kit stays Kiro-only in practice | The core ships as a standard Agent Skill. Only the rules and the hook are Kiro-specific |
+| The hook gets the wrong input in the IDE, or does not block (V1) | Verify in pilot step 1. Until then, rules and IAM are the layers, and preflight reports the hook as unproven |
+| A template's naming changes in a new version | Pattern table per major version. Preflight stops on an unknown major version and confirms every name with a describe call |
+| A derived name points to the wrong stage | Names are built from the stage file's `STAGE_ID`, which is checked against the manifest. The caller account is checked. Tags (`atlantis:ApplicationDeploymentId`) can be compared on the stack |
+| SSM grant too wide | IAM resource limited to the manifest roots. `kms:ViaService`. The root is checked in code too |
+| A secret is missing in SSM when a run starts | Preflight resolves every reference before any push |
+| Transition on owner profiles lasts too long | Every preflight prints `WARN`. Pushes wait for S2 and V1 (decision 23). The `agent-access` stack is a migration step with an owner task |
+| A single `ad test *` rule allows any operation | Writes exist only in opt-in modules, extensions are read-only, and IAM bounds the role |
+| A kit bug affects every project | Semver, a pinned major version, checksum, self-test before each run, tests in CI |
+| No one-click install link exists for a repository power | The folder URL with import steps, listed by the Atlantis MCP and on its static site (decision 27) |
+| Lessons specific to one project leak into the kit | Project data lives only in the manifest |
 
 ## 9. Locked decisions
 
 | # | Decision | Source | Rationale |
 |---|----------|--------|-----------|
-| 1 | The method becomes a reusable artifact that can be exported to other projects | Request | R1, R2 |
-| 2 | Agents act on `test` and `beta` only. Prod is never touched, read or written | Request; BT Rq19.2, RL Rq12.7, RA Rq7.4 | R4 |
-| 3 | During task execution, the agent needs no maintainer action except stops declared before the run | Request | R3, R6 |
-| 4 | Branch order `dev → test → beta`. No `main`, no `github` remote, no force push, rebase, amend, or reset | AGENTS.md 4.1; BT Rq19.1-19.2 | Platform model |
-| 5 | Stage values are never printed, written to the Record, or committed. Commits pass a scan against every stage's values | BT Rq20-21, RL Rq13, RA Rq8 | Carried forward |
-| 6 | A refused or prompting command stops the run. It is recorded as given, not rewritten | RA lesson 12 | Carried forward |
-| 7 | Rules are installed by a person. The kit only prints and checks them | kiro.dev/docs/permissions | Agents cannot write permission files |
-| 8 | New tests are Jest, run through the binary under `timeout` | Workspace test rules | Carried forward |
+| 1 | Target Atlantis projects (CodePipeline, CodeBuild, CloudFormation; CodeCommit and GitHub sources) in Kiro IDE and CLI. Linux first. Keep the core generic and cross-platform where it does not hinder Kiro on Linux. Derive all resource names from Atlantis naming and the templates in use | Q1 | R7, R8, R9 |
+| 2 | A reviewed, versioned `ad` executable with generated rules and a guard hook. No MCP server. A small amount of agent-written code per project is allowed | Q2 | R11, R12 |
+| 3 | Export as a Kiro power with two Agent Skills. The guard hook goes into each project's `.kiro/hooks/`. Discoverable through the Atlantis MCP and installable from a link | Q3 | R2, R10 |
+| 4 | Build in this repository under `.kiro/skills/agent-deploy/` and `agent-deploy-setup/`, tested in the Build stage. Publish to `atlantis-with-kiro-ai` after the pilot | Q4 | |
+| 5 | Dedicated per-stage agent roles are required for unattended runs. Start with owner profiles as a transition | Q5 | R4 |
+| 6 | Block pushes to `main` on the git host with a separate agent git identity. Kiro denies stay as a second layer | Q6 | R4 |
+| 7 | Three Kiro rules (`local`, `test`, `beta`) plus the hook. New operations need a kit release, not a rule | Q7 | R6 |
+| 8 | Keep `approve-for-me` on | Q8 | |
+| 9 | Carried values go to `.agent-run/<run-id>/state.json` and are printed. Arguments stay explicit | Q9 | Lesson 13 |
+| 10 | v1 modules: `core`, `traffic`, `aws-read-extra`. `live-user` in v1.1, opt-in. Drills stay extensions | Q10 | |
+| 11 | Keep `.env-<stage>` at the repository root in plain dotenv format, parsed and never sourced by `ad`. Explicit `.gitignore` lines. Secrets come from SSM paths under allowed roots (decisions 21 and 25) | Q11 | See Section 6.4. The hyphen form also keeps frameworks that auto-load `.env.<mode>` (Vite, Next.js under `NODE_ENV=test`) from picking up agent files. A `.sh` suffix is not needed, because the files stay valid for `set -a; . ./.env-test; set +a` in the owner's own scripts |
+| 12 | Specs cite a versioned `agent-run-policy.md` and write only their differences, plus `agent-run.json`. No AGENT-DEPLOY.md | Q12 | R6 |
+| 13 | Pilot read-only first, then the next real spec end to end | Q13 | |
+| 14 | No new MCP server. Use the Atlantis MCP for discovery and installation. A new Atlantis MCP tool only after evaluation | Q14 S1 | R11 |
+| 15 | S2 folded into migration as an owner task. S3 created separately. S4 fixed. S5 note only | Q14 | |
+| 16 | Agents act on `test` and `beta` only. Prod is never read or written | Request; BT Rq19.2, RL Rq12.7, RA Rq7.4 | R4 |
+| 17 | Branch order `dev → test → beta`. No `main`, no remote in `neverTouchRemotes`, no force push, rebase, amend, or reset | AGENTS.md 4.1; BT Rq19 | |
+| 18 | Stage values and secrets are never printed, recorded, or committed. Commits pass a scan against every stage's values and secrets | BT Rq20-21, RL Rq13, RA Rq8 | |
+| 19 | A refused or prompting command stops the run and is recorded as given | RA lesson 12 | |
+| 20 | Rules are installed by a person. The kit only prints and checks them. New tests are Jest, run through the binary under `timeout` | kiro.dev/docs/permissions; workspace test rules | |
+| 21 | SSM reads are allowed only inside `ad`, only under the manifest's roots, and never print a value. Raw `aws ssm` calls stay denied. This replaces the earlier blanket rule of no SSM reads. Atlantis rule (owner, 2026-12-16): `DEV` paths may be read locally; `/TEST/`, `/PROD/`, and `${ParameterStoreHierarchy}TEST/` and `PROD/` are for deployed applications only. `ad` refuses those paths. The agent roles deny `ssm:GetParameter*` on them, deny `ssm:GetParametersByPath` everywhere, and deny `kms:Decrypt` by the `PARAMETER_ARN` encryption context | Q11, review | R13 |
+| 22 | An administrator deploys the kit's `agent-access.yml` template once per Prefix and ProjectId as `P-J-agent-access`, through the SAM config scripts. It creates the per-stage agent roles and, for CodeCommit sources, the agent git role. Offer it upstream as an Atlantis service-role template later (U2, as an issue) | Q15 | Outside what the agent can change. Follows how Atlantis deploys shared roles. One place for both stages |
+| 23 | During the transition on owner profiles, read-only runs may start at once. Agent pushes are allowed once S2 has removed the broad AWS and `source` allows and V1 has proven the hook | Q16 | A push changes nothing outside the pipeline. S2 and the hook close the path for raw AWS commands |
+| 24 | The committed manifest holds only template choices, branch mapping, variable names and classes, caps, endpoints, and SSM roots. Prefix, ProjectId, Region, AccountId, and profiles stay in the git-ignored stage files | Q17 | Works for public and private repositories. The scan rules stay as before |
+| 25 | One SSM reference per variable (`NAME=ssm:/path`), under the manifest's roots. Default root `/DEV/`. A project's own secrets follow the Atlantis parameter convention `${ParameterStoreHierarchy}DEV/${PREFIX}-${PROJECT_ID}-${STAGE_ID}/<VARIABLE_NAME>` (`/DEV/P-J-S/<VARIABLE_NAME>` with hierarchy `/`). Keys shared across projects may use any path under a root, as `/DEV/local-keys/…` does here. One variable name per secret in every Stage (`MCP_API_KEY`) | Q18; owner, 2026-12-16 | Explicit in the file. One IAM prefix. Matches the hierarchy the Atlantis templates use |
+| 26 | GitHub-sourced projects are supported through `template-pipeline-github` and CodeConnections. The push remote is GitHub, and `main` is protected by a GitHub ruleset | Q19 | R9 |
+| 27 | Install from the GitHub folder URL in `atlantis-with-kiro-ai`, listed by the Atlantis MCP (S1) and on its static site. No submission to the public Kiro registry | Q20 | The kit is specific to Atlantis |
+| 28 | The two flaky tests are fixed in a separate small spec in v0.0.8 | Q21 | Keeps this spec's scope about the kit |
+| 29 | Project extensions are committed files in `.kiro/agent-deploy/ext/`. They use read-only kit helpers and never read stage files. `ad` refuses an untracked or modified extension. Preflight lists extensions changed since the last Record | Q22 | The review happens in the diff, and IAM bounds what an extension can call |
+
+**Industry practice for stage files (asked in Q11).** The de facto format is the dotenv `KEY=value` file from the Ruby dotenv gem. Teams usually keep one file per environment at the repository root, git-ignored, with a committed example that has no values. The 12-factor guidance keeps config out of code and secrets out of files where a secret store exists. The plan follows all of these, with two differences. The setup skill keeps the example inside `references/`, because the repository's `.*` ignore rule would hide a root `.env-*.example` file. Secrets move to SSM.
 
 ## 10. Open questions and recommendations
 
-### Q1. Which projects and tools should the kit target?
-**Why it matters:** this sets how general the core is (R2), whether macOS matters (V6), and whether pipeline operations assume CodePipeline.
-**Options:**
-- **A. Atlantis projects (CodePipeline, CodeBuild, CloudFormation) in Kiro IDE and CLI.** Keep the core (stage loading, scan, record) free of Atlantis assumptions so it can be split out later. Linux and macOS.
-- **B. Any AWS project with any CI** (GitHub Actions, GitLab). Pipeline operations become adapters.
-- **C. A, plus first-class support for other agent tools** (rule and hook adapters for each).
-- **D. Other**: describe.
-
-**Recommendation:** A. Every run so far is Atlantis on CodePipeline. Your other workspaces are likely Atlantis projects too. A keeps the proven path and does not rule out B later.
-**Answer:** _pending_
-
-### Q2. Where should the operations run?
-**Why it matters:** this decides how values are isolated, how many rules there are, and the effort (Section 4.1).
-**Options:**
-- **A. A reviewed, versioned `ad` executable** that loads each stage file in a clean child process, plus generated rules and the hook.
-- **B. A local MCP server** with typed tools, one Kiro rule per tool.
-- **C. Keep agent-written runbooks**, with templates and a checklist.
-- **D. Other**: describe.
-
-**Recommendation:** A. It removes the `unset` line, the sourcing that the classifier refused, and the runbook written each spec, at moderate effort, and it builds on three proven runs. Record B as spin-off S1.
-**Answer:** _pending_
-
-### Q3. What form should the exported package take?
-**Why it matters:** this decides how other projects install the kit and which Kiro features they get.
-**Options:**
-- **A. A Kiro power (`plugin.json`) containing two Agent Skills** (`agent-deploy`, `agent-deploy-setup`) with `scripts/` and `references/`. The guard hook is installed into each project's `.kiro/hooks/` by the setup skill, because power hooks run only in Kiro CLI 3.9+.
-- **B. One skill folder** that each project copies into `.kiro/skills/`.
-- **C. A user-global skill** in `~/.kiro/skills/` only.
-- **D. Other**: describe.
-
-**Recommendation:** A. A power imports by URL in the IDE and can be updated as one unit. The skills inside stay standard, so B is still possible.
-**Answer:** _pending_
-
-### Q4. Where should the source live while it is built?
-**Why it matters:** this sets where tests run, which CHANGELOG records it, and the paths the rules name.
-**Options:**
-- **A. In this repository** under `.kiro/skills/agent-deploy/` (and `agent-deploy-setup/`), tested in the Build stage next to `tests/repo-checks`. Copy it to a power repository once a pilot passes.
-- **B. A new repository now** (for example under 63Klabs), with this repository as the first consumer.
-- **C. Inside the shared `atlantis-with-kiro-ai` repository**, which `.kiro/skills/README.md` names as the source of the synced skills.
-- **D. Other**: describe.
-
-**Recommendation:** A. The pilot (Q13) needs this repository's stages, and `.kiro/skills/` is already the staging area for skills that get published. The rule paths change once, at export.
-**Answer:** _pending_
-
-### Q5. Which AWS identity should agents use?
-**Why it matters:** this is the actual prod boundary (R4, Section 4.2).
-**Options:**
-- **A. Required: dedicated per-stage agent roles** from the kit's policy template. Read-only, scoped by name, explicit deny on writes and on prod. Preflight refuses to run unless the simulation shows the writes denied.
-- **B. Recommended but not required.** Owner profiles may be used with a `WARN`, but only for read-only runs. Pushes need A.
-- **C. Owner profiles, as today.**
-- **D. Other**: describe.
-
-**Recommendation:** A for unattended runs. B as a short transition, so the pilot can start before the roles exist. A push only deploys through the pipeline, but the reads and requests then come from an identity that also has prod access.
-**Answer:** _pending_
-
-### Q6. How should pushes to `main` be blocked?
-**Why it matters:** decision 4 holds today only through Kiro patterns, and BT and RL found gaps in them.
-**Options:**
-- **A. On the git host**: a CodeCommit `GitPush` deny on `refs/heads/main` for a separate agent git identity (or a GitHub ruleset), with the Kiro denies kept as a second layer.
-- **B. Kiro deny rules and the hook only.**
-- **C. Other**: describe.
-
-**Recommendation:** A. It cannot be bypassed by command shape. A separate agent git identity keeps your own pushes to `main` working (V4).
-**Answer:** _pending_
-
-### Q7. How should Kiro rules cover the operations?
-**Why it matters:** the rule count drives the owner's setup work. This is P5 (depends on Q2 and Q5).
-**Options:**
-- **A. Three rules** (`<ad-path> local *`, `test *`, `beta *`) plus the hook. New operations need a kit release, not a rule change.
-- **B. One generated rule per operation**, so a new operation needs a person to add a rule.
-- **C. A `PermissionRequest` hook** that approves commands matching the contract and denies the rest, with no allow rules for `ad`.
-- **D. Other**: describe.
-
-**Recommendation:** A if Q5 is A, because IAM then bounds what any operation can do, and the kit is reviewed code. B if Q5 is B or C, so new operations stay visible. C is newer and less documented in the IDE.
-**Answer:** _pending_
-
-### Q8. Should `approve-for-me` stay on?
-**Why it matters:** with it on, commands that match no rule may run without a prompt (RA V:247). With it off, they prompt, and the run stops on them.
-**Options:**
-- **A. Keep it on.** Rely on deny rules, the hook, and IAM. The classifier no longer sees `. ./.env-*`, which caused its refusals.
-- **B. Turn it off in the workspace while an agent run is active**, and on again afterwards.
-- **C. Turn it off for good** in this workspace.
-- **D. Other**: describe.
-
-**Recommendation:** A. Turning it off slows all other work in the workspace, and the deterministic layers now carry the safety. Revisit if a pilot shows the classifier approving something the hook should have blocked.
-**Answer:** _pending_
-
-### Q9. How should values carry between commands?
-**Why it matters:** lesson 13 (a resume after `/tmp` was lost) and copy errors between commands.
-**Options:**
-- **A. Both state and arguments.** Operations write non-secret carried values (SHAs, execution IDs, times) to `.agent-run/<run-id>/state.json` and print them. Arguments stay explicit, and `ad` warns when an argument differs from state.
-- **B. Arguments only**, as today.
-- **C. State only.** Operations read their inputs from state.
-- **D. Other**: describe.
-
-**Recommendation:** A. It keeps each command readable in the session and the Record, and a resumed session can rebuild context from state.
-**Answer:** _pending_
-
-### Q10. Which modules ship in the first version?
-**Why it matters:** this sets scope and effort, and whether writes on test exist in the kit at all.
-**Options:**
-- **A. `core`, `traffic`, and `aws-read-extra` in v1.** `live-user` (Cognito users, conditional writes, cleanup) in v1.1 as an opt-in module. Drills stay per-spec extensions.
-- **B. All four in v1**, including `live-user`.
-- **C. `core` only in v1.**
-- **D. Other**: describe.
-
-**Recommendation:** A. It covers BT and RA fully, and RL except its Live check. `live-user` writes to Cognito and DynamoDB, so it deserves its own review and IAM statement.
-**Answer:** _pending_
-
-### Q11. What should the stage-file contract be?
-**Why it matters:** other projects need a predictable file location and format.
-**Options:**
-- **A. Keep `.env-<stage>` at the repository root**, plain `NAME=value` lines, with names and classes declared in the manifest. Preflight checks ignore status and mode, and the setup skill adds an explicit `.gitignore` line when needed.
-- **B. Move them to `.agent-run/stages/<stage>.env`.**
-- **C. Share one format with the `manual-cli-tests` skill's `.env.sh`.**
-- **D. Other**: describe.
-
-**Recommendation:** A. It needs no change to your current files, and the explicit ignore line covers projects without the `.*` rule. C mixes a tester's interactive file with agent-only files.
-**Answer:** _pending_
-
-### Q12. How should specs use the kit?
-**Why it matters:** each spec now repeats 400 to 700 lines of authority rules, runbook design, and an AGENT-DEPLOY addendum. This is where R6 saves the most time after setup.
-**Options:**
-- **A. Specs cite `references/agent-run-policy.md` at a version** and write only what differs (caps, extra modules, DF decisions, extension operations) in one "Agent run" section of design.md, plus `agent-run.json`. No AGENT-DEPLOY.md.
-- **B. Keep an AGENT-DEPLOY.md per spec**, generated by the setup skill from the manifest and the run file.
-- **C. Other**: describe.
-
-**Recommendation:** A. A policy that is written once and versioned is easier to review than one regenerated every spec, and requirements can cite it by section.
-**Answer:** _pending_
-
-### Q13. How should the kit be piloted?
-**Why it matters:** the first live run proves V1 to V4 and the rules.
-**Options:**
-- **A. A read-only pilot first.** On `test` (now at `699e2b6`) and `beta`: preflight, probe, idle, and the newest execution's actions and build lines, with no push and no traffic. Then the next real spec uses the kit end to end.
-- **B. Use it end to end on the next real spec.**
-- **C. Other**: describe.
-
-**Recommendation:** A. It checks the rules, hook, profiles, and output with no deploy at stake. The owner approves the pilot's AWS reads before it runs.
-**Answer:** _pending_
-
-### Q14. Spin-offs: confirm each disposition
-**Why it matters:** these are outside this spec's scope (Section 7).
-- **S1. Evaluate a local MCP server with the same operation catalog.** Recommendation: create separately after the pilot.
-- **S2. Clean up the user and workspace permission files** (owner task, done during migration step 2). Recommendation: fold into the migration as an owner task.
-- **S3. Multi-file skill support in Atlantis agent assets.** Recommendation: create separately; it blocks publishing through the Atlantis MCP server only.
-- **S4. Fix the two known flaky tests.** Recommendation: keep as the existing owner task.
-- **S5. Align `test-requirements.md` with the no-stash rule.** Recommendation: note only.
-
-**Answer:** _pending_
+No open questions. Q1 to Q22 are answered and recorded in Section 9.

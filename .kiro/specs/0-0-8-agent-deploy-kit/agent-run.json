@@ -1,0 +1,25 @@
+{
+  "policy": "@1",
+  "commitPrefix": "0-0-8-agent-deploy-kit:",
+  "rideAlong": [
+    ".kiro/specs/0-0-8-agent-deploy-kit/**",
+    ".kiro/skills/agent-deploy/**",
+    ".kiro/skills/agent-deploy-setup/**",
+    ".kiro/agent-deploy/**",
+    ".kiro/agent-deploy.json",
+    ".kiro/hooks/agent-deploy-guard.json",
+    ".kiro/skills/README.md",
+    "application-infrastructure/tests/repo-checks/**",
+    "docs/developer/**",
+    "docs/admin-ops/**",
+    ".gitignore",
+    "CHANGELOG.md",
+    ".kiro/specs/0-0-8-check-bucket-access-tag/AGENT-DEPLOY.md",
+    ".kiro/specs/0-0-8-rate-limit-record-shared-across-tiers/AGENT-DEPLOY.md",
+    ".kiro/specs/0-0-8-version-scoped-rollback-alarms/AGENT-DEPLOY.md"
+  ],
+  "modules": [],
+  "caps": { "correctivePushes": 0 },
+  "extensions": [],
+  "decisions": []
+}
