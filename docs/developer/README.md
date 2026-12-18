@@ -24,3 +24,4 @@ Guides:
 - [API reference page](api-reference-page.md) - How `/docs/api/` is generated, why the Redoc version is pinned, and how to change it
 - [Static site CDN scripts](static-site-cdn-scripts.md) - Why the sign-in pages pin the Cognito SDK, what the guard test enforces, and how to change the version
 - [Client address](client-address.md) - How the rate-limit address is resolved and normalized, why no code reads a forwarding header, and how to test it
+- [Agent-run deploys](agent-run-deploys.md) - The `agent-deploy` kit: the files it adds, the `ad` command forms and operations, how a spec uses it, Transition mode, adding an Extension, the limits of each safeguard, and what to do for each `STOP`

@@ -11,6 +11,7 @@
 - [Voucher Management](./voucher-management.md)
 - [Post-Deploy Verification](./post-deploy-verification.md)
 - [X-Ray Downstream Tracing](./x-ray-tracing.md)
+- [Agent Access Roles](./agent-access-roles.md)
 
 Core Documents:
 

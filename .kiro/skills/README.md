@@ -9,6 +9,10 @@ Staging area for skills intended to be published as `skills` agent assets and co
 | `atlantis-platform-resources` | New | Generic — applies to any repository scaffolded from an Atlantis starter |
 | `audit-update-npm-packages` | Synced from the shared `atlantis-with-kiro-ai` repository | Generic — audits and updates npm packages |
 | `update-aws-lambda-layers` | Synced from the shared `atlantis-with-kiro-ai` repository | Generic — refreshes Lambda extension layer ARNs |
+| [`agent-deploy`](agent-deploy/SKILL.md) | New, from [`0-0-8-agent-deploy-kit`](../specs/0-0-8-agent-deploy-kit/) | Power (folder URL) — runs a spec's deployments and checks on the `test` and `beta` stages with read-only AWS access. See [Agent-run deploys](../../docs/developer/agent-run-deploys.md) |
+| [`agent-deploy-setup`](agent-deploy-setup/SKILL.md) | New, from [`0-0-8-agent-deploy-kit`](../specs/0-0-8-agent-deploy-kit/) | Power (folder URL) — adds the `agent-deploy` kit to an Atlantis project |
+
+> **Note**: `agent-deploy` and `agent-deploy-setup` publish as a Kiro power by folder URL, not as flat `skills` agent assets. The kit bundles `scripts/`, `references/`, `templates/`, and `tests/`, and the flat-file mapping below holds one Markdown file for each skill. They stay out of the "Before publishing" checklist until the registry change (S1) and multi-file skill support (S3), both separate specs, exist.
 
 ## Why procedures are skills and conventions are steering
 
@@ -33,7 +37,7 @@ Local: .kiro/skills/atlantis-platform-resources/SKILL.md
 
 The object's filename stem must equal the `name` frontmatter value, which must equal the destination folder name. A consumer writes asset `<stem>.md` to `.kiro/skills/<stem>/SKILL.md`. Keep this convention stated in the registry's `skills` description, since that is the only place a consuming agent will see it.
 
-This mapping only works for single-file skills, which is an accepted limitation — all three skills in [Contents](#contents) are single-file. The first skill that needs bundled `scripts/`, `references/`, or `assets/` will force the archive option in WS5a, because the agent-asset path assumes text content end to end (`get_agent_asset` returns and hashes `content` as a string, and the chunker operates on strings).
+This mapping only works for single-file skills, which is an accepted limitation — `atlantis-platform-resources`, `audit-update-npm-packages`, and `update-aws-lambda-layers` are single-file. `agent-deploy` and `agent-deploy-setup` are not, which is why they publish as a power. The first skill that needs bundled `scripts/`, `references/`, or `assets/` will force the archive option in WS5a, because the agent-asset path assumes text content end to end (`get_agent_asset` returns and hashes `content` as a string, and the chunker operates on strings).
 
 ## Before publishing
 
