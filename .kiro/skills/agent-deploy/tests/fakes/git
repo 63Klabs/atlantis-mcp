@@ -1,0 +1,52 @@
+#!/usr/bin/env node
+// Logging wrapper for `git` in the agent-deploy kit tests. It records its argv and then
+// runs the real git found later on PATH, so tests work on a real temporary repository.
+//
+// Settings come from $HOME/.agent-deploy-fakes.json, or FAKE_GIT_LOG when the file is absent.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+function loadLogPath() {
+  try {
+    const file = path.join(process.env.HOME || '', '.agent-deploy-fakes.json');
+    const settings = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return settings.FAKE_GIT_LOG || process.env.FAKE_GIT_LOG;
+  } catch {
+    return process.env.FAKE_GIT_LOG;
+  }
+}
+
+function findRealGit() {
+  const self = fs.realpathSync(process.argv[1]);
+  for (const dir of (process.env.PATH || '').split(path.delimiter)) {
+    if (!dir) {
+      continue;
+    }
+    const candidate = path.join(dir, 'git');
+    try {
+      fs.accessSync(candidate, fs.constants.X_OK);
+      if (fs.realpathSync(candidate) !== self) {
+        return candidate;
+      }
+    } catch {
+      // Not here; try the next PATH entry.
+    }
+  }
+  return null;
+}
+
+const argv = process.argv.slice(2);
+const logPath = loadLogPath();
+if (logPath) {
+  fs.appendFileSync(logPath, JSON.stringify({ argv }) + '\n');
+}
+
+const realGit = findRealGit();
+if (realGit === null) {
+  process.stderr.write('fake git: real git not found on PATH\n');
+  process.exit(127);
+}
+// >! Arguments pass as an array: no shell interprets them.
+const result = spawnSync(realGit, argv, { stdio: 'inherit' });
+process.exit(result.status === null ? 1 : result.status);

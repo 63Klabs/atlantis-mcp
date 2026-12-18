@@ -1,0 +1,72 @@
+#!/usr/bin/env node
+// Fake `curl` for the agent-deploy kit tests. It never opens a connection.
+//
+// Settings come from $HOME/.agent-deploy-fakes.json, or from the FAKE_* environment
+// variables when the file is absent:
+//   FAKE_CURL_LOG       file that receives one line per call: header-count=<n>
+//   FAKE_CURL_FIXTURES  directory with optional files:
+//                         curl.status  HTTP status to print for --write-out (default 200)
+//                         curl.body    text written to the --output file
+//                         curl.exit    exit code (default 0)
+//
+// >! The log holds only the number of header lines read from the --config - stdin, never a
+// >! header, a URL, or the body, so a test can prove a secret header was used without storing it.
+import fs from 'node:fs';
+import path from 'node:path';
+
+function loadSettings() {
+  const settings = {
+    FAKE_CURL_LOG: process.env.FAKE_CURL_LOG,
+    FAKE_CURL_FIXTURES: process.env.FAKE_CURL_FIXTURES
+  };
+  try {
+    const file = path.join(process.env.HOME || '', '.agent-deploy-fakes.json');
+    Object.assign(settings, JSON.parse(fs.readFileSync(file, 'utf8')));
+  } catch {
+    // No settings file: the environment values stand.
+  }
+  return settings;
+}
+
+function readFixture(dir, name, fallback) {
+  if (!dir) {
+    return fallback;
+  }
+  try {
+    return fs.readFileSync(path.join(dir, name), 'utf8').trim();
+  } catch {
+    return fallback;
+  }
+}
+
+const settings = loadSettings();
+const argv = process.argv.slice(2);
+// `curl --version` (the tool check of `local preflight`) answers without a log line.
+if (argv[0] === '--version') {
+  process.stdout.write('curl 8.5.0 (x86_64-pc-linux-gnu) libcurl/8.5.0\n');
+  process.exit(0);
+}
+
+let config = '';
+if (argv.includes('--config') && argv[argv.indexOf('--config') + 1] === '-') {
+  try {
+    config = fs.readFileSync(0, 'utf8');
+  } catch {
+    config = '';
+  }
+}
+const headerCount = config.split('\n').filter((line) => /^\s*header\s*=/.test(line)).length;
+
+if (settings.FAKE_CURL_LOG) {
+  fs.appendFileSync(settings.FAKE_CURL_LOG, `header-count=${headerCount}\n`);
+}
+
+const outIndex = argv.indexOf('--output');
+if (outIndex !== -1 && argv[outIndex + 1]) {
+  fs.writeFileSync(argv[outIndex + 1], readFixture(settings.FAKE_CURL_FIXTURES, 'curl.body', ''));
+}
+const writeOut = argv.indexOf('--write-out');
+if (writeOut !== -1 && String(argv[writeOut + 1]).includes('%{http_code}')) {
+  process.stdout.write(readFixture(settings.FAKE_CURL_FIXTURES, 'curl.status', '200'));
+}
+process.exit(Number(readFixture(settings.FAKE_CURL_FIXTURES, 'curl.exit', '0')));

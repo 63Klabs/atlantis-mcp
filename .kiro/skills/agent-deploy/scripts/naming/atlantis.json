@@ -1,0 +1,27 @@
+{
+  "pipeline@2": {
+    "sources": ["codecommit", "s3"],
+    "names": {
+      "pipeline": "${P}-${J}-${S}-Pipeline",
+      "pipelineArn": "arn:aws:codepipeline:${R}:${A}:${P}-${J}-${S}-Pipeline",
+      "buildProject": "${P}-${J}-${S}-Build",
+      "postDeployProject": "${P}-${J}-${S}-PostDeploy",
+      "buildLogGroup": "/aws/codebuild/${P}-${J}-${S}-Build",
+      "postDeployLogGroup": "/aws/codebuild/${P}-${J}-${S}-PostDeploy",
+      "applicationStack": "${P}-${J}-${S}-application",
+      "pipelineStack": "${P}-${J}-${S}-pipeline"
+    },
+    "ssmAppHierarchy": "${ParameterStoreHierarchy}${DeployEnvironment}/${P}-${J}-${S}/"
+  },
+  "pipeline-github@2": { "sources": ["github"], "inherits": "pipeline@2" },
+  "network@0.2": {
+    "names": { "networkStack": "${P}-${J}-${S}-network" },
+    "lookups": {
+      "cloudfrontDomain": { "stack": "network", "output": "CloudFrontDomain" },
+      "cloudfrontDistributionId": { "stack": "network", "output": "CloudFrontDistributionId" },
+      "customApiUrl": { "stack": "network", "output": "CustomURLForApi" }
+    }
+  },
+  "storage-s3-artifacts@2": { "names": { "storageStack": "${P}-${J}-storage" } },
+  "storage-s3-oac-for-cloudfront@0.2": { "names": { "storageStack": "${P}-${J}-storage" } }
+}

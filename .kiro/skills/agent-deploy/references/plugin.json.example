@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "agent-deploy",
+  "version": "1.0.0",
+  "description": "Run and check deployments on the test and beta stages of an Atlantis project through one reviewed command. Skills: agent-deploy (run a spec's deploys and checks) and agent-deploy-setup (add the kit to a project).",
+  "author": {
+    "name": "63Klabs",
+    "url": "https://github.com/63Klabs"
+  },
+  "keywords": [
+    "agent-deploy",
+    "agent-deploy-setup",
+    "agent-run",
+    "deploy to test",
+    "check beta",
+    "atlantis",
+    "pipeline"
+  ],
+  "homepage": "https://github.com/63Klabs/atlantis-with-kiro-ai",
+  "repository": "https://github.com/63Klabs/atlantis-with-kiro-ai",
+  "license": "MIT"
+}

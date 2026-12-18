@@ -1,0 +1,338 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::LanguageExtensions
+Description: "agent-deploy v1: read-only agent roles per stage for one Atlantis project (stack Prefix-ProjectId-agent-access)"
+
+# agent-deploy kit, templates/agent-access.yml (design.md Section 19, Requirement 17).
+#
+# Deploy as the stack Prefix-ProjectId-agent-access through the SAM config scripts, with
+# CAPABILITY_NAMED_IAM. The stack has no AWS::Serverless resource. It needs a SAM CLI that reads
+# Fn::ForEach (see VERIFICATION.md, "V11 and V12 evidence (task 4.1)").
+#
+# What it creates:
+#   - one role per StageId in AgentStageIds: Prefix-ProjectId-<StageId>-AgentReadOnly (read-only)
+#   - when SourceType is codecommit: Prefix-ProjectId-AgentGit (git pull and push on dev, test, beta)
+#
+# Security notes:
+#   # >! No AWS managed policy is used (AGENTS.md 3.3). Every policy is inline and written out.
+#   # >! The Allow statements hold only read actions. Writes are not allowed, and the first Deny
+#   # >! (DenyOutsideAllowlist) also blocks every action that is not named in the Allow statements.
+#   # >! Resource scoping follows the Service Authorization Reference (V12). An action that has no
+#   # >! resource-level support, or whose resource is not known to this template, uses "*" with a
+#   # >! "# read-only" comment.
+#   # >! Limits that the "*" actions leave: logs:DescribeLogGroups lists log group names of every
+#   # >! stage, and cloudwatch:GetMetricStatistics reads metric values of any namespace, because
+#   # >! neither action supports a resource ARN that DenyProd could match.
+#
+# AgentStageIds: each value becomes part of an IAM role name. IAM rejects "*", "?" and "/" in a
+# role name, so a wildcard in AgentStageIds fails the stack and never reaches a policy ARN.
+#
+# AgentPrincipalArns: give the ARNs of the users or roles that may assume the roles. Do not give an
+# account root ARN (arn:aws:iam::<account-id>:root), which trusts every principal in the account.
+#
+# When AgentStageIds changes on a stack update, give the original template again. Do not use
+# --use-previous-template, because the transform turns parameter values into literals.
+
+Parameters:
+  Prefix:
+    Type: String
+    Description: "Atlantis Prefix (lowercase, 2 to 8 characters)"
+    AllowedPattern: "^[a-z][a-z0-9-]{0,6}[a-z0-9]$"
+    ConstraintDescription: "2 to 8 lowercase letters, digits, or hyphens, starting with a letter and not ending in a hyphen"
+  ProjectId:
+    Type: String
+    Description: "Atlantis ProjectId (lowercase, 2 to 26 characters)"
+    AllowedPattern: "^[a-z][a-z0-9-]{0,24}[a-z0-9]$"
+    ConstraintDescription: "2 to 26 lowercase letters, digits, or hyphens, starting with a letter and not ending in a hyphen"
+  AgentStageIds:
+    Type: CommaDelimitedList
+    Description: "StageIds that get an AgentReadOnly role. Never the prod StageId"
+    Default: "test,beta"
+  ProdStageIdPattern:
+    Type: String
+    Description: "StageId of the production stage. Every action on resources named Prefix-ProjectId-<this>-* is denied"
+    Default: "prod"
+    AllowedPattern: "^[a-z][a-z0-9-]{0,7}$"
+    ConstraintDescription: "1 to 8 lowercase letters, digits, or hyphens, starting with a letter"
+  AgentPrincipalArns:
+    Type: CommaDelimitedList
+    Description: "ARNs of the IAM users or roles that may assume the agent roles (specific principals, never an account root)"
+  SsmRoot:
+    Type: String
+    Description: "The one top-level Parameter Store segment the agent may read, without slashes (for example DEV). Never TEST or PROD"
+    Default: "DEV"
+    AllowedPattern: "^[A-Za-z0-9_.-]+$"
+    ConstraintDescription: "One path segment of letters, digits, underscore, dot, or hyphen"
+  SourceType:
+    Type: String
+    Description: "Source of the pipeline. codecommit creates the AgentGit role. github creates no git role (use a GitHub ruleset and a fine-grained token)"
+    AllowedValues:
+      - codecommit
+      - github
+  RepositoryName:
+    Type: String
+    Description: "CodeCommit repository name. Required when SourceType is codecommit"
+    Default: ""
+    AllowedPattern: "^[A-Za-z0-9._-]{0,100}$"
+    ConstraintDescription: "Up to 100 letters, digits, dot, underscore, or hyphen. No wildcards"
+
+Rules:
+  SsmRootIsNotDeployed:
+    # >! The Atlantis TEST and PROD parameter trees are for deployed applications only
+    Assertions:
+      - Assert: !Not [!Contains [[TEST, PROD, test, prod, Test, Prod], !Ref SsmRoot]]
+        AssertDescription: "SsmRoot must not be TEST or PROD"
+  AgentStageIdsExcludeProd:
+    # >! A role for the prod stage would be denied by DenyProd anyway. Refuse it at deploy time
+    Assertions:
+      - Assert: !Not [!Contains [!Ref AgentStageIds, !Ref ProdStageIdPattern]]
+        AssertDescription: "AgentStageIds must not contain ProdStageIdPattern"
+  RepositoryNameForCodeCommit:
+    Assertions:
+      - Assert: !Or
+          - !Not [!Equals [!Ref SourceType, codecommit]]
+          - !Not [!Equals [!Ref RepositoryName, ""]]
+        AssertDescription: "RepositoryName is required when SourceType is codecommit"
+
+Conditions:
+  IsCodeCommit: !Equals [!Ref SourceType, codecommit]
+
+Resources:
+  Fn::ForEach::AgentRoles:
+    - StageId
+    - !Ref AgentStageIds
+    - AgentReadOnlyRole&{StageId}:
+        Type: AWS::IAM::Role
+        Properties:
+          RoleName: !Sub "${Prefix}-${ProjectId}-${StageId}-AgentReadOnly"
+          Description: !Sub "agent-deploy: read-only access to the ${StageId} stage of ${Prefix}-${ProjectId}"
+          AssumeRolePolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Principal:
+                  AWS: !Ref AgentPrincipalArns
+                Action: sts:AssumeRole
+                Condition:
+                  # >! The profile must set role_session_name = agent-<user>
+                  StringLike:
+                    "sts:RoleSessionName": "agent-*"
+          Policies:
+            - PolicyName: AgentRead
+              PolicyDocument:
+                Version: "2012-10-17"
+                Statement:
+                  # --- Allow: read-only, scoped to names that start Prefix-ProjectId-StageId- ---
+                  - Sid: PipelineRead
+                    Effect: Allow
+                    Action:
+                      - codepipeline:ListPipelineExecutions
+                      - codepipeline:GetPipelineExecution
+                      - codepipeline:GetPipelineState
+                      - codepipeline:ListActionExecutions
+                    Resource:
+                      - !Sub "arn:${AWS::Partition}:codepipeline:${AWS::Region}:${AWS::AccountId}:${Prefix}-${ProjectId}-${StageId}-*"
+                  - Sid: BuildRead
+                    Effect: Allow
+                    Action:
+                      - codebuild:BatchGetBuilds
+                      - codebuild:BatchGetProjects
+                    Resource:
+                      - !Sub "arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/${Prefix}-${ProjectId}-${StageId}-*"
+                  - Sid: LogsRead
+                    Effect: Allow
+                    Action:
+                      - logs:FilterLogEvents
+                      - logs:DescribeLogStreams
+                    # The reference gives no ":*" form, so each log group is listed with and without it
+                    Resource:
+                      - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/codebuild/${Prefix}-${ProjectId}-${StageId}-*"
+                      - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/codebuild/${Prefix}-${ProjectId}-${StageId}-*:*"
+                      - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${Prefix}-${ProjectId}-${StageId}-*"
+                      - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${Prefix}-${ProjectId}-${StageId}-*:*"
+                  - Sid: StackRead
+                    Effect: Allow
+                    Action:
+                      - cloudformation:DescribeStacks
+                      - cloudformation:DescribeStackResource
+                      - cloudformation:DescribeStackResources
+                      - cloudformation:DescribeStackEvents
+                    # The kit always passes a stack name. A call without one is denied, by design
+                    Resource:
+                      - !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Prefix}-${ProjectId}-${StageId}-*/*"
+                  - Sid: AlarmRead
+                    Effect: Allow
+                    Action:
+                      - cloudwatch:DescribeAlarms
+                      - cloudwatch:DescribeAlarmHistory
+                    Resource:
+                      - !Sub "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${Prefix}-${ProjectId}-${StageId}-*"
+                  - Sid: DeployRead
+                    Effect: Allow
+                    Action:
+                      - codedeploy:GetDeploymentGroup
+                      - codedeploy:ListDeployments
+                      - codedeploy:GetDeployment
+                    Resource:
+                      - !Sub "arn:${AWS::Partition}:codedeploy:${AWS::Region}:${AWS::AccountId}:deploymentgroup:${Prefix}-${ProjectId}-${StageId}-*/*"
+                  - Sid: LambdaRead
+                    Effect: Allow
+                    Action:
+                      - lambda:GetFunctionConfiguration
+                    Resource:
+                      - !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${Prefix}-${ProjectId}-${StageId}-*"
+                  - Sid: ReadWithoutResourceScope
+                    Effect: Allow
+                    # logs:DescribeLogGroups and cloudwatch:GetMetricStatistics have no resource-level support
+                    Action:
+                      - logs:DescribeLogGroups
+                      - cloudwatch:GetMetricStatistics
+                    Resource: "*" # read-only
+                  - Sid: SecretsRead
+                    Effect: Allow
+                    Action:
+                      - ssm:GetParameter
+                    Resource:
+                      - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${SsmRoot}/*"
+                  - Sid: SecretsDecrypt
+                    Effect: Allow
+                    # >! kms:Decrypt is classed as Write in the reference, but it only reads a SecureString here.
+                    # >! The key behind the parameter is not known to this template, so it is bounded by
+                    # >! kms:ViaService and the encryption context instead of a key ARN.
+                    Action:
+                      - kms:Decrypt
+                    Resource: "*" # read-only; bounded by ViaService and the encryption context
+                    Condition:
+                      StringEquals:
+                        "kms:ViaService": !Sub "ssm.${AWS::Region}.amazonaws.com"
+                      StringLike:
+                        "kms:EncryptionContext:PARAMETER_ARN": !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${SsmRoot}/*"
+                  - Sid: SelfSimulate
+                    Effect: Allow
+                    Action:
+                      - iam:SimulatePrincipalPolicy
+                    Resource:
+                      - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Prefix}-${ProjectId}-${StageId}-AgentReadOnly"
+
+                  # --- Deny: explicit denies win over every Allow ---
+                  - Sid: DenyOutsideAllowlist
+                    Effect: Deny
+                    # >! Every action allowed above, plus sts:GetCallerIdentity, which needs no Allow.
+                    # >! Everything else is denied, even if another policy on the role would allow it.
+                    NotAction:
+                      - codepipeline:ListPipelineExecutions
+                      - codepipeline:GetPipelineExecution
+                      - codepipeline:GetPipelineState
+                      - codepipeline:ListActionExecutions
+                      - codebuild:BatchGetBuilds
+                      - codebuild:BatchGetProjects
+                      - logs:FilterLogEvents
+                      - logs:DescribeLogStreams
+                      - logs:DescribeLogGroups
+                      - cloudformation:DescribeStacks
+                      - cloudformation:DescribeStackResource
+                      - cloudformation:DescribeStackResources
+                      - cloudformation:DescribeStackEvents
+                      - cloudwatch:DescribeAlarms
+                      - cloudwatch:DescribeAlarmHistory
+                      - cloudwatch:GetMetricStatistics
+                      - codedeploy:GetDeploymentGroup
+                      - codedeploy:ListDeployments
+                      - codedeploy:GetDeployment
+                      - lambda:GetFunctionConfiguration
+                      - ssm:GetParameter
+                      - kms:Decrypt
+                      - iam:SimulatePrincipalPolicy
+                      - sts:GetCallerIdentity
+                    Resource: "*" # deny only, grants nothing
+                  - Sid: DenyProd
+                    Effect: Deny
+                    # >! Two ARN shapes, because some services put the name after ":" and others after "/"
+                    Action: "*"
+                    Resource:
+                      - !Sub "arn:${AWS::Partition}:*:*:*:*${ProjectId}-${ProdStageIdPattern}-*"
+                      - !Sub "arn:${AWS::Partition}:*:*:*:*/${ProjectId}-${ProdStageIdPattern}*"
+                  - Sid: DenyDeployedParameters
+                    Effect: Deny
+                    # >! The TEST and PROD parameter trees belong to deployed applications
+                    Action: "ssm:GetParameter*"
+                    Resource:
+                      - !Sub "arn:${AWS::Partition}:ssm:*:*:parameter/TEST/*"
+                      - !Sub "arn:${AWS::Partition}:ssm:*:*:parameter/PROD/*"
+                      - !Sub "arn:${AWS::Partition}:ssm:*:*:parameter/*/TEST/*"
+                      - !Sub "arn:${AWS::Partition}:ssm:*:*:parameter/*/PROD/*"
+                  - Sid: DenyPathQueries
+                    Effect: Deny
+                    # >! Parameter Store authorizes GetParametersByPath against the requested path, not against
+                    # >! the parameters it returns, so the only safe rule is to deny it everywhere
+                    Action: "ssm:GetParametersByPath"
+                    Resource: "*" # deny only, grants nothing
+                  - Sid: DenyDeployedDecrypt
+                    Effect: Deny
+                    # >! No retrieval path may decrypt a TEST or PROD SecureString
+                    Action: "kms:Decrypt"
+                    Resource: "*" # deny only, grants nothing
+                    Condition:
+                      StringLike:
+                        "kms:EncryptionContext:PARAMETER_ARN":
+                          - "arn:*:ssm:*:*:parameter/TEST/*"
+                          - "arn:*:ssm:*:*:parameter/PROD/*"
+                          - "arn:*:ssm:*:*:parameter/*/TEST/*"
+                          - "arn:*:ssm:*:*:parameter/*/PROD/*"
+
+  AgentGitRole:
+    Type: AWS::IAM::Role
+    Condition: IsCodeCommit
+    Properties:
+      RoleName: !Sub "${Prefix}-${ProjectId}-AgentGit"
+      Description: !Sub "agent-deploy: git pull and push on dev, test, and beta of ${RepositoryName}"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Ref AgentPrincipalArns
+            Action: sts:AssumeRole
+            Condition:
+              # >! The profile must set role_session_name = agent-<user>
+              StringLike:
+                "sts:RoleSessionName": "agent-*"
+      Policies:
+        - PolicyName: AgentGit
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: GitPullPush
+                Effect: Allow
+                Action:
+                  - codecommit:GitPull
+                  - codecommit:GitPush
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:codecommit:${AWS::Region}:${AWS::AccountId}:${RepositoryName}"
+              - Sid: DenyOtherBranches
+                Effect: Deny
+                # >! Push is denied unless every reference is dev, test, or beta. StringNotEqualsIfExists plus
+                # >! the Null condition (from the AWS example) still checks pushes that set no reference.
+                Action:
+                  - codecommit:GitPush
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:codecommit:${AWS::Region}:${AWS::AccountId}:${RepositoryName}"
+                Condition:
+                  StringNotEqualsIfExists:
+                    "codecommit:References":
+                      - refs/heads/dev
+                      - refs/heads/test
+                      - refs/heads/beta
+                  "Null":
+                    "codecommit:References": "false"
+
+Outputs:
+  Fn::ForEach::AgentRoleArns:
+    - StageId
+    - !Ref AgentStageIds
+    - AgentReadOnlyRoleArn&{StageId}:
+        Description: !Sub "ARN of the ${StageId} AgentReadOnly role (put it in the role_arn line of the profile)"
+        Value: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Prefix}-${ProjectId}-${StageId}-AgentReadOnly"
+  AgentGitRoleArn:
+    Condition: IsCodeCommit
+    Description: "ARN of the AgentGit role (git pull and push on dev, test, and beta)"
+    Value: !GetAtt AgentGitRole.Arn

@@ -1,0 +1,93 @@
+#!/usr/bin/env node
+// Fake `aws` for the agent-deploy kit tests. It never contacts AWS.
+//
+// Settings come from $HOME/.agent-deploy-fakes.json (the Shim's `env -i` drops other
+// variables), or from the FAKE_* environment variables when the file is absent:
+//   FAKE_AWS_LOG       file that receives one JSON line per call: {"argv":[...],"env":[names]}
+//   FAKE_AWS_FIXTURES  directory holding <service>.<operation>[.<n>].json answers
+//
+// Answer lookup for the n-th call (1-based) of <service> <operation>:
+//   <service>.<operation>.<n>.json, then <service>.<operation>.json
+//   <service>.<operation>.<n>.error, then <service>.<operation>.error
+// A .json file is written to stdout as is (the fake ignores --query and --output, so a
+// fixture holds the text the kit expects after the query). An .error file holds the error
+// code on its first line and an optional message after it; the fake prints
+// `An error occurred (<Code>) ...` on stderr and exits 254, like the AWS CLI.
+import fs from 'node:fs';
+import path from 'node:path';
+
+function loadSettings() {
+  const settings = {
+    FAKE_AWS_LOG: process.env.FAKE_AWS_LOG,
+    FAKE_AWS_FIXTURES: process.env.FAKE_AWS_FIXTURES
+  };
+  try {
+    const file = path.join(process.env.HOME || '', '.agent-deploy-fakes.json');
+    Object.assign(settings, JSON.parse(fs.readFileSync(file, 'utf8')));
+  } catch {
+    // No settings file: the environment values stand.
+  }
+  return settings;
+}
+
+function nextCallNumber(home, key) {
+  const file = path.join(home, '.agent-deploy-fake-aws-counters.json');
+  let counters = {};
+  try {
+    counters = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    counters = {};
+  }
+  counters[key] = (counters[key] || 0) + 1;
+  fs.writeFileSync(file, JSON.stringify(counters));
+  return counters[key];
+}
+
+function firstExisting(dir, names) {
+  for (const name of names) {
+    const candidate = path.join(dir, name);
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+const settings = loadSettings();
+const argv = process.argv.slice(2);
+
+// `aws --version` (the tool check of `local preflight`) answers without a fixture or a log line.
+if (argv[0] === '--version') {
+  process.stdout.write('aws-cli/2.15.0 Python/3.11.6 Linux/5.15 exe/x86_64.ubuntu.22 prompt/off\n');
+  process.exit(0);
+}
+
+if (settings.FAKE_AWS_LOG) {
+  // >! Log argument values (they are non-secret by design) and environment NAMES only, never environment values.
+  fs.appendFileSync(settings.FAKE_AWS_LOG, JSON.stringify({ argv, env: Object.keys(process.env).sort() }) + '\n');
+}
+
+const [service, operation] = argv;
+if (!service || !operation || !settings.FAKE_AWS_FIXTURES) {
+  process.stderr.write('fake aws: nothing to answer\n');
+  process.exit(255);
+}
+
+const base = `${service}.${operation}`;
+const n = nextCallNumber(process.env.HOME || '.', base);
+// Order: numbered error, numbered answer, unnumbered error, unnumbered answer.
+const answer = firstExisting(settings.FAKE_AWS_FIXTURES, [
+  `${base}.${n}.error`, `${base}.${n}.json`, `${base}.error`, `${base}.json`
+]);
+
+if (answer === null) {
+  process.stderr.write(`fake aws: no fixture for ${base} call ${n}\n`);
+  process.exit(255);
+}
+if (answer.endsWith('.error')) {
+  const [code, ...rest] = fs.readFileSync(answer, 'utf8').split('\n');
+  const message = rest.join('\n').trim() || 'fake error';
+  process.stderr.write(`\nAn error occurred (${code.trim()}) when calling the ${operation} operation: ${message}\n`);
+  process.exit(254);
+}
+process.stdout.write(fs.readFileSync(answer, 'utf8'));

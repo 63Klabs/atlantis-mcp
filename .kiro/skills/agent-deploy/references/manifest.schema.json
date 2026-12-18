@@ -1,0 +1,250 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["kit", "templates", "pushRemote", "devBranch", "stages", "variables"],
+  "additionalProperties": false,
+  "properties": {
+    "kit": { "type": "string", "maxLength": 20, "pattern": "^agent-deploy@[0-9]{1,3}$" },
+    "templates": {
+      "type": "object",
+      "required": ["pipeline"],
+      "additionalProperties": false,
+      "properties": {
+        "pipeline": { "$ref": "#/$defs/template" },
+        "network": { "$ref": "#/$defs/template" },
+        "storage": { "$ref": "#/$defs/template" }
+      }
+    },
+    "pushRemote": { "$ref": "#/$defs/remoteName" },
+    "neverTouchRemotes": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/remoteName" } },
+    "devBranch": { "$ref": "#/$defs/branchName" },
+    "stages": { "type": "object", "additionalProperties": { "$ref": "#/$defs/stage" } },
+    "forbiddenStageIds": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/regexText" } },
+    "variables": { "type": "object", "additionalProperties": { "$ref": "#/$defs/variable" } },
+    "overrides": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/upperName" } },
+    "ssmRoots": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/ssmRoot" } },
+    "names": { "type": "object", "additionalProperties": { "$ref": "#/$defs/placeholderText" } },
+    "endpoints": { "type": "object", "additionalProperties": { "$ref": "#/$defs/endpoint" } },
+    "requests": { "type": "object", "additionalProperties": { "$ref": "#/$defs/request" } },
+    "gate": {
+      "type": "object",
+      "required": ["packages"],
+      "additionalProperties": false,
+      "properties": {
+        "environments": {
+          "type": "array",
+          "maxItems": 2,
+          "items": { "type": "string", "enum": ["TEST", "PROD"] }
+        },
+        "packages": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/gatePackage" } }
+      }
+    },
+    "knownFlakes": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "required": ["file", "seed"],
+        "additionalProperties": false,
+        "properties": {
+          "file": { "$ref": "#/$defs/relPath" },
+          "seed": { "type": "integer", "minimum": -2147483648, "maximum": 4294967295 }
+        }
+      }
+    },
+    "logPatterns": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "maxItems": 50,
+        "items": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "caps": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requestsPerStageHour": { "type": "integer", "minimum": 1, "maximum": 60 },
+        "correctivePushes": { "type": "integer", "minimum": 0, "maximum": 5 }
+      }
+    },
+    "extensions": {
+      "type": "array",
+      "maxItems": 20,
+      "items": { "type": "string", "maxLength": 31, "pattern": "^[a-z][a-z0-9-]{1,30}$" }
+    },
+    "namespaces": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "maxLength": 255, "pattern": "^[A-Za-z0-9_./:-]{1,255}$" }
+    },
+    "dimensionSets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 10,
+        "items": {
+          "type": "object",
+          "required": ["name", "value"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "maxLength": 255, "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,254}$" },
+            "value": { "$ref": "#/$defs/dimensionValueText" }
+          }
+        }
+      }
+    },
+    "keySets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 50,
+        "items": { "$ref": "#/$defs/upperName" }
+      }
+    },
+    "modules": {
+      "type": "array",
+      "maxItems": 3,
+      "items": { "type": "string", "enum": ["core", "traffic", "aws-read-extra"] }
+    },
+    "hookMode": { "type": "string", "enum": ["observe", "enforce"] }
+  },
+  "$defs": {
+    "template": {
+      "type": "string",
+      "maxLength": 60,
+      "pattern": "^[a-z][a-z0-9-]{0,40}@[0-9]{1,3}(\\.[0-9]{1,3})?$"
+    },
+    "remoteName": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]{0,63}$"
+    },
+    "branchName": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9._/-]{0,99}$",
+      "not": { "pattern": "\\.\\.|//|/$|\\.lock$" }
+    },
+    "relPath": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^[A-Za-z0-9_.][A-Za-z0-9._/-]{0,199}$",
+      "not": { "pattern": "(^|/)\\.{1,2}(/|$)" }
+    },
+    "upperName": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+    },
+    "regexText": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^.{1,200}$"
+    },
+    "placeholderText": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^[A-Za-z0-9_.${}/-]{1,200}$"
+    },
+    "dimensionValueText": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^[A-Za-z0-9_.${}:/-]{1,200}$"
+    },
+    "ssmRoot": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^/[A-Za-z0-9_.-]+/$",
+      "not": { "pattern": "^/([Tt][Ee][Ss][Tt]|[Pp][Rr][Oo][Dd]|\\.{1,2})/$" }
+    },
+    "stage": {
+      "type": "object",
+      "required": ["branch", "file", "stageId", "deployEnvironment"],
+      "additionalProperties": false,
+      "properties": {
+        "branch": { "$ref": "#/$defs/branchName" },
+        "file": { "$ref": "#/$defs/relPath" },
+        "stageId": { "$ref": "#/$defs/regexText" },
+        "deployEnvironment": { "type": "string", "enum": ["TEST", "PROD"] }
+      }
+    },
+    "variable": {
+      "type": "object",
+      "required": ["class"],
+      "additionalProperties": false,
+      "properties": {
+        "class": { "type": "string", "enum": ["identifier", "secret", "pii"] },
+        "stages": {
+          "type": "array",
+          "maxItems": 20,
+          "items": { "type": "string", "maxLength": 64, "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$" }
+        },
+        "source": { "type": "string", "enum": ["ssm"] }
+      },
+      "not": {
+        "required": ["class"],
+        "properties": { "class": { "enum": ["secret", "pii"] } },
+        "not": { "required": ["source"] }
+      }
+    },
+    "endpoint": {
+      "type": "object",
+      "required": ["sources", "path"],
+      "additionalProperties": false,
+      "properties": {
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": { "type": "string", "maxLength": 64, "pattern": "^[A-Za-z][A-Za-z0-9]{0,63}$" }
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^/[A-Za-z0-9._~/-]{0,199}$",
+          "not": { "pattern": "\\.\\." }
+        }
+      }
+    },
+    "request": {
+      "type": "object",
+      "required": ["endpoint", "method"],
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": { "type": "string", "maxLength": 64, "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$" },
+        "method": { "type": "string", "enum": ["GET", "POST"] },
+        "apiKeyVariable": { "$ref": "#/$defs/upperName" },
+        "body": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^\\.kiro/[A-Za-z0-9._/-]{1,190}$",
+          "not": { "pattern": "(^|/)\\.{1,2}(/|$)" }
+        }
+      }
+    },
+    "gatePackageBase": {
+      "type": "object",
+      "required": ["kind", "path"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "type": "string", "enum": ["npm", "python-unittest"] },
+        "path": { "$ref": "#/$defs/relPath" },
+        "pattern": { "type": "string", "maxLength": 100, "pattern": "^[A-Za-z0-9_*?.-]{1,100}$" }
+      },
+      "not": {
+        "required": ["kind", "pattern"],
+        "properties": { "kind": { "const": "npm" } }
+      }
+    },
+    "gatePackage": {
+      "$ref": "#/$defs/gatePackageBase",
+      "not": {
+        "required": ["kind"],
+        "properties": { "kind": { "const": "python-unittest" } },
+        "not": { "required": ["pattern"] }
+      }
+    }
+  }
+}

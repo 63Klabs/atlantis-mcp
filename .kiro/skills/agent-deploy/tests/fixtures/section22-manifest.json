@@ -1,0 +1,63 @@
+{
+  "kit": "agent-deploy@1",
+  "templates": { "pipeline": "pipeline@2", "network": "network@0.2", "storage": "storage-s3-artifacts@2" },
+  "pushRemote": "origin",
+  "neverTouchRemotes": ["github"],
+  "devBranch": "dev",
+  "stages": {
+    "test": { "branch": "test", "file": ".env-test", "stageId": "^test$", "deployEnvironment": "TEST" },
+    "beta": { "branch": "beta", "file": ".env-beta", "stageId": "^beta$", "deployEnvironment": "PROD" }
+  },
+  "forbiddenStageIds": ["^p"],
+  "variables": {
+    "PREFIX": { "class": "identifier" },
+    "PROJECT_ID": { "class": "identifier" },
+    "STAGE_ID": { "class": "identifier" },
+    "REGION": { "class": "identifier" },
+    "ACCOUNT_ID": { "class": "identifier" },
+    "PROFILE": { "class": "identifier" },
+    "MCP_API_KEY": { "class": "secret", "stages": ["test", "beta"], "source": "ssm" },
+    "AGENT_TEST_EMAIL": { "class": "pii", "stages": ["test"], "source": "ssm" }
+  },
+  "overrides": ["PIPELINE_ARN", "APPLICATION_STACK_NAME", "NETWORK_STACK_NAME", "CLOUDFRONT_DIST_ARN", "CLOUDFRONT_DOMAIN", "MCP_ENDPOINT"],
+  "ssmRoots": ["/DEV/"],
+  "names": {
+    "readFunction": "${PREFIX}-${PROJECT_ID}-${STAGE_ID}-ReadFunction",
+    "authFunction": "${PREFIX}-${PROJECT_ID}-${STAGE_ID}-AuthFunction",
+    "cleanupFunction": "${PREFIX}-${PROJECT_ID}-${STAGE_ID}-CleanupFunction",
+    "docIndexer": "${PREFIX}-${PROJECT_ID}-${STAGE_ID}-DocIndexer",
+    "s3VectorsProvisioner": "${PREFIX}-${PROJECT_ID}-${STAGE_ID}-S3VectorsProvisioner",
+    "webApi": "${PREFIX}-${PROJECT_ID}-${STAGE_ID}-WebApi",
+    "usersTable": "${PREFIX}-${PROJECT_ID}-${STAGE_ID}-Users",
+    "userPool": "${PREFIX}-${PROJECT_ID}-${STAGE_ID}-UserPool"
+  },
+  "endpoints": { "mcp": { "sources": ["customApiUrl", "cloudfrontDomain"], "path": "/mcp/v1" } },
+  "requests": { "discover": { "endpoint": "mcp", "method": "POST", "body": ".kiro/agent-deploy/requests/discover.json" } },
+  "gate": {
+    "environments": ["TEST", "PROD"],
+    "packages": [
+      { "kind": "python-unittest", "path": "application-infrastructure/build-scripts", "pattern": "test_*.py" },
+      { "kind": "npm", "path": "application-infrastructure/tests/repo-checks" },
+      { "kind": "npm", "path": "application-infrastructure/src/lambda/auth-function" },
+      { "kind": "npm", "path": "application-infrastructure/src/lambda/cleanup-function" },
+      { "kind": "npm", "path": "application-infrastructure/src/lambda/doc-indexer" },
+      { "kind": "npm", "path": "application-infrastructure/src/lambda/read-function" },
+      { "kind": "npm", "path": "application-infrastructure/src/lambda/s3-vectors-provisioner" },
+      { "kind": "npm", "path": "application-infrastructure/src/lambda/layers/doc-ai-common" },
+      { "kind": "npm", "path": "application-infrastructure/src/lambda/layers/search-common" },
+      { "kind": "npm", "path": "application-infrastructure/src/lambda/layers/tier-common" }
+    ]
+  },
+  "knownFlakes": [
+    { "file": "application-infrastructure/src/lambda/read-function/tests/unit/utils/naming-validation-property.test.js", "seed": -1585084864 },
+    { "file": "application-infrastructure/src/lambda/read-function/tests/unit/utils/rate-limit-cache-property.test.js", "seed": 386897562 }
+  ],
+  "logPatterns": {
+    "build": ["Processing function:", "Processing layer:", "Test Suites:", "Tests:", "npm ERR!", "FAIL "],
+    "postDeploy": ["Core:", "Outcome:", "Test Suites:", "Tests:", "FAIL "]
+  },
+  "caps": { "requestsPerStageHour": 45, "correctivePushes": 3 },
+  "extensions": [],
+  "modules": ["core", "traffic", "aws-read-extra"],
+  "hookMode": "observe"
+}
