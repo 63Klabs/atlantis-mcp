@@ -820,13 +820,13 @@ Requirement 22.3 and the "Owner-only tasks" list of tasks.md. The agent performs
 
    Expected: `0` for each file. If a file shows a count above `0`: run `.kiro/agent-deploy/ad <stage> names`, check that the line for that name prints `override matches`, then delete the line from that Stage file.
 - [x] **3. Install the Rule snippet: done.** `local preflight` prints `ok    rule snippet installed (54 rules)`. The steps are kept under "Owner task 3" below.
-- [ ] **4. S2: clean up both permission files.** The user file is `~/.kiro/settings/permissions.yaml`; the workspace file is `~/.kiro/workspace-roots/<hash>/permissions.yaml`. Agents cannot write either. Do this before agents push (Decision 23).
+- [x] **4. S2: clean up both permission files.** The user file is `~/.kiro/settings/permissions.yaml`; the workspace file is `~/.kiro/workspace-roots/<hash>/permissions.yaml`. Agents cannot write either. Do this before agents push (Decision 23).
    1. Remove every rule that the three earlier specs added (BT, RL, RA), in both files: the RL `rl_*` rules, the RA deny list that the kit's snippet now replaces, and the one-off shapes (a multi-line `bash -c`, a `for` loop).
    2. Review each of these broad allows and remove the ones the kit makes unnecessary: `source *`, `set *`, `read *`, `curl *`, `node -e *`, `python3 *`, `aws cloudformation *`, `aws cloudfront *`, `aws codepipeline *`, `env`, and the one-off `bash -c` and `for` rules. To list the lines (adjust the pattern to the file's layout):
 
       ```bash
       grep -n -E "source \*|set \*|read \*|curl \*|node -e \*|python3 \*|aws cloudformation \*|aws cloudfront \*|aws codepipeline \*|bash -c|for |rl_|^ *- *env$" ~/.kiro/settings/permissions.yaml
-      grep -n -E "source \*|set \*|read \*|curl \*|node -e \*|python3 \*|aws cloudformation \*|aws cloudfront \*|aws codepipeline \*|bash -c|for |rl_|^ *- *env$" ~/.kiro/workspace-roots/<hash>/permissions.yaml
+      grep -n -E "source \*|set \*|read \*|curl \*|node -e \*|python3 \*|aws cloudformation \*|aws cloudfront \*|aws codepipeline \*|bash -c|for |rl_|^ *- *env$" ~/.kiro/workspace-roots/7cfe3063d7236cf7/permissions.yaml
       ```
 
    3. Keep the block that `.kiro/agent-deploy/ad local rules` prints (Owner task 3).
