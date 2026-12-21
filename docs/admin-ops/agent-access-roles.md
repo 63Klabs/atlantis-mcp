@@ -59,7 +59,8 @@ Each `AgentReadOnly` role has one inline policy, `AgentRead`, with only read act
 | CodeBuild | `BatchGetBuilds`, `BatchGetProjects` | Projects of the Stage |
 | CloudWatch Logs | `FilterLogEvents`, `DescribeLogStreams` | Log groups under `/aws/codebuild/` and `/aws/lambda/` for the Stage |
 | CloudFormation | `DescribeStacks`, `DescribeStackResource`, `DescribeStackResources`, `DescribeStackEvents` | Stacks of the Stage. A call without a stack name is denied |
-| CloudWatch | `DescribeAlarms`, `DescribeAlarmHistory` | Alarms of the Stage |
+| CloudFormation | `DescribeStacks` | The shared storage stack `<Prefix>-<ProjectId>-storage`, which has no StageId |
+| CloudWatch | `DescribeAlarms`, `DescribeAlarmHistory` | Alarms of the Stage, named one by one. A query by name prefix or without names is denied, because CloudWatch checks it against every alarm (`alarm:*`) |
 | CodeDeploy | `GetDeploymentGroup`, `ListDeployments`, `GetDeployment` | Deployment groups of the Stage |
 | Lambda | `GetFunctionConfiguration` | Functions of the Stage |
 | Systems Manager | `GetParameter` | Parameters under `/<SsmRoot>/` |

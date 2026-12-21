@@ -15,6 +15,9 @@ import { OPERATIONS } from '../scripts/lib/ops.mjs';
 
 const TEMPLATE_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'templates', 'agent-access.yml');
 const TEXT = readFileSync(TEMPLATE_PATH, 'utf8');
+const NAMING_TABLE = JSON.parse(readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'naming', 'atlantis.json'), 'utf8'
+));
 
 function fcOptions() {
   const seed = process.env.FC_SEED ? Number(process.env.FC_SEED) : Date.now();
@@ -368,8 +371,14 @@ describe('stage role allows (Requirement 17.3)', () => {
     expect(new Set(sids).size).toBe(sids.length);
   });
 
-  it('allows exactly the actions of Requirements 7.12 and 8.5 plus kms:Decrypt, each once', () => {
-    expect([...allowedActions].sort()).toEqual([...EXPECTED_ALLOWED_ACTIONS].sort());
+  it('allows exactly the actions of Requirements 7.12 and 8.5 plus kms:Decrypt', () => {
+    expect([...new Set(allowedActions)].sort()).toEqual([...EXPECTED_ALLOWED_ACTIONS].sort());
+  });
+
+  it('names an action in more than one Allow only for the shared storage stack', () => {
+    const repeated = allowedActions.filter((action, index) => allowedActions.indexOf(action) !== index);
+    expect(repeated).toEqual(['cloudformation:DescribeStacks']);
+    expect(bySid(statements, 'SharedStackRead').Action).toEqual(repeated);
   });
 
   it('covers every AWS action a registry operation declares, apart from sts:GetCallerIdentity', () => {
@@ -407,6 +416,20 @@ describe('stage role allows (Requirement 17.3)', () => {
         expect(text).not.toMatch(/arn:\$\{AWS::Partition\}:[a-z]+:\*/);
       }
     }
+  });
+
+  it('allows only DescribeStacks on the shared storage stack Prefix-ProjectId-storage', () => {
+    const statement = bySid(statements, 'SharedStackRead');
+    expect(statement.Effect).toBe('Allow');
+    expect(statement.Action).toEqual(['cloudformation:DescribeStacks']);
+    expect(asArray(statement.Resource).map((resource) => expand(resource))).toEqual(
+      ['arn:aws:cloudformation:us-east-1:111111111111:stack/acme-myapp-storage/*']
+    );
+    // The storage stack name of every storage template in the naming table
+    const storageNames = Object.values(NAMING_TABLE)
+      .map((entry) => entry.names?.storageStack).filter((name) => name !== undefined);
+    expect(storageNames.length).toBeGreaterThan(0);
+    expect(new Set(storageNames)).toEqual(new Set(['${P}-${J}-storage']));
   });
 
   it('scopes ssm:GetParameter to parameters under /<SsmRoot>/', () => {
@@ -491,14 +514,13 @@ describe('stage role denies (Requirement 17.4)', () => {
     expect(statement.Effect).toBe('Deny');
     expect(statement.Action).toBeUndefined();
     expect(statement.Resource).toBe('*');
-    const allowed = allowStatements(statements).flatMap((item) => asArray(item.Action));
+    const allowed = new Set(allowStatements(statements).flatMap((item) => asArray(item.Action)));
     expect([...statement.NotAction].sort()).toEqual([...allowed, 'sts:GetCallerIdentity'].sort());
     expect(new Set(statement.NotAction).size).toBe(statement.NotAction.length);
   });
 
   it('matches each prod-named resource of design Section 19 with one DenyProd pattern', () => {
     const patterns = asArray(expand(bySid(statements, 'DenyProd').Resource));
-    expect(patterns).toHaveLength(2);
     const prodResources = {
       pipeline: 'arn:aws:codepipeline:us-east-1:111111111111:acme-myapp-prod-Pipeline',
       applicationStack: 'arn:aws:cloudformation:us-east-1:111111111111:stack/acme-myapp-prod-application/0a1b2c3d-0000-1111-2222-333344445555',
@@ -537,7 +559,26 @@ describe('stage role denies (Requirement 17.4)', () => {
     expect(statement).toMatchObject({ Effect: 'Deny', Action: '*' });
   });
 
-  it('uses the ProdStageIdPattern parameter and the ProjectId in both DenyProd patterns', () => {
+  it('names the service in every DenyProd pattern, one pair for each service the allowlist leaves open', () => {
+    // IAM rejects a resource ARN whose service segment is a wildcard
+    // ("Resource vendor must be fully qualified and cannot contain regexes").
+    const patterns = asArray(expand(bySid(statements, 'DenyProd').Resource));
+    const services = patterns.map((pattern) => pattern.split(':')[2]);
+    for (const service of services) {
+      expect(service).toMatch(/^[a-z0-9-]+$/);
+    }
+    const openServices = new Set(
+      asArray(bySid(statements, 'DenyOutsideAllowlist').NotAction)
+        .map((action) => action.split(':')[0])
+        .filter((service) => service !== 'sts')
+    );
+    expect([...new Set(services)].sort()).toEqual([...openServices].sort());
+    for (const service of openServices) {
+      expect(services.filter((item) => item === service)).toHaveLength(2);
+    }
+  });
+
+  it('uses the ProdStageIdPattern parameter and the ProjectId in every DenyProd pattern', () => {
     const resources = asArray(bySid(statements, 'DenyProd').Resource).map((item) => item['Fn::Sub']);
     for (const text of resources) {
       expect(text).toContain('${ProjectId}-${ProdStageIdPattern}');
@@ -577,6 +618,38 @@ describe('stage role denies (Requirement 17.4)', () => {
   it('places every Deny after every Allow (order is clearer to a reader, and the denies win either way)', () => {
     const effects = statements.map((statement) => statement.Effect);
     expect(effects.lastIndexOf('Allow')).toBeLessThan(effects.indexOf('Deny'));
+  });
+});
+
+describe('resource ARNs IAM accepts', () => {
+  it('names the service (vendor) in every Resource ARN of every policy statement', () => {
+    // IAM rejects "arn:<partition>:*:..." with "Resource vendor must be fully qualified and cannot
+    // contain regexes". Condition values are not resource ARNs and are not checked here.
+    const statements = [...stageStatementsOf(DOC), ...gitStatementsOf(DOC)];
+    const arns = statements.flatMap((statement) => asArray(expand(statement.Resource ?? [])))
+      .filter((resource) => resource !== '*');
+    expect(arns.length).toBeGreaterThan(0);
+    for (const arn of arns) {
+      const [scheme, partition, service] = arn.split(':');
+      expect({ arn, scheme, partition }).toEqual({ arn, scheme: 'arn', partition: 'aws' });
+      expect({ arn, isNamed: /^[a-z0-9-]+$/.test(service ?? '') }).toEqual({ arn, isNamed: true });
+    }
+  });
+
+  it('starts the resource of every iam ARN with an IAM resource type and leaves the region empty', () => {
+    // IAM rejects an iam resource that does not start with a type: "IAM resource path must either
+    // be "*", root, or start with user/, ..., role/, ...".
+    const IAM_TYPES = /^(user|federated-user|role|group|instance-profile|mfa|server-certificate|policy|sms-mfa|saml-provider|oidc-provider)\//;
+    const statements = [...stageStatementsOf(DOC), ...gitStatementsOf(DOC)];
+    const iamArns = statements.flatMap((statement) => asArray(expand(statement.Resource ?? [])))
+      .filter((resource) => resource.startsWith('arn:aws:iam:'));
+    expect(iamArns.length).toBeGreaterThan(0);
+    for (const arn of iamArns) {
+      const [, , , region, , ...rest] = arn.split(':');
+      const resource = rest.join(':');
+      expect({ arn, region, isTyped: resource === '*' || resource === 'root' || IAM_TYPES.test(resource) })
+        .toEqual({ arn, region: '', isTyped: true });
+    }
   });
 });
 
@@ -746,7 +819,7 @@ describe('agent-access.yml properties', () => {
     ...VARS, ProjectId: '@@J@@'
   }));
 
-  // The two DenyProd patterns, for any ProjectId, as templates over the ProjectId.
+  // The DenyProd patterns, for any ProjectId, as templates over the ProjectId.
   const patternsFor = (projectId) => prodPatterns.map((pattern) => pattern.replace('@@J@@', projectId));
 
   it('P-agent-1: for any Prefix and ProjectId, every prod-named resource shape matches a DenyProd pattern', () => {

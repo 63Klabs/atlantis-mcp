@@ -1049,6 +1049,17 @@ describe('<stage> probe (Requirement 10.3)', () => {
     ]);
   });
 
+  it('reads alarms by one exact Stage name, because a prefix query is authorized against alarm:*', async () => {
+    const project = makeProject(ONE_STAGE);
+    projects.push(project);
+    await probeOf(project);
+    const alarms = project.awsLog().filter((entry) => entry.argv[0] === 'cloudwatch').map((entry) => entry.argv);
+    expect(alarms).toHaveLength(1);
+    expect(alarms[0]).not.toContain('--alarm-name-prefix');
+    const names = alarms[0][alarms[0].indexOf('--alarm-names') + 1];
+    expect(names).toBe('acme-demoapp-test-AgentProbe-00000000');
+  });
+
   it('skips the two reads that need an execution when the pipeline has none', async () => {
     const project = makeProject(ONE_STAGE);
     projects.push(project);

@@ -29,6 +29,8 @@ const ACTION_NAME = /^[a-z0-9]{1,30}:[A-Za-z0-9]{1,64}$/;
 const DECISION = /^(allowed|explicitDeny|implicitDeny)$/;
 // The build ID BatchGetBuilds is asked for. No build has this ID, so the call returns an empty list.
 const NO_SUCH_BUILD_SUFFIX = '00000000-0000-0000-0000-000000000000';
+// The alarm name suffix DescribeAlarms is asked for. No alarm has it, so the call returns an empty list.
+const NO_SUCH_ALARM_SUFFIX = 'AgentProbe-00000000';
 
 function errorCodeOf(error) {
   if (error instanceof AwsTimeoutError) {
@@ -117,8 +119,11 @@ async function readPhase(ctx) {
   }
   await read(ctx, results, 'cloudformation', 'describe-stack-events',
     ['--stack-name', stack], 'StackEvents[:1].EventId');
+  // >! `--alarm-names`, as `alarms` and `alarm-check` call it. CloudWatch authorizes a call with
+  // >! `--alarm-name-prefix` against `alarm:*`, which the role does not allow (and must not, or it
+  // >! could list the prod alarm names). No alarm has this name, so the call returns an empty list.
   await read(ctx, results, 'cloudwatch', 'describe-alarms',
-    ['--alarm-name-prefix', `${stagePrefix(ctx)}-`, '--max-records', '1'], 'MetricAlarms[:1].AlarmName');
+    ['--alarm-names', `${stagePrefix(ctx)}-${NO_SUCH_ALARM_SUFFIX}`], 'MetricAlarms[:1].AlarmName');
   return results;
 }
 

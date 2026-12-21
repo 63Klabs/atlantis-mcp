@@ -159,6 +159,14 @@ Resources:
                     # The kit always passes a stack name. A call without one is denied, by design
                     Resource:
                       - !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Prefix}-${ProjectId}-${StageId}-*/*"
+                  - Sid: SharedStackRead
+                    Effect: Allow
+                    # The Atlantis storage stack is shared by the stages and has no StageId in its name
+                    # (naming/atlantis.json). The kit only reads its status, outputs, and template version
+                    Action:
+                      - cloudformation:DescribeStacks
+                    Resource:
+                      - !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Prefix}-${ProjectId}-storage/*"
                   - Sid: AlarmRead
                     Effect: Allow
                     Action:
@@ -246,11 +254,37 @@ Resources:
                     Resource: "*" # deny only, grants nothing
                   - Sid: DenyProd
                     Effect: Deny
-                    # >! Two ARN shapes, because some services put the name after ":" and others after "/"
+                    # >! IAM requires the service segment of a resource ARN to be named ("Resource vendor
+                    # >! must be fully qualified"), so there is one pair per service that DenyOutsideAllowlist
+                    # >! leaves open (sts:GetCallerIdentity has no resource). Every other service is already
+                    # >! denied by DenyOutsideAllowlist. When an action of a new service is allowed above, add
+                    # >! its pair here. Two ARN shapes, because some services put the name after ":" and
+                    # >! others after "/"
                     Action: "*"
                     Resource:
-                      - !Sub "arn:${AWS::Partition}:*:*:*:*${ProjectId}-${ProdStageIdPattern}-*"
-                      - !Sub "arn:${AWS::Partition}:*:*:*:*/${ProjectId}-${ProdStageIdPattern}*"
+                      - !Sub "arn:${AWS::Partition}:codepipeline:*:*:*${ProjectId}-${ProdStageIdPattern}-*"
+                      - !Sub "arn:${AWS::Partition}:codepipeline:*:*:*/${ProjectId}-${ProdStageIdPattern}*"
+                      - !Sub "arn:${AWS::Partition}:codebuild:*:*:*${ProjectId}-${ProdStageIdPattern}-*"
+                      - !Sub "arn:${AWS::Partition}:codebuild:*:*:*/${ProjectId}-${ProdStageIdPattern}*"
+                      - !Sub "arn:${AWS::Partition}:logs:*:*:*${ProjectId}-${ProdStageIdPattern}-*"
+                      - !Sub "arn:${AWS::Partition}:logs:*:*:*/${ProjectId}-${ProdStageIdPattern}*"
+                      - !Sub "arn:${AWS::Partition}:cloudformation:*:*:*${ProjectId}-${ProdStageIdPattern}-*"
+                      - !Sub "arn:${AWS::Partition}:cloudformation:*:*:*/${ProjectId}-${ProdStageIdPattern}*"
+                      - !Sub "arn:${AWS::Partition}:cloudwatch:*:*:*${ProjectId}-${ProdStageIdPattern}-*"
+                      - !Sub "arn:${AWS::Partition}:cloudwatch:*:*:*/${ProjectId}-${ProdStageIdPattern}*"
+                      - !Sub "arn:${AWS::Partition}:codedeploy:*:*:*${ProjectId}-${ProdStageIdPattern}-*"
+                      - !Sub "arn:${AWS::Partition}:codedeploy:*:*:*/${ProjectId}-${ProdStageIdPattern}*"
+                      - !Sub "arn:${AWS::Partition}:lambda:*:*:*${ProjectId}-${ProdStageIdPattern}-*"
+                      - !Sub "arn:${AWS::Partition}:lambda:*:*:*/${ProjectId}-${ProdStageIdPattern}*"
+                      - !Sub "arn:${AWS::Partition}:ssm:*:*:*${ProjectId}-${ProdStageIdPattern}-*"
+                      - !Sub "arn:${AWS::Partition}:ssm:*:*:*/${ProjectId}-${ProdStageIdPattern}*"
+                      - !Sub "arn:${AWS::Partition}:kms:*:*:*${ProjectId}-${ProdStageIdPattern}-*"
+                      - !Sub "arn:${AWS::Partition}:kms:*:*:*/${ProjectId}-${ProdStageIdPattern}*"
+                      # IAM ARNs have an empty region segment, and IAM requires the resource to start with
+                      # its type (role/, user/, ...). iam:SimulatePrincipalPolicy is the only iam action
+                      # allowed, on the role itself, so role/ is the one type to cover
+                      - !Sub "arn:${AWS::Partition}:iam::*:role/*${ProjectId}-${ProdStageIdPattern}-*"
+                      - !Sub "arn:${AWS::Partition}:iam::*:role/${ProjectId}-${ProdStageIdPattern}*"
                   - Sid: DenyDeployedParameters
                     Effect: Deny
                     # >! The TEST and PROD parameter trees belong to deployed applications
