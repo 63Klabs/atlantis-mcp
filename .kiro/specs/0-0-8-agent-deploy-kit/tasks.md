@@ -330,7 +330,7 @@ Each stop ends the run with a report that names the task, the evidence, and the 
     - Every template section filled; "Files changed" lists each path changed outside `.kiro/`, `docs/`, `.gitignore`, and `CHANGELOG.md` (only `RC/jest.config.js` and `RC/package.json`); "Issue drafts" holds title, problem, proposal, and acceptance for S1, S3, the flaky-test spec, U1 (artifacts bucket policy role patterns), and U2 (offer `agent-access.yml` upstream). Do not file them
     - "Owner tasks" as unchecked boxes, copied from the Owner-only list below, with exact commands and placeholders
     - _Requirements: 20.1, 20.2, 22.3, 23.7, 25.2, 25.3_
-  - [x] 11.3 Final commit and report
+  - [-] 11.3 Final commit and report
     - Stage `CHANGELOG.md`, `SPEC/VERIFICATION.md`, `SPEC/tasks.md`, `SPEC/agent-run.json`, `SPEC/requirements.md`, `SPEC/design.md`, and `SPEC/PLAN.md` by path. Message `0-0-8-agent-deploy-kit: pilot record, changelog entry, and spec documents`. Commit through `SHIM local commit`; record the SHA. Do not push
     - Confirm `git status --short` shows only the paths saved in task 0.1 that are not this spec's, and no Jest process from this run is running
     - Report: commit SHAs, the pilot result per Stage, V1 to V13, G1 to G9 as applied, deviations, and the Owner tasks waiting in the Record

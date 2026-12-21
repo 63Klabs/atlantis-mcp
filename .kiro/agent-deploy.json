@@ -57,5 +57,5 @@
   "caps": { "requestsPerStageHour": 45, "correctivePushes": 3 },
   "extensions": [],
   "modules": ["core", "traffic", "aws-read-extra"],
-  "hookMode": "observe"
+  "hookMode": "enforce"
 }
