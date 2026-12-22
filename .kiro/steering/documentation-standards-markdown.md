@@ -1,6 +1,6 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: '**/*.md'
+fileMatchPattern: ['*.md', 'docs/**/*.md', 'application-infrastructure/**/*.md']
 ---
 
 # Documentation Standards - Markdown

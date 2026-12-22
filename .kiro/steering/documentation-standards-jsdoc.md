@@ -1,6 +1,6 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: '**/*.{js,mjs,cjs,ts,tsx,jsx}'
+fileMatchPattern: ['application-infrastructure/src/**/*.{js,mjs,cjs}', 'application-infrastructure/build-scripts/**/*.{js,mjs}']
 ---
 
 # Documentation Standards - JSDoc (JavaScript/TypeScript)

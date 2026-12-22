@@ -1,3 +1,9 @@
+---
+inclusion: auto
+name: documentation-standards-common
+description: Common documentation standards - accuracy, completeness, when to update docs, user vs technical docs, and the documentation update checklist. Use when writing or updating README, CHANGELOG, docs/, ARCHITECTURE.md, DEPLOYMENT.md, JSDoc or docstrings, or when reviewing a change for documentation completeness.
+---
+
 # Documentation Standards - Common Principles
 
 ## Purpose

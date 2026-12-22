@@ -1,6 +1,6 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: '**/*.{js,mjs,cjs,ts,tsx,jsx}'
+fileMatchPattern: ['**/tests/**/*.{js,mjs,cjs}', '**/*.test.{js,mjs,cjs}', '**/*.jest.{js,mjs}']
 ---
 
 # Test Harness Pattern for Private Classes and Methods
