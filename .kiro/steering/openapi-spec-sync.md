@@ -144,6 +144,7 @@ hand-written `Permission`/`PermissionLive` pair for it.
 > `atlantis-multi-resource-src.md` for the Read function. That file is published by the Atlantis project
 > and is not edited here. The reasoning and evidence are in
 > `.kiro/specs/0-0-7-api-gateway-live-alias/PLAN.md`.
+> The finding was reported upstream as https://github.com/63Klabs/atlantis-starter-02-apigw-lambda-cache-data-nodejs/issues/18.
 
 The test `read-function/tests/unit/architecture/openapi-integration-targets.test.js` enforces the Read
 and Auth integration targets. Adding a function to the OpenAPI spec requires a decision, recorded in that

@@ -1,0 +1,580 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Run `git status --short` at the repository root and record the output in `RECORD.md`. Tracked changes in `TODO.md` and in `.kiro/specs/0-0-8-agent-deploy-kit/` existed before this spec. Leave them alone; do not stash, reset, or reformat them.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897764977
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897778774
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897799921
+      }
+    ],
+    "1.2 Confirm the local lines from the `design.md` re-check table: the Deviation notes, the 0-0-8 report entry and the Future \"Security headers and CSP\" entry in `TODO.md`, and the start of the 0-0-9 list. If a line moved, update the re-check table before going on.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897765263
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897804926
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897830843
+      }
+    ],
+    "1.3 Create `RECORD.md` with the headings from `design.md` Component 5, empty.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897765523
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897834533
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897846686
+      }
+    ],
+    "2.1 Compare each upstream repository's `HEAD` with the Upstream heads, and list starter-02's `v0.0.*` tags. Record the result.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897765733
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897851804
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897883703
+      }
+    ],
+    "2.2 If a head moved, make a Temporary clone of that repository, repeat the line searches behind the re-check table, and update the table and the link prefixes in `design.md`. If a finding no longer holds, stop and tell the owner before writing the bodies.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897765972
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897889054
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897904773
+      }
+    ],
+    "2.3 Read the SAM gradual deployment guide and confirm the version-scoped alarm pattern and the `CodeDeployHook_` prefix. Record what the guide says, in one line each.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897766242
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897909475
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897957743
+      }
+    ],
+    "2.4 For each heading anchor used in `design.md`, confirm the heading exists at the Evidence commit with `git show 699e2b6:<path> | grep '^#'`. Record the result.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897766523
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897963312
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898002134
+      }
+    ],
+    "3.1 Write `REPORT-starter-02.md` with the sections, content, and links from Component 1, in that order. Body only; the title is not in the file. Use full commit SHAs in every link.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897766772
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898010772
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898174355
+      }
+    ],
+    "3.2 Write `REPORT-template-network.md` from Component 2. Leave the starter issue URL in its Context line as the placeholder `<starter issue URL>`.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897767010
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898181215
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898227136
+      }
+    ],
+    "3.3 Confirm the starter body does not say this repository still keeps `ReadLambdaPermission`: `grep -n 'ReadLambdaPermission' REPORT-starter-02.md` may match only the text about its removal.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897767286
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898231212
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898249192
+      }
+    ],
+    "4.1 Open each link to `63Klabs/atlantis-mcp` at the Evidence commit and confirm it resolves. If one does not, replace it with a short summary of the evidence and record the replacement.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897767535
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898257804
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898298532
+      }
+    ],
+    "4.2 Open each upstream permalink and the two AWS documentation links, and confirm each resolves and its line anchor shows the cited code.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897767787
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898303593
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898445743
+      }
+    ],
+    "4.3 Run the Identifier scan on both Report files. Remove every match except the starter-01 commit SHA, and record each accepted match.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897768023
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898450995
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898501696
+      }
+    ],
+    "5.1 Show the owner `REPORT-starter-02.md` with its title and repository from Component 1. Wait for an explicit go-ahead. Apply any requested change, re-run the Identifier scan, and ask again.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897768289
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898697635
+      }
+    ],
+    "5.2 Do the same for `REPORT-template-network.md`. A go-ahead for one issue does not count for the other. If the owner declines an issue, record that and skip its filing.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897768534
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898722438
+      }
+    ],
+    "6.1 Search `63Klabs/atlantis-starter-02-apigw-lambda-cache-data-nodejs` for duplicates with the key terms from Component 4. Stop and show the owner any likely duplicate.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897768736
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898728404
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898771304
+      }
+    ],
+    "6.2 Re-run the Identifier scan on `REPORT-starter-02.md`, then run `gh issue create -R 63Klabs/atlantis-starter-02-apigw-lambda-cache-data-nodejs --title '<title>' --body-file .kiro/specs/0-0-8-upstream-alias-integration-report/REPORT-starter-02.md`, with no labels and no assignee.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897768945
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898777615
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898813124
+      }
+    ],
+    "6.3 If the Guard blocks the call or `gh` is not authenticated, print the full command for the owner and wait for the URL. Do not try another way.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897769158
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898817968
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898835313
+      }
+    ],
+    "6.4 Record the title, repository, URL, and UTC date under `Filed issues`.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897769393
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898839415
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898852995
+      }
+    ],
+    "7.1 Replace `<starter issue URL>` in `REPORT-template-network.md` with the URL from task 6.4. If the starter issue was not filed, remove the \"related starter issue\" clause instead.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897769619
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898859565
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898919723
+      }
+    ],
+    "7.2 Search `63Klabs/atlantis-cfn-template-repo-for-serverless-deployments` for duplicates with the key terms from Component 4. Stop and show the owner any likely duplicate.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897769892
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898924783
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898973192
+      }
+    ],
+    "7.3 Re-run the Identifier scan, then run `gh issue create -R 63Klabs/atlantis-cfn-template-repo-for-serverless-deployments --title '<title>' --body-file .kiro/specs/0-0-8-upstream-alias-integration-report/REPORT-template-network.md`, with no labels and no assignee. Apply task 6.3 if the call is blocked.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897770160
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898979174
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797899012673
+      }
+    ],
+    "7.4 Record the issue under `Filed issues`.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897770343
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797899016455
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797899049271
+      }
+    ],
+    "8.1 Make the three `TODO.md` edits from Component 5 with the filed URLs. Skip the parts for an issue that was not filed.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897770654
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797899056042
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797899076463
+      }
+    ],
+    "8.2 Append the sentence from Component 5 to the note in `.kiro/steering/openapi-spec-sync.md`. Change no rule.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897770892
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797899084674
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797899109947
+      }
+    ],
+    "8.3 Run `git diff -- TODO.md .kiro/steering/openapi-spec-sync.md` and confirm the only new changes are the ones from tasks 8.1 and 8.2, and that the owner's earlier `TODO.md` edits are intact.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897771125
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797899114964
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797899175025
+      }
+    ],
+    "8.4 Fill in `Local record edits` in `RECORD.md`.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897771426
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797899179263
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797899215454
+      }
+    ],
+    "9.1 Repeat the version lookup from `changelog-convention-application.md` and confirm `## v0.0.8 (unreleased)` is still the only `(unreleased)` heading. Add no changelog entry: filing a report changes no behaviour (PLAN.md section 6).": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897771630
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797899219604
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797899247154
+      }
+    ],
+    "9.2 Run `git status --short` and `git diff --stat`. Compared with task 1.1, expect new tracked changes only in `TODO.md` and `.kiro/steering/openapi-spec-sync.md`, and new untracked files only in the spec directory. Confirm `ISSUE.md`, `CHANGELOG.md`, and every file under `application-infrastructure/` are unchanged.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897771893
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797899252112
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797899279826
+      }
+    ],
+    "9.3 Confirm no Temporary clone remains.": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897772163
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797899284805
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797899322893
+      }
+    ],
+    "9.4 Tell the owner the issue URLs, that the changes are uncommitted, and that the Deviation notes stay until upstream responds (tracked by the new 0-0-9 line in `TODO.md`).": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897772455
+      },
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797899325905
+      }
+    ],
+    "1. Confirm the starting state": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797897846835
+      }
+    ],
+    "2. Check upstream and sources (`design.md` Component 3, steps 1 to 3)": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898002413
+      }
+    ],
+    "3. Write the Report files (`design.md` Components 1 and 2)": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898249484
+      }
+    ],
+    "4. Check links and identifiers (`design.md` Component 3, steps 3 and 4)": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898502115
+      }
+    ],
+    "5. Owner review (`design.md` Component 4, step 1)": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898722723
+      }
+    ],
+    "6. File the starter issue (`design.md` Component 4, steps 2, 3, and 5)": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797898853364
+      }
+    ],
+    "7. File the network issue (`design.md` Component 4, steps 2 to 5)": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797899049643
+      }
+    ],
+    "8. Record the issues in this repository (`design.md` Component 5)": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797899215744
+      }
+    ],
+    "9. Final check": [
+      {
+        "executionId": "464e69d5-2b99-49c1-af71-367c1284d545",
+        "chatSessionId": "sess_c92f7aa3-fb92-4dd3-9e3d-f241644b865d",
+        "timestamp": 1797899326178
+      }
+    ]
+  }
+}
