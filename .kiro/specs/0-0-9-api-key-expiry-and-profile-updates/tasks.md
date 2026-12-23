@@ -310,23 +310,23 @@ Before and after each run, count Jest processes (`ps aux | grep -E "jest|node.*t
     - Stop here. Do not push
     - _Requirements: 19.4, 22.4_
 
-- [~] 11. Checkpoint: wait for the Owner
+- [x] 11. Checkpoint: wait for the Owner
   - Starts after task 13. The agent has pushed `dev` to `test` and the pipeline has finished. The Owner runs `MANUAL.md` (M1 first, right after the deploy) and says the run is done (W1)
   - _Requirements: 19.4_
 
 - [ ] 12. Record the manual results (Phase 6)
-  - [~] 12.1 Fill in the manual checks
+  - [x] 12.1 Fill in the manual checks
     - Read `MANUAL-RESULTS.md` (and, only where a line needs it, the files in `.manual-results/`). For each of M1 to M13 write `pass` or `fail` in `VERIFICATION.md`, with the follow-up the Owner chose for each failure
     - Record the R2 answer (M10: `custom:tier` present or not) and the R3 value (M11: `AuthSessionValidity` only)
     - Copy no key, hash, token, password, account ID, or email into the Record
     - _Requirements: 19.6_
-  - [~] 12.2 Commit the Record
+  - [-] 12.2 Commit the Record
     - Stage this spec's `VERIFICATION.md` (and `MANUAL-RESULTS.md` if the skill marks it as committed), through the commit scan
     - Message: `0-0-9-api-key-expiry-and-profile-updates: record manual verification on test`
     - Do not push
     - _Requirements: 19.5, 19.6_
 
-- [ ] 13. Push to `test` and check the stage with agent-deploy (Phase 6, W2)
+- [x] 13. Push to `test` and check the stage with agent-deploy (Phase 6, W2)
   - [x] 13.1 Write the Run file and start the Run
     - Activate the `agent-deploy` skill and follow its Run lifecycle. Read `agent-run-policy.md` and `record-template.md`
     - Run `git diff --name-only origin/test..dev`. Write this spec's `agent-run.json` (schema `run-file.schema.json`): `policy` `@1`; `commitPrefix` `0-0-9-api-key-expiry-and-profile-updates:`; `rideAlong` patterns that cover every path in that diff and nothing wider than needed (for example `application-infrastructure/src/lambda/**`, `application-infrastructure/src/static/**`, `application-infrastructure/template.yml`, `application-infrastructure/template-openapi-spec.yml`, `ARCHITECTURE.md`, `PRIVACY.md`, `docs/**`, `.kiro/skills/prepare-release/**`, `CHANGELOG.md`, `TODO.md`, `.kiro/specs/0-0-9-api-key-expiry-and-profile-updates/**`); `modules` as the operations below need (`core`, `traffic`); `caps` `{ "requestsPerStageHour": 5, "correctivePushes": 0 }`; and the DF decisions below. A path in the diff that belongs to another spec and is not yet on `test`: stop and ask the Owner
@@ -352,7 +352,7 @@ Before and after each run, count Jest processes (`ps aux | grep -E "jest|node.*t
     - `ad test request discover` once (partial M1: a key from SSM is accepted after the deploy, with the new IAM attributes)
     - `ad test alarms <sha>` and `ad test stack-status application`
     - _Requirements: 19.2_
-  - [-] 13.5 Record and commit
+  - [x] 13.5 Record and commit
     - Add the skill's Record sections to `VERIFICATION.md` under a heading "Agent-deploy run on `test`": Summary, Preflight, Local gate, Stage `test`, Carried values, Requests, Deviations (including W2), Owner tasks. Keep the existing sections; mark the Owner task "push `dev` to `test`" as done by task 13
     - Commit `VERIFICATION.md` and `tasks.md` through `ad local commit`. Do not push this commit (it changes only spec files; the Owner pushes it with the task 12 commit)
     - Report to the Owner that `test` is ready for `MANUAL.md`

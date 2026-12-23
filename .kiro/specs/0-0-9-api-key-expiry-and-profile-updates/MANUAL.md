@@ -34,7 +34,7 @@ cp env.sh.example .env.sh
 | `AWS_PROFILE_NAME` | Yes | `aws configure list-profiles` |
 | `USERS_TABLE` | Yes | `aws dynamodb list-tables --profile "$AWS_PROFILE_NAME" --query "TableNames[?ends_with(@, '-Users')]" --output text` |
 | `USER_POOL_ID` | Yes | `aws cognito-idp list-user-pools --max-results 60 --profile "$AWS_PROFILE_NAME" --query 'UserPools[].[Id,Name]' --output text` |
-| `API_BASE` | Yes | The `ApiEndpoint` stack output without its trailing `mcp/`, or the stage's custom domain. No trailing slash |
+| `API_BASE` | Yes | The stage's site origin: `https://` plus the domain that serves `/login/` and `/profile/` (the CloudFront distribution or the stage's custom domain). It must start with `https://` and have no trailing slash. Without a scheme, curl uses `http://` and CloudFront answers a POST with `307`. Do not use the `execute-api` endpoint: the browser steps need the site |
 | `TEST_USER_EMAIL` | Yes | User A. An address you own |
 | `TEST_USER_B_EMAIL` | Yes | User B. An address you own that can receive the reset code email |
 
@@ -48,6 +48,7 @@ Passwords and API keys are never stored in `.env.sh`. The steps ask for them wit
 | `PK` | Step 0, M6 | M2 to M7, M12, M13 |
 | `TEST_API_KEY` | Step 0, M6 (kept in the shell only, not in `.state.sh`) | M1 to M7 |
 | `VOUCHER_CODE` | M7 | M7, M13 |
+| `VOUCHER_CODES` | M7 (every code created, space-separated) | M13 |
 | `CLIENT_ID` | M11 | M11 |
 
 ## Setup
@@ -89,9 +90,13 @@ save_var() {
   mv "$STATE_FILE.tmp" "$STATE_FILE"
 }
 
-# record STEP RESULT DETAIL  -> appends one row to MANUAL-RESULTS.md (RESULT: PASS, FAIL, or NOTE)
+# record STEP RESULT DETAIL  -> prints "RESULT  STEP (DETAIL)" and appends one row to MANUAL-RESULTS.md
+# (RESULT: PASS, FAIL, or NOTE). Every outcome goes through record, so every outcome is printed once.
 # Never pass an email, key, token, password, or account ID as DETAIL.
-record() { printf '| %s | %s | %s | %s |\n' "$(date -u +%FT%TZ)" "$1" "$2" "${3//|/\\|}" >> "$MANUAL_RESULTS"; }
+record() {
+  printf '%-5s %s%s\n' "$2" "$1" "${3:+ ($3)}"
+  printf '| %s | %s | %s | %s |\n' "$(date -u +%FT%TZ)" "$1" "$2" "${3//|/\\|}" >> "$MANUAL_RESULTS"
+}
 
 # <json on stdin> | check STEP DESCRIPTION [jq filter, default .]  -> prints and records PASS or FAIL
 check() {
@@ -99,24 +104,24 @@ check() {
   # aws dynamodb get-item prints nothing when there is no Item; treat that as an empty object
   [ -n "$body" ] || body='{}'
   if printf '%s' "$body" | jq -e "${3:-.}" >/dev/null 2>&1; then
-    echo "PASS  $1"; record "$1" PASS "$2"
+    record "$1" PASS "$2"
   else
-    echo "FAIL  $1"; record "$1" FAIL "$2"; return 1
+    record "$1" FAIL "$2"; return 1
   fi
 }
 
 # expect STEP WANTED GOT  -> records PASS when the two strings are equal (used for HTTP status codes)
 expect() {
-  if [ "$2" = "$3" ]; then echo "PASS  $1"; record "$1" PASS "got $3"
-  else echo "FAIL  $1 (wanted $2, got $3)"; record "$1" FAIL "wanted $2, got $3"; return 1; fi
+  if [ "$2" = "$3" ]; then record "$1" PASS "got $3"
+  else record "$1" FAIL "wanted $2, got $3"; return 1; fi
 }
 
 # confirm STEP QUESTION  -> asks the tester about something seen in the browser. Always the last line of a block
 confirm() {
   local a; read -r -p "$2 [y/n] " a
   case "$a" in
-    y|Y) echo "PASS  $1"; record "$1" PASS "confirmed by tester" ;;
-    *)   echo "FAIL  $1"; record "$1" FAIL "tester answered no"; return 1 ;;
+    y|Y) record "$1" PASS "confirmed by tester" ;;
+    *)   record "$1" FAIL "tester answered no"; return 1 ;;
   esac
 }
 
@@ -151,7 +156,7 @@ lookup_pk() {
 get_fields() {
   aws dynamodb get-item --profile "$AWS_PROFILE_NAME" --table-name "$USERS_TABLE" --consistent-read \
     --key "$(jq -nc --arg pk "$1" '{pk:{S:$pk}}')" \
-    --projection-expression 'keyExpiresAt, createdAt, accountCreatedAt, #t, tierExpiresAt, fallbackTier, #l' \
+    --projection-expression 'keyExpiresAt, createdAt, accountCreatedAt, #t, tierExpiresAt, fallbackTier, fallbackExpiresAt, #l' \
     --expression-attribute-names '{"#t":"tier","#l":"ttl"}' \
     --output json > "$2"
 }
@@ -179,6 +184,14 @@ if [ "$STAGE" != "test" ]; then
   echo "STAGE is '$STAGE'. This procedure runs only against the test stage." >&2
   return 1 2>/dev/null
 fi
+# API_BASE must be the HTTPS site origin. Without a scheme curl sends http://, and CloudFront
+# answers the POST with a 307 redirect, so no request reaches the API.
+case "$API_BASE" in
+  https://*/) echo "API_BASE ends with '/'. Remove the trailing slash in .env.sh." >&2; return 1 2>/dev/null ;;
+  https://*execute-api*) echo "API_BASE is the execute-api endpoint. Use the site origin that serves /login/ (CloudFront or the custom domain)." >&2; return 1 2>/dev/null ;;
+  https://?*) ;;
+  *) echo "API_BASE must start with https://. Fix it in .env.sh." >&2; return 1 2>/dev/null ;;
+esac
 
 # The Grace date the deployed code uses, read from the same commit (Design 1.1)
 save_var GRACE_DATE "$(sed -n "s/^const LEGACY_KEY_GRACE_DATE = '\(.*\)';$/\1/p" "$REPO/application-infrastructure/src/lambda/layers/tier-common/nodejs/key-expiry.js")"
@@ -229,13 +242,18 @@ CODE="$(mcp_call "$RESULTS_DIR/01-tools-list")"
 expect "M1 keyed tools/list returns 200" 200 "$CODE"
 
 STATUS_HDR="$(header_of "$RESULTS_DIR/01-tools-list.headers" X-MCP-Auth-Status)"
-[ "$STATUS_HDR" != "degraded" ] \
-  && record "M1 no degraded auth status" PASS "X-MCP-Auth-Status is '${STATUS_HDR:-absent}'" \
-  || record "M1 no degraded auth status" FAIL "X-MCP-Auth-Status is degraded"
+# Only a 200 proves the request reached the Read function; a redirect or edge error has no auth header at all
+if [ "$CODE" != "200" ]; then
+  record "M1 no degraded auth status" FAIL "not checked: HTTP $CODE did not reach the Read function"
+elif [ "$STATUS_HDR" = "degraded" ]; then
+  record "M1 no degraded auth status" FAIL "X-MCP-Auth-Status is degraded"
+else
+  record "M1 no degraded auth status" PASS "X-MCP-Auth-Status is '${STATUS_HDR:-absent}'"
+fi
 record "M1 tier limit seen" NOTE "X-RateLimit-Limit $(header_of "$RESULTS_DIR/01-tools-list.headers" X-RateLimit-Limit); compare with the registered limit of the stage"
 ```
 
-Expect two `PASS` lines. A `degraded` header means the Read function's role did not yet allow the new attributes.
+Expect two `PASS` lines and one `NOTE` line. A `degraded` header means the Read function's role did not yet allow the new attributes.
 
 ## M2. `X-MCP-Key-Expires` on a 200 and on a 429 (changes data: spends the key's request window)
 
@@ -337,8 +355,11 @@ The "Then:" lines for a voucher over `paid` are checked in M7, which redeems the
 
 ```bash
 require_vars API_BASE GRACE_DATE || return 1 2>/dev/null
+# The page shows dates in the browser's time zone. Both stored values are midnight UTC, so west of UTC
+# they show as the day before. These are the dates to expect if this shell and the browser share a zone.
+ISSUED_LOCAL="$(date -d 2020-01-01T00:00:00Z +%F)"; GRACE_LOCAL="$(date -d "$GRACE_DATE" +%F)"
 echo "Reload $API_BASE/profile/ as user A."
-confirm "M5a legacy key" "Does the API Key section show an Issued date and an Expires date equal to the Grace date ($GRACE_DATE, shown in your time zone), with no notice?"
+confirm "M5a legacy key" "Does Issued show $ISSUED_LOCAL and Expires show $GRACE_LOCAL (the Grace date $GRACE_DATE in your time zone, in the page's date format), with no notice?"
 ```
 
 **M5b. Active key with the expiry far away.**
@@ -438,15 +459,21 @@ confirm "M6 page shows the new dates" "Do Issued and Expires show new dates (Exp
 
 ## M7. Voucher redemption leaves the key expiry alone (changes data)
 
-Changes: user A's tier (to `paid`, 20 days) and a new voucher item `VOUCHER#<code>` that grants `private` for 30 days, once. Undone by: M13 (deletes the voucher and user A).
+Changes: user A's tier (to `paid`, 60 days) and a new voucher item `VOUCHER#<code>` that grants `private` for 30 days, once. Undone by: M13 (deletes every voucher this run created, and user A).
 
-The first block prepares the data and ends with instructions.
+`paid` must outlast the voucher. A remembered tier that ends at or before the new tier's end date cannot be restored (Design 1.2), so with a shorter `paid` the page correctly shows "Then: Registered". Here `paid` ends 30 days after `private`, so the page shows "Then: Paid until" that date.
+
+The first block prepares the data and ends with instructions. Running it again creates a new voucher; M13 deletes all of them.
 
 ```bash
 require_vars PK USERS_TABLE AWS_PROFILE_NAME API_BASE || return 1 2>/dev/null
 
-set_tier "$PK" paid "$(iso_in '20 days')"
+set_tier "$PK" paid "$(iso_in '60 days')"
+# Keep every voucher code this run creates, so M13 deletes them all (also a code from an earlier attempt)
+add_voucher_code() { case " ${VOUCHER_CODES:-} " in *" $1 "*) ;; *) save_var VOUCHER_CODES "${VOUCHER_CODES:+$VOUCHER_CODES }$1" ;; esac; }
+[ -n "${VOUCHER_CODE:-}" ] && add_voucher_code "$VOUCHER_CODE"
 save_var VOUCHER_CODE "MANUALTEST$(date -u +%s)"
+add_voucher_code "$VOUCHER_CODE"
 aws dynamodb put-item --profile "$AWS_PROFILE_NAME" --table-name "$USERS_TABLE" \
   --condition-expression 'attribute_not_exists(pk)' \
   --item "$(jq -nc --arg c "$VOUCHER_CODE" --arg x "$(iso_in '7 days')" \
@@ -467,7 +494,10 @@ jq -s '.[0].Item.keyExpiresAt.S == .[1].Item.keyExpiresAt.S and (.[1].Item.keyEx
 jq '.Item.tier.S == "private" and .Item.fallbackTier.S == "paid" and (.Item.tierExpiresAt.S != null)' "$RESULTS_DIR/07-after.json" \
   | check "M7 tier is private and paid is remembered" "tier private, fallbackTier paid, tierExpiresAt set"
 
-confirm "M7 page redraws with the tier and the next tier" "Without a reload, does the page show private with a Tier ends date about 30 days ahead, a Then: line naming paid with a date about 20 days ahead, and a hidden Upgrade section?"
+jq '(.Item.fallbackExpiresAt.S != null) and ((.Item.fallbackExpiresAt.S | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) > (.Item.tierExpiresAt.S | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601))' "$RESULTS_DIR/07-after.json" \
+  | check "M7 remembered paid outlasts private" "fallbackExpiresAt is after tierExpiresAt, so paid is restorable"
+
+confirm "M7 page redraws with the tier and the next tier" "Without a reload, does the page show Private with a Tier ends date about 30 days ahead ($(date -d '30 days' +%F)), a Then: line 'Paid until' a date about 60 days ahead ($(date -d '60 days' +%F)), and a hidden Upgrade section?"
 ```
 
 ## M8. Administrator-set temporary password (changes data)
@@ -549,7 +579,7 @@ Answers PLAN.md R2. Sign in as any test user, open `"$API_BASE/profile/"`, open 
   });
 });
 ```
-
+ 
 Then record the answer (`yes`, `no`, or `none` when the snippet printed nothing):
 
 ```bash
@@ -654,20 +684,23 @@ if [ -n "${PK:-}" ]; then
     | check "M13 user A item is gone by key" "get-item returns no Item" '.Item == null'
 fi
 
-if [ -n "${VOUCHER_CODE:-}" ]; then
+# Every voucher this run created (M7 keeps them in VOUCHER_CODES), plus the current code
+VN=0
+for C in $(printf '%s\n' ${VOUCHER_CODES:-} ${VOUCHER_CODE:-} | sort -u); do
+  VN=$((VN + 1))
   aws dynamodb delete-item --profile "$AWS_PROFILE_NAME" --table-name "$USERS_TABLE" \
-    --key "$(jq -nc --arg c "$VOUCHER_CODE" '{pk:{S:("VOUCHER#" + $c)}}')"
+    --key "$(jq -nc --arg c "$C" '{pk:{S:("VOUCHER#" + $c)}}')"
   aws dynamodb get-item --profile "$AWS_PROFILE_NAME" --table-name "$USERS_TABLE" --consistent-read \
-    --key "$(jq -nc --arg c "$VOUCHER_CODE" '{pk:{S:("VOUCHER#" + $c)}}')" --output json \
-    | check "M13 test voucher is gone" "get-item returns no Item" '.Item == null'
-fi
+    --key "$(jq -nc --arg c "$C" '{pk:{S:("VOUCHER#" + $c)}}')" --output json \
+    | check "M13 test voucher $VN is gone" "get-item returns no Item" '.Item == null'
+done
 
 gone_test_user "$TEST_USER_EMAIL" userA
 gone_test_user "$TEST_USER_B_EMAIL" userB
 unset TEST_API_KEY OLD_KEY TEMP_PW
 ```
 
-Expect `PASS` for both Cognito users, both Users checks, the item by key, and the voucher. A `NOTE` that `admin-delete-user` returned an error is normal when the stage's cleanup function already removed the user after the item was deleted.
+Expect `PASS` for both Cognito users, both Users checks, the item by key, and each voucher. A `NOTE` that `admin-delete-user` returned an error is normal when the stage's cleanup function already removed the user after the item was deleted.
 
 ## Results
 

@@ -10,7 +10,7 @@ Record for [requirements.md](requirements.md) Requirement 19.6 and [design.md](d
 | Starting state | Branch `dev`, HEAD `9db956f`. No modified files from outside this spec. Only this spec's `tasks.md` and `tasks.meta.json` were untracked |
 | Baseline (task 1.2, before any edit) | All five packages passed, ESLint exit 0 (counts in the Local gate table) |
 | Local gate (task 10.3) | Passed at `cfbd3ec`, all five packages, ESLint exit 0 in each, loaders identical (see Local gate) |
-| Manual checks M1 to M13 | Not yet run (Owner task) |
+| Manual checks M1 to M13 | Run by the Owner on `test` on 2026-12-23 (19:45Z to 21:26Z) against `5c65db0`. All 13 passed; every earlier FAIL row was a setup or procedure problem, none a product failure (see Manual checks) |
 
 ### Commits so far
 
@@ -73,24 +73,33 @@ Outcome is `pass` or `fail`, from `MANUAL-RESULTS.md`. For a failure, the follow
 
 | # | Check | Outcome | Follow-up (failures only) |
 |---|-------|---------|---------------------------|
-| M1 | A valid key keeps its tier right after the deploy (IAM ordering) | | |
-| M2 | `X-MCP-Key-Expires` on a 200 and on a 429 | | |
-| M3 | An expired key is refused and `ttl` is unchanged | | |
-| M4 | A legacy item works until the Grace date | | |
-| M5 | Profile page: key dates, notices, and the upgrade section | | |
-| M6 | Regenerating after expiry | | |
-| M7 | Voucher redemption leaves the key expiry alone | | |
-| M8 | Administrator-set temporary password | | |
-| M9 | Administrator reset | | |
-| M10 | R2: is `custom:tier` in the ID token? | | |
-| M11 | R3: `AuthSessionValidity` | | |
-| M12 | Profile sign-in renews `ttl` | | |
-| M13 | Cleanup: delete the test users and their records | | |
+| M1 | A valid key keeps its tier right after the deploy (IAM ordering) | pass | None. Passed at 20:17:56Z: HTTP 200, `X-MCP-Auth-Status` absent (not `degraded`), `X-RateLimit-Limit` 100, equal to `MCP_REGISTERED_RATE_LIMIT` (tier kept). Earlier FAIL rows: item 2 below |
+| M2 | `X-MCP-Key-Expires` on a 200 and on a 429 | pass | None |
+| M3 | An expired key is refused and `ttl` is unchanged | pass | None |
+| M4 | A legacy item works until the Grace date | pass | None. Accepted with HTTP 429 (the M2 rate limit, after the key was accepted), as Deviation 5 allows. Item 6 below |
+| M5 | Profile page: key dates, notices, and the upgrade section | pass | None. M5a to M5f all confirmed by the tester. Earlier FAIL row: item 3 below |
+| M6 | Regenerating after expiry | pass | None |
+| M7 | Voucher redemption leaves the key expiry alone | pass | None. Rerun with `paid` for 60 days passed at 21:13:11Z and 21:14:53Z. Earlier FAIL rows: items 4 and 5 below |
+| M8 | Administrator-set temporary password | pass | None |
+| M9 | Administrator reset | pass | None |
+| M10 | R2: is `custom:tier` in the ID token? | pass | None. Recorded as a NOTE (Deviation 8); answer below |
+| M11 | R3: `AuthSessionValidity` | pass | None. Recorded as a NOTE (Deviation 8); value below |
+| M12 | Profile sign-in renews `ttl` | pass | None |
+| M13 | Cleanup: delete the test users and their records | pass | None. Both test users gone from Cognito, both users' Users items gone (email-index count 0), user A's item gone by key, and both test vouchers gone |
 
 | Open question | Answer |
 |---------------|--------|
-| R2 (M10): `custom:tier` present in the ID token | |
-| R3 (M11): `AuthSessionValidity` value | |
+| R2 (M10): `custom:tier` present in the ID token | Yes, present (NOTE `yes` at 21:24:09Z) |
+| R3 (M11): `AuthSessionValidity` value | 3 (minutes) (NOTE `3` at 21:24:33Z) |
+
+Times are UTC on 2026-12-23. `MANUAL-RESULTS.md` also holds FAIL rows from earlier attempts. The Owner and the orchestrator reviewed each one; none was a product failure, so no follow-up was needed:
+
+1. **Step 0, 19:45 and 19:47.** Both rows failed before the test users were registered and confirmed (setup not finished). Step 0 passed at 19:59 and 20:17.
+2. **M1, 20:00, 20:04, and 20:05** (`wanted 200, got 307`). `API_BASE` in `.env.sh` had no `https://`, so curl sent `http://` and CloudFront answered the POST with a 307 redirect to HTTPS. The request never reached the API. The "M1 no degraded auth status" PASS rows at the same times are void, because there was no response from the Read function. The Owner added `https://`, and M1 passed at 20:17:56Z.
+3. **M5a, 20:52** (tester answered no). The page showed Issued 12/31/2019 and Expires 1/30/2027. The stored values are `2020-01-01T00:00:00Z` and the Grace date `2027-01-31T00:00:00Z`. The page uses the browser's local time zone, which is west of UTC, so the page was correct; the question had stated the UTC dates. M5a passed at 20:54:16Z after the explanation.
+4. **M7 "page redraws with the tier and the next tier", 21:00** (tester answered no, because "Then:" showed Registered). The setup gave `paid` 20 days and the `private` voucher 30 days. A remembered tier that ends at or before the new tier's end cannot be restored (Design 1.2), so "Then: Registered" was correct. The Owner chose to rerun M7 with `paid` for 60 days. It passed at 21:13:11Z ("Then: Paid until" about 60 days ahead, Tier ends about 30 days ahead, Upgrade hidden).
+5. **M7 "remembered paid outlasts private", 21:12.** The script's `get_fields` did not project `fallbackExpiresAt` (script bug). Fixed in `MANUAL.md`; the check passed at 21:14:53Z.
+6. **M4, 20:49:53** (not a FAIL row). M4 passed with HTTP 429, the rate limit left by M2 after the key was accepted, which `MANUAL.md` allows (Deviation 5).
 
 ## Deviations
 
@@ -107,14 +116,18 @@ Outcome is `pass` or `fail`, from `MANUAL-RESULTS.md`. For a failure, the follow
 11. **Task 8.2.** `PRIVACY.md` keeps the first three sentences of the paragraph. Only the 180-day sentences are replaced.
 12. **Task 8.4.** It also edited `docs/admin-ops/voucher-management.md` and `docs/developer/post-deploy-verification.md`, which held stale lifetime statements.
 13. **OpenAPI `ProfileResponse`.** All ten fields are listed as required, and `nextTier` is nullable without `null` in the enum.
+14. **`API_BASE` check (task 12.1, from the M1 run).** The Setup block now rejects an `API_BASE` that lacks `https://`, ends with `/`, or points at `execute-api`. The `API_BASE` row in the variable table and `env.sh.example` now say it is the HTTPS site origin with no trailing slash.
+15. **Printed outcomes and M1 status check (task 12.1).** `record` now prints every outcome as well as appending it, so `check`, the status-code helper, and `confirm` no longer print their own lines. "M1 no degraded auth status" now fails when the HTTP status is not 200, since only a 200 reaches the Read function.
+16. **M5a dates (task 12.1).** The M5a question now prints the expected Issued and Expires dates in the shell's local time zone, as the page shows them.
+17. **M7 setup and checks (task 12.1).** `paid` is set for 60 days, so it outlasts the 30-day `private` voucher and "Then: Paid until" is expected. `get_fields` projects `fallbackExpiresAt`, and a new check "M7 remembered paid outlasts private" compares it with `tierExpiresAt`. Every voucher code a run creates is kept in `VOUCHER_CODES`, and M13 deletes all of them.
 
 ## Owner tasks
 
-These are outside the agents' authority (W1). The first one was done by an agent under W2 (task 13); the others are not done.
+These are outside the agents' authority (W1). The first one was done by an agent under W2 (task 13). The Owner did the second and third on 2026-12-23. The others are not done.
 
 - [x] Push `dev` and promote it to `test`; wait for the pipeline to finish. Reason: agents never push, merge, or deploy (W1, Requirement 22.4). Done by task 13 under W2, approved by the Owner: execution `5d000f9d-9af7-4b11-b93a-b01c6ce321a3`, SHA `5c65db0`, `Succeeded` (see "Agent-deploy run on `test`").
-- [ ] Create `.env.sh` from `env.sh.example` and run `MANUAL.md` on `test`, starting with M1 right after the deploy. Reason: the checks need a deployed stack, AWS credentials, and a browser sign-in. M1 must run first to catch the IAM ordering problem on the Read function's Users table permission.
-- [ ] Report the run to an agent so it can do task 12, and choose a follow-up for any failed check. Reason: the Record needs the outcomes, and only the Owner decides what to do about a failure.
+- [x] Create `.env.sh` from `env.sh.example` and run `MANUAL.md` on `test`, starting with M1 right after the deploy. Reason: the checks need a deployed stack, AWS credentials, and a browser sign-in. M1 must run first to catch the IAM ordering problem on the Read function's Users table permission. Done 2026-12-23: M1 to M13 passed (see Manual checks).
+- [x] Report the run to an agent so it can do task 12, and choose a follow-up for any failed check. Reason: the Record needs the outcomes, and only the Owner decides what to do about a failure. Done 2026-12-23: the Owner reviewed every FAIL row with the orchestrator and chose the M7 rerun with `paid` for 60 days; no product failure needed a follow-up.
 - [ ] Replace `Mcp_PostDeployTestVerifyApiKey` on each stage before its key expires (a legacy key expires on the later of its creation + 120 days and `2027-01-31`), with the steps in `docs/admin-ops/post-deploy-verification.md`. Reason: it is an SSM SecureString per stage that holds a real key, and agents make no AWS calls.
 - [ ] Before release: date the CHANGELOG heading and run the prepare-release skill, which now checks that the Grace date is at least 30 days after the release date. Reason: release dates and release preparation belong to the Owner.
 - [ ] Promote to `beta` and `main`, and tell users with existing keys about the Grace date. Reason: promotion is a deployment decision, and notifying users is outside the repository.
@@ -388,7 +401,7 @@ STOP: no PostDeploy build in this execution
 
 Open items first, in the order to do them, then the items already done.
 
-1. [ ] **Run `MANUAL.md` on `test` now, starting with M1 (task 11).** `test` runs `5c65db0` (execution `5d000f9d-9af7-4b11-b93a-b01c6ce321a3`, `Succeeded`). Create `.env.sh` from `env.sh.example`, then run M1 right away (IAM ordering on the Read function's Users table permission), then M2 to M13. The `discover` request in task 13.4 checked only the HTTP status. Unblocks task 12 (record the manual results), and with it the push of this commit and the task 12 commit.
+1. [x] **Done 2026-12-23 (M1 to M13 passed, see Manual checks): run `MANUAL.md` on `test` now, starting with M1 (task 11).** `test` runs `5c65db0` (execution `5d000f9d-9af7-4b11-b93a-b01c6ce321a3`, `Succeeded`). Create `.env.sh` from `env.sh.example`, then run M1 right away (IAM ordering on the Read function's Users table permission), then M2 to M13. The `discover` request in task 13.4 checked only the HTTP status. Unblocks task 12 (record the manual results), and with it the push of this commit and the task 12 commit.
 2. [ ] **Optional: add `application-infrastructure/src/static` to the Manifest's gate packages.** In `.kiro/agent-deploy.json`, add `{ "kind": "npm", "path": "application-infrastructure/src/static" }` to `gate.packages`, then run `.kiro/agent-deploy/ad local preflight`. Unblocks a later Run's `ad local gate all <TEST|PROD>` covering the static site, so it no longer relies on the task 10.3 gate.
 3. [ ] **Optional: add a log pattern set for `API_KEY_EXPIRED` and `degraded`.** In `.kiro/agent-deploy.json`, add a key to `logPatterns` (for example `keyExpiry`) whose patterns match the Read function's `API_KEY_EXPIRED` refusals and its `degraded` fallback (public tier after an infrastructure error in `utils/auth-resolver.js`), then run `.kiro/agent-deploy/ad local preflight`. Unblocks `ad test log-scan <logicalId> <time> <patternSet>` in a later Run, which can count expired-key refusals and degraded resolutions after a deploy.
 4. [x] **Done: decide how to clear the first Build failure (from the DF2 stop).** The choices were to fix the Property 15 generator in `application-infrastructure/src/lambda/read-function/tests/unit/utils/naming-validation-property.test.js` so a Pattern 3 ResourceName cannot be `an` (or record the parser ambiguity as an issue), or to re-run the `test` pipeline for `9e05687e1d6024c4fec3c357559cfd300fc5d6da`. The Owner chose the generator fix (task 13.6). The fix is commit `5c65db0`, pushed to `test` as corrective push 1 of 1, and its execution succeeded. This unblocked task 13.4.
