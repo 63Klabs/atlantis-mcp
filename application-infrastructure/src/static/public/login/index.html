@@ -37,6 +37,25 @@
         </div>
         <button type="submit" class="btn" id="login-btn" disabled>Log In</button>
       </form>
+      <div id="new-password-step" class="hidden">
+        <p id="new-password-info" class="alert alert-info visible" role="status">An administrator requires you to set a new password before you sign in.</p>
+        <form id="new-password-form" novalidate>
+          <div class="form-group">
+            <label for="new-password-input">New password</label>
+            <input type="password" id="new-password-input" name="new-password" required autocomplete="new-password"
+                   aria-required="true" aria-describedby="new-password-requirements">
+            <div id="new-password-requirements"></div>
+          </div>
+          <div class="form-group">
+            <label for="confirm-new-password-input">Confirm new password</label>
+            <input type="password" id="confirm-new-password-input" name="confirm-new-password" autocomplete="new-password"
+                   aria-required="true" aria-describedby="new-password-match-status">
+            <div id="new-password-match-status"></div>
+          </div>
+          <div id="new-password-announcements" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+          <button type="submit" class="btn" id="new-password-btn" disabled>Set New Password</button>
+        </form>
+      </div>
 
       <div class="form-footer">
         <p>Don't have an account? <a href="/register/">Register</a></p>
@@ -54,6 +73,7 @@
   document.getElementById('copyright-year').textContent = new Date().getFullYear();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/amazon-cognito-identity-js@6.3.22/dist/amazon-cognito-identity.min.js" integrity="sha384-SVW/JUAWuaFjpcvT65qqpCfy5aD/6+mTPt046MJYXaNbaI70H1WE4fvhVc0iKOvi" crossorigin="anonymous"></script>
+<script src="/js/password-validator.js?v={{{settings.assetVersion}}}"></script>
 <script>
 (function() {
   'use strict';
@@ -77,8 +97,30 @@
   var loginForm = document.getElementById('login-form');
   var loginError = document.getElementById('login-error');
   var loginBtn = document.getElementById('login-btn');
+  var newPasswordStep = document.getElementById('new-password-step');
+  var newPasswordForm = document.getElementById('new-password-form');
+  var newPasswordInput = document.getElementById('new-password-input');
+  var confirmNewPasswordInput = document.getElementById('confirm-new-password-input');
+  var newPasswordRequirements = document.getElementById('new-password-requirements');
+  var newPasswordMatchStatus = document.getElementById('new-password-match-status');
+  var newPasswordAnnouncements = document.getElementById('new-password-announcements');
+  var newPasswordBtn = document.getElementById('new-password-btn');
+
+  // >! The challenge session lives only in these closure variables (page memory).
+  // >! Nothing is written to localStorage, sessionStorage, a cookie, or the URL.
+  var challengeUser = null;
+  var challengeEmail = '';
 
   function showError(msg) {
+    loginError.textContent = msg;
+    loginError.classList.remove('alert-info');
+    loginError.classList.add('alert-error');
+    loginError.classList.add('visible');
+  }
+
+  function showInfo(msg) {
+    loginError.classList.remove('alert-error');
+    loginError.classList.add('alert-info');
     loginError.textContent = msg;
     loginError.classList.add('visible');
   }
@@ -87,6 +129,147 @@
     loginError.textContent = '';
     loginError.classList.remove('visible');
   }
+
+  function resetNewPasswordFields() {
+    newPasswordInput.value = '';
+    confirmNewPasswordInput.value = '';
+    newPasswordInput.setAttribute('aria-invalid', 'false');
+    confirmNewPasswordInput.setAttribute('aria-invalid', 'false');
+    newPasswordRequirements.textContent = '';
+    newPasswordRequirements.classList.remove('field-error', 'field-success');
+    newPasswordMatchStatus.textContent = '';
+    newPasswordMatchStatus.classList.remove('field-error', 'field-success');
+    newPasswordAnnouncements.textContent = '';
+    newPasswordBtn.disabled = true;
+    newPasswordBtn.textContent = 'Set New Password';
+  }
+
+  function showNewPasswordStep() {
+    hideError();
+    document.getElementById('password').value = '';
+    loginBtn.disabled = false;
+    loginBtn.textContent = 'Log In';
+    resetNewPasswordFields();
+    loginForm.classList.add('hidden');
+    newPasswordStep.classList.remove('hidden');
+    newPasswordInput.focus();
+  }
+
+  function returnToSignIn(msg) {
+    challengeUser = null;
+    resetNewPasswordFields();
+    newPasswordStep.classList.add('hidden');
+    loginForm.classList.remove('hidden');
+    document.getElementById('email').value = challengeEmail;
+    document.getElementById('password').value = '';
+    loginBtn.disabled = false;
+    loginBtn.textContent = 'Log In';
+    showError(msg);
+    document.getElementById('password').focus();
+  }
+
+  function handleChallengeFailure(err) {
+    // >! Page-owned text only; err.message is never shown.
+    if (err && err.code === 'InvalidPasswordException') {
+      newPasswordBtn.disabled = !window.PasswordValidator.isReadyForSubmission(
+        newPasswordInput.value,
+        confirmNewPasswordInput.value
+      );
+      newPasswordBtn.textContent = 'Set New Password';
+      showError('Your new password does not meet the password requirements. Choose a different password.');
+      newPasswordInput.focus();
+      return;
+    }
+    returnToSignIn('Your sign-in session expired or could not be completed. Sign in again with your temporary password.');
+  }
+
+  // Same behavior as updateValidationUI on the forgot-password confirm step, with this page's ids.
+  function updateNewPasswordUI(result) {
+    var liveRegion = window.PasswordValidator.getAriaLiveRegion(result);
+    var policyErrors = result.fieldErrors.password;
+    var passwordHasErrors = !!(policyErrors && policyErrors.length > 0);
+    if (passwordHasErrors) {
+      newPasswordRequirements.textContent = policyErrors.join('\n');
+      newPasswordRequirements.classList.add('field-error');
+      newPasswordRequirements.classList.remove('field-success');
+    } else {
+      newPasswordRequirements.textContent = '';
+      newPasswordRequirements.classList.remove('field-error', 'field-success');
+    }
+    newPasswordInput.setAttribute('aria-invalid', passwordHasErrors ? 'true' : 'false');
+    if (confirmNewPasswordInput.value === '') {
+      newPasswordMatchStatus.textContent = '';
+      newPasswordMatchStatus.classList.remove('field-error', 'field-success');
+      confirmNewPasswordInput.setAttribute('aria-invalid', 'false');
+    } else {
+      var confirmErrors = result.fieldErrors['confirm-password'];
+      if (confirmErrors && confirmErrors.length > 0) {
+        newPasswordMatchStatus.textContent = confirmErrors.join('\n');
+        newPasswordMatchStatus.classList.add('field-error');
+        newPasswordMatchStatus.classList.remove('field-success');
+        confirmNewPasswordInput.setAttribute('aria-invalid', 'true');
+      } else if (!passwordHasErrors) {
+        newPasswordMatchStatus.textContent = 'Passwords match';
+        newPasswordMatchStatus.classList.add('field-success');
+        newPasswordMatchStatus.classList.remove('field-error');
+        confirmNewPasswordInput.setAttribute('aria-invalid', 'false');
+      } else {
+        newPasswordMatchStatus.textContent = '';
+        newPasswordMatchStatus.classList.remove('field-error', 'field-success');
+        confirmNewPasswordInput.setAttribute('aria-invalid', 'false');
+      }
+    }
+    newPasswordAnnouncements.textContent = liveRegion.content;
+  }
+
+  function onNewPasswordInput() {
+    var result = window.PasswordValidator.validateForm(
+      newPasswordInput.value,
+      confirmNewPasswordInput.value
+    );
+    updateNewPasswordUI(result);
+    newPasswordBtn.disabled = !window.PasswordValidator.isReadyForSubmission(
+      newPasswordInput.value,
+      confirmNewPasswordInput.value
+    );
+  }
+
+  newPasswordInput.addEventListener('input', onNewPasswordInput);
+  confirmNewPasswordInput.addEventListener('input', onNewPasswordInput);
+
+  newPasswordForm.addEventListener('submit', function(e) {
+    e.preventDefault();
+    hideError();
+    if (!challengeUser) {
+      returnToSignIn('Your sign-in session expired or could not be completed. Sign in again with your temporary password.');
+      return;
+    }
+    var newPassword = newPasswordInput.value;
+    var confirmPassword = confirmNewPasswordInput.value;
+    var result = window.PasswordValidator.validateForm(newPassword, confirmPassword);
+    if (!window.PasswordValidator.isReadyForSubmission(newPassword, confirmPassword)) {
+      updateNewPasswordUI(result);
+      // The validator's field ids belong to the forgot-password page, so pick this page's field from the result.
+      var firstErrors = result.fieldErrors.password;
+      if (firstErrors && firstErrors.length > 0) {
+        newPasswordInput.focus();
+      } else {
+        confirmNewPasswordInput.focus();
+      }
+      return;
+    }
+    newPasswordBtn.disabled = true;
+    newPasswordBtn.textContent = 'Setting password\u2026';
+    // >! No user attributes are sent back with the challenge (Requirement 13.4).
+    challengeUser.completeNewPasswordChallenge(newPassword, {}, {
+      onSuccess: function() {
+        window.location.href = '/profile/';
+      },
+      onFailure: function(err) {
+        handleChallengeFailure(err);
+      }
+    });
+  });
 
   loginForm.addEventListener('submit', function(e) {
     e.preventDefault();
@@ -114,6 +297,13 @@
     cognitoUser.authenticateUser(authDetails, {
       onSuccess: function() {
         window.location.href = '/profile/';
+      },
+      newPasswordRequired: function() {
+        // >! The challenge session lives only on this CognitoUser object, in page memory.
+        // >! User attributes from the challenge are ignored; none are sent back (Requirement 13.4).
+        challengeUser = cognitoUser;
+        challengeEmail = email;
+        showNewPasswordStep();
       },
       onFailure: function(err) {
         if (err.code === 'UserNotConfirmedException') {
@@ -153,10 +343,16 @@
           });
           return;
         }
-
+        if (err.code === 'PasswordResetRequiredException') {
+          // >! Page-owned text; the email goes only into this user's own redirect, URL-encoded.
+          showInfo('An administrator requires you to reset your password. Redirecting to password reset…');
+          setTimeout(function() {
+            window.location.href = '/forgot-password/?admin-reset=' + encodeURIComponent(email);
+          }, 2000);
+          return;
+        }
         loginBtn.disabled = false;
         loginBtn.textContent = 'Log In';
-
         if (err.code === 'NotAuthorizedException' || err.code === 'UserNotFoundException') {
           // >! Error messages for failed credentials are constructed from page-owned literals only.
           // >! err.message is never interpolated into markup — no server-supplied text can reach the DOM.
@@ -169,8 +365,8 @@
           forgotLink.textContent = 'Forgot your password?';
           loginError.appendChild(forgotLink);
         } else {
-          var msg = err.message || 'Login failed.';
-          showError(msg);
+          // >! Page-owned text; err.message is never shown.
+          showError('Sign-in failed. Please try again.');
         }
       }
     });

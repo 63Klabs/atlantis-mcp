@@ -60,8 +60,10 @@
           <dd id="remaining-requests" class="hidden">—</dd>
           <dt id="reset-label" class="hidden">Window resets at</dt>
           <dd id="window-reset" class="hidden">—</dd>
-          <dt id="expiry-label" class="hidden">Tier expires</dt>
+          <dt id="expiry-label" class="hidden">Tier ends</dt>
           <dd id="tier-expiry" class="hidden">—</dd>
+          <dt id="next-tier-label" class="hidden">Then:</dt>
+          <dd id="next-tier" class="hidden">—</dd>
         </dl>
         <p style="margin-top:1rem;font-size:0.85rem;">
           <a href="/docs/rate-limits/">View all tier rate limits</a>
@@ -72,8 +74,15 @@
       <section class="profile-section" aria-labelledby="apikey-heading">
         <h2 id="apikey-heading">API Key</h2>
         <p style="font-size:0.9rem;color:#6b6b80;margin-bottom:1rem;">
-          For security purposes, your current API key is not displayed. Generate a new one if needed — the old key will stop working immediately.
+          For security purposes, your current API key is not displayed. API keys are valid for 120 days from issue. Generate a new one if needed. The old key stops working immediately.
         </p>
+        <dl class="profile-info">
+          <dt id="key-issued-label" class="hidden">Issued</dt>
+          <dd id="key-issued" class="hidden">—</dd>
+          <dt id="key-expires-label" class="hidden">Expires</dt>
+          <dd id="key-expires" class="hidden">—</dd>
+        </dl>
+        <div id="key-expiry-notice" class="alert alert-warning" role="status" aria-live="polite"></div>
         <div id="regen-error" class="alert alert-error" role="alert" aria-live="polite"></div>
         <div id="regen-success" class="alert alert-success" role="alert" aria-live="polite"></div>
         <div id="new-key-display" class="api-key-display hidden" role="region" aria-label="New API key">
@@ -98,7 +107,7 @@
       </section>
 
       <!-- Payment placeholder -->
-      <section class="profile-section" aria-labelledby="payment-heading">
+      <section id="upgrade-section" class="profile-section hidden" aria-labelledby="payment-heading">
         <h2 id="payment-heading">Upgrade to Paid Tier</h2>
         <p style="font-size:0.9rem;color:#6b6b80;">
           Paid tier subscriptions are coming soon. For now, contact us or use a promotion code to upgrade.
@@ -208,6 +217,69 @@
     return m + ' min';
   }
 
+  var DAY_MS = 86400000;
+  var NOTICE_DAYS = 14;
+
+  /**
+   * Parse a server date string. This is the only place the page parses a server date.
+   *
+   * @param {*} value - Value from the server, expected to be an ISO 8601 string
+   * @returns {number|null} Milliseconds since the epoch, or null when value is not a usable date
+   */
+  function parseDateMs(value) {
+    if (typeof value !== 'string' || value === '') return null;
+    var ms = new Date(value).getTime();
+    return isFinite(ms) ? ms : null;
+  }
+
+  /**
+   * Show or hide a label/value row in a definition list.
+   *
+   * @param {string} labelId - Id of the dt element
+   * @param {string} valueId - Id of the dd element
+   * @param {string|null} text - Text to show, or null to hide the row
+   */
+  function setRow(labelId, valueId, text) {
+    var labelEl = document.getElementById(labelId);
+    var valueEl = document.getElementById(valueId);
+    if (text === null) {
+      labelEl.classList.add('hidden');
+      valueEl.classList.add('hidden');
+      valueEl.textContent = '\u2014';
+      return;
+    }
+    // >! Server-derived text is written with textContent only, never parsed as HTML.
+    valueEl.textContent = text;
+    labelEl.classList.remove('hidden');
+    valueEl.classList.remove('hidden');
+  }
+
+  /**
+   * Capitalize a tier name for display.
+   *
+   * @param {string} tier - Tier name such as "registered"
+   * @returns {string} Tier name with the first letter capitalized
+   */
+  function formatTierName(tier) {
+    var name = String(tier);
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  }
+
+  /**
+   * Show the upgrade section only when the tier shown is "registered".
+   * The section is hidden in markup, so it never flashes before the tier is known.
+   *
+   * @param {string} tier - Tier shown on the page
+   */
+  function updateUpgradeVisibility(tier) {
+    var section = document.getElementById('upgrade-section');
+    if (tier === 'registered') {
+      section.classList.remove('hidden');
+    } else {
+      section.classList.add('hidden');
+    }
+  }
+
   /**
    * Display tier information from the profile endpoint response.
    * Falls back to static RATE_LIMITS config when rateLimits data is not available.
@@ -215,12 +287,13 @@
    * @param {Object} data - Profile response or fallback data
    * @param {string} data.tier - Effective tier name
    * @param {string|null} [data.tierExpiresAt] - ISO 8601 expiration or null
+   * @param {string|null} [data.nextTier] - Tier that follows when the current tier ends
+   * @param {string|null} [data.nextTierExpiresAt] - ISO 8601 end date of the next tier or null
    * @param {Object} [data.rateLimits] - Rate limit data from profile endpoint
    */
   function displayTierInfo(data) {
     var tier = data.tier || 'registered';
-    var tierName = tier.charAt(0).toUpperCase() + tier.slice(1);
-    document.getElementById('current-tier').textContent = tierName;
+    document.getElementById('current-tier').textContent = formatTierName(tier);
 
     if (data.rateLimits) {
       document.getElementById('rate-limit').textContent = data.rateLimits.limit + ' requests';
@@ -249,12 +322,21 @@
       document.getElementById('rate-window').textContent = 'per ' + formatWindow(rl.window);
     }
 
-    if (data.tierExpiresAt) {
-      var d = new Date(data.tierExpiresAt);
-      document.getElementById('tier-expiry').textContent = d.toLocaleDateString();
-      document.getElementById('tier-expiry').classList.remove('hidden');
-      document.getElementById('expiry-label').classList.remove('hidden');
+    var expiryMs = parseDateMs(data.tierExpiresAt);
+    if (expiryMs === null) {
+      setRow('expiry-label', 'tier-expiry', null);
+      setRow('next-tier-label', 'next-tier', null);
+    } else {
+      setRow('expiry-label', 'tier-expiry', new Date(expiryMs).toLocaleDateString());
+      var thenText = formatTierName(data.nextTier || 'registered');
+      var nextEndMs = parseDateMs(data.nextTierExpiresAt);
+      if (nextEndMs !== null) {
+        thenText += ' until ' + new Date(nextEndMs).toLocaleDateString();
+      }
+      setRow('next-tier-label', 'next-tier', thenText);
     }
+
+    updateUpgradeVisibility(tier);
   }
 
   /**
@@ -269,17 +351,57 @@
   }
 
   /**
-   * Display the account creation date.
+   * Display the account's member-since date. Hides the row when the date is missing or invalid.
    *
-   * @param {string} createdAt - ISO 8601 creation date
+   * @param {string|null} [value] - ISO 8601 member-since date from the profile response
    */
-  function displayCreatedAt(createdAt) {
-    if (createdAt) {
-      var d = new Date(createdAt);
-      document.getElementById('account-created').textContent = d.toLocaleDateString();
-      document.getElementById('account-created').classList.remove('hidden');
-      document.getElementById('created-label').classList.remove('hidden');
+  function displayMemberSince(value) {
+    var ms = parseDateMs(value);
+    setRow('created-label', 'account-created', ms === null ? null : new Date(ms).toLocaleDateString());
+  }
+
+  /**
+   * Show or clear the API key expiry notice. The text is owned by this page;
+   * only the date is derived from the server value.
+   *
+   * @param {string} [state] - Key state from the server: "active", "expired", or "malformed"
+   * @param {string|null} [expiresAt] - ISO 8601 key expiry
+   */
+  function updateKeyNotice(state, expiresAt) {
+    var noticeEl = document.getElementById('key-expiry-notice');
+    var expMs = parseDateMs(expiresAt);
+    var text = '';
+
+    if (state === 'malformed' || (state === 'expired' && expMs === null)) {
+      text = 'Your API key has expired. Choose Regenerate API Key to get a new key.';
+    } else if (state === 'expired') {
+      text = 'Your API key expired on ' + new Date(expMs).toLocaleDateString() + '. Choose Regenerate API Key to get a new key.';
+    } else if (state === 'active' && expMs !== null && expMs - Date.now() <= NOTICE_DAYS * DAY_MS) {
+      text = 'Your API key expires on ' + new Date(expMs).toLocaleDateString() + '. Choose Regenerate API Key before then. The old key stops working as soon as you do.';
     }
+
+    noticeEl.textContent = text;
+    if (text) {
+      noticeEl.classList.add('visible');
+    } else {
+      noticeEl.classList.remove('visible');
+    }
+  }
+
+  /**
+   * Display the key's issue and expiry dates, then update the expiry notice.
+   *
+   * @param {Object} data - Profile or regeneration response fields
+   * @param {string|null} [data.createdAt] - ISO 8601 key issue date
+   * @param {string|null} [data.keyExpiresAt] - ISO 8601 key expiry
+   * @param {string} [data.keyState] - "active", "expired", or "malformed"
+   */
+  function displayKeyInfo(data) {
+    var issuedMs = parseDateMs(data.createdAt);
+    var expiresMs = parseDateMs(data.keyExpiresAt);
+    setRow('key-issued-label', 'key-issued', issuedMs === null ? null : new Date(issuedMs).toLocaleDateString());
+    setRow('key-expires-label', 'key-expires', expiresMs === null ? null : new Date(expiresMs).toLocaleDateString());
+    updateKeyNotice(data.keyState, data.keyExpiresAt);
   }
 
   /**
@@ -349,8 +471,9 @@
       if (result.ok) {
         // Populate all fields from the single profile endpoint response
         displayEmail(result.data.email);
-        displayCreatedAt(result.data.createdAt);
+        displayMemberSince(result.data.memberSince);
         displayTierInfo(result.data);
+        displayKeyInfo(result.data);
       } else {
         // Non-401 error: show error message and fall back to JWT claims
         profileErrorEl.textContent = 'Could not load full profile data. Showing limited information.';
@@ -411,6 +534,11 @@
       if (result.ok && result.data.apiKey) {
         newKeyValue.textContent = result.data.apiKey;
         newKeyDisplay.classList.remove('hidden');
+        displayKeyInfo({
+          createdAt: result.data.createdAt,
+          keyExpiresAt: result.data.keyExpiresAt,
+          keyState: 'active'
+        });
         showError('regen-success', 'New API key generated. Copy it now — it will not be shown again.');
         document.getElementById('regen-success').classList.remove('alert-error');
       } else {
@@ -470,13 +598,19 @@
 
       if (result.ok && result.data.tier) {
         var msg = 'Upgraded to ' + result.data.tier + ' tier';
-        if (result.data.tierExpiresAt) {
-          msg += ' until ' + new Date(result.data.tierExpiresAt).toLocaleDateString();
+        var voucherEndMs = parseDateMs(result.data.tierExpiresAt);
+        if (voucherEndMs !== null) {
+          msg += ' until ' + new Date(voucherEndMs).toLocaleDateString();
         }
         msg += '.';
         showError('voucher-success', msg);
         document.getElementById('voucher-success').classList.remove('alert-error');
-        displayTierInfo({ tier: result.data.tier, tierExpiresAt: result.data.tierExpiresAt });
+        displayTierInfo({
+          tier: result.data.tier,
+          tierExpiresAt: result.data.tierExpiresAt,
+          nextTier: result.data.nextTier,
+          nextTierExpiresAt: result.data.nextTierExpiresAt
+        });
         document.getElementById('voucher-code').value = '';
       } else {
         showError('voucher-error', result.data.error || 'Failed to redeem code.');

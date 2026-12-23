@@ -24,6 +24,7 @@
     <div id="request-step" class="auth-form">
       <div id="reset-error" class="alert alert-error" role="alert" aria-live="polite"></div>
       <noscript><p class="alert alert-warning">This page needs JavaScript to sign in, register, reset a password, or manage your account.</p></noscript>
+      <div id="admin-reset-info" class="alert alert-info" role="status"></div>
 
       <form id="reset-form" novalidate>
         <div class="form-group">
@@ -141,6 +142,8 @@
   var resetForm = document.getElementById('reset-form');
   var resetError = document.getElementById('reset-error');
   var resetBtn = document.getElementById('reset-btn');
+  var emailInput = document.getElementById('email');
+  var adminResetInfo = document.getElementById('admin-reset-info');
 
   // -------------------------------------------------------------------------
   // DOM references — confirm step
@@ -186,6 +189,15 @@
   function hideError(el) {
     el.textContent = '';
     el.classList.remove('visible');
+  }
+
+  // >! Allowlist check for the admin-reset query parameter. The length test runs first
+  // >! and the pattern has no nested quantifier, so it cannot cause catastrophic backtracking.
+  function isPlausibleEmail(value) {
+    return typeof value === 'string' &&
+      value.length >= 3 &&
+      value.length <= 254 &&
+      /^[^\s@]+@[^\s@]+$/.test(value);
   }
 
   /**
@@ -568,6 +580,16 @@
       }
     });
   });
+
+  // >! Page-owned notice; the parameter only pre-fills the email after an allowlist check.
+  // >! The value is assigned to input.value and is never parsed as HTML. A value that
+  // >! fails the check is ignored and the page behaves as it does without the parameter.
+  var adminResetEmail = new URLSearchParams(window.location.search).get('admin-reset');
+  if (isPlausibleEmail(adminResetEmail)) {
+    emailInput.value = adminResetEmail;
+    adminResetInfo.textContent = 'An administrator requested a password reset for your account. Send a reset code, then enter it with a new password.';
+    adminResetInfo.classList.add('visible');
+  }
 
   // >! Enable the submit buttons only now that the pool exists and every handler is
   // >! attached. Until this line runs, a press cannot submit the form natively.
