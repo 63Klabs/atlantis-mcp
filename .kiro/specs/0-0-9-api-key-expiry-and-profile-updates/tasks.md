@@ -333,11 +333,17 @@ Before and after each run, count Jest processes (`ps aux | grep -E "jest|node.*t
     - DF decisions: **DF1** pipeline busy at `prepush`: run `ad test idle` once, then `prepush` again; still busy is a stop. **DF2** Build or PostDeploy fails: record `build-failure` and `build-lines`, make no corrective push, stop, and list the fix as an Owner task. **DF3** `discover` returns a status other than 200: record it, send no second request, continue with the read-only checks. **DF4** a gate failure in `knownFlakes`: rerun the file alone with its seed, as the skill says
     - `ad local run-start .kiro/specs/0-0-9-api-key-expiry-and-profile-updates`, then `ad local preflight`. Any `STOP` ends the task
     - _Requirements: 19.5, 22.4 (deviation, W2)_
-  - [-] 13.2 Local gate and commit
+  - [x] 13.2 Local gate and commit
     - `ad local gate all TEST`. A failure stops the task, except DF4
     - Commit `agent-run.json`, `tasks.md`, and `VERIFICATION.md` through `ad local commit` (message file under `.agent-run/<run-id>/`). Never stage `tasks.meta.json`, a Stage file, or `.agent-run/`
     - _Requirements: 18.6, 19.5_
-  - [ ] 13.3 Push to `test` and follow the pipeline
+  - [-] 13.6 Corrective fix: Property 15 generator (approved by the Owner after the first push failed)
+    - The first `test` Build (execution `5929c19c-4533-4602-b869-7b116d556eb2`, SHA `9e05687`) failed in `LAMBDA/read-function/tests/unit/utils/naming-validation-property.test.js`, Property 15 ("round-trip S3 Pattern 3 (simple) with hyphenated components"), seed `-1626755859`, counterexample `["a-a","a-a","b","an"]`
+    - Reproduce it locally with that seed. Change only the test's generator so a Pattern 3 name cannot be read as another pattern (for example, a last component equal to the Regional suffix `an`); change no source file. Run the file with the failing seed and without a seed (several runs), then the whole `read-function` suite
+    - Set `caps.correctivePushes` to `1` in `agent-run.json`. Record the change and the out-of-scope test edit under "Deviations"
+    - `ad local gate read-function TEST` (or `all`), then commit the test file, `agent-run.json`, `tasks.md`, and `VERIFICATION.md` through `ad local commit`. Then redo task 13.3 with the new SHA; that push is corrective push 1 of 1
+    - _Requirements: 18.6, 19.5, 22 (deviation)_
+  - [-] 13.3 Push to `test` and follow the pipeline
     - `ad test prepush dev`; only on `prepush ok`, `git push origin dev`, then `git push origin dev:test`, each in its own tool call
     - `ad test exec-for-sha <sha>`, `ad test exec-start <execId>`, then `ad test poll <execId> <polls>` until the execution ends; `ad test actions <execId>`
     - `ad test build-lines <execId> Build` and `ad test build-lines <execId> PostDeploy`: record the `Test Suites:` and `Tests:` lines
@@ -401,12 +407,13 @@ These are outside the agents' authority (W1). The agent copies them into the Rec
     { "id": 30, "tasks": ["10.6"] },
     { "id": 31, "tasks": ["13.1"] },
     { "id": 32, "tasks": ["13.2"] },
-    { "id": 33, "tasks": ["13.3"] },
-    { "id": 34, "tasks": ["13.4"] },
-    { "id": 35, "tasks": ["13.5"] },
-    { "id": 36, "tasks": ["11"] },
-    { "id": 37, "tasks": ["12.1"] },
-    { "id": 38, "tasks": ["12.2"] }
+    { "id": 33, "tasks": ["13.6"] },
+    { "id": 34, "tasks": ["13.3"] },
+    { "id": 35, "tasks": ["13.4"] },
+    { "id": 36, "tasks": ["13.5"] },
+    { "id": 37, "tasks": ["11"] },
+    { "id": 38, "tasks": ["12.1"] },
+    { "id": 39, "tasks": ["12.2"] }
   ]
 }
 ```

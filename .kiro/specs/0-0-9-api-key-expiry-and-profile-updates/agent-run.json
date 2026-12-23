@@ -45,7 +45,7 @@
     "docs/end-user/troubleshooting/README.md"
   ],
   "modules": ["core", "traffic"],
-  "caps": { "requestsPerStageHour": 5, "correctivePushes": 0 },
+  "caps": { "requestsPerStageHour": 5, "correctivePushes": 1 },
   "extensions": [],
   "decisions": [
     {

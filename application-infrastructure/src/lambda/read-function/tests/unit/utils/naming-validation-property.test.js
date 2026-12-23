@@ -808,7 +808,9 @@ describe('Naming Validation - Property-Based Tests', () => {
     });
 
     it('should round-trip S3 Pattern 3 (simple) with hyphenated components', () => {
-      const resourceNameGen = fc.stringMatching(/^[a-z][a-z0-9]{0,5}$/);
+      // A last segment of "an" is the Pattern 1 (Regional) suffix, so the parser
+      // reads such a name as Pattern 1 by design. Exclude it, as Property 16 does.
+      const resourceNameGen = fc.stringMatching(/^[a-z][a-z0-9]{0,5}$/).filter(s => s !== 'an');
 
       fc.assert(
         fc.property(

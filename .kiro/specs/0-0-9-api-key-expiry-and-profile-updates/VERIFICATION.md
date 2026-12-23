@@ -133,8 +133,8 @@ Task 13, under W2. The Run file is [agent-run.json](agent-run.json).
 | Spec | `0-0-9-api-key-expiry-and-profile-updates` |
 | Identity kind | `test`: agent role (`AgentReadOnly`). `beta`: agent role (`AgentReadOnly`). No transition mode |
 | Started (UTC) | `2026-12-23T18:03:28Z` |
-| Finished (UTC) | not yet |
-| Outcome | in progress (task 13.1 done, task 13.2 local gate passed) |
+| Finished (UTC) | `2026-12-23T18:20:05Z` |
+| Outcome | stopped at task 13.3: the `test` Build action failed on a `knownFlakes` property test (DF2) |
 
 The range `origin/test..dev` (`94e0f8f..19ad7e1`) holds 99 paths. Besides this spec's eight commits, it carries commits that are already on `origin/dev` or `origin/main` and belong to no spec: `12bbadb` (steering trim, 11 files under `.kiro/steering/`) and the Dependabot bumps merged into `main` (the `package.json` and `package-lock.json` files of the Lambda packages, layers, `src/static`, and `tests/*`). The `rideAlong` list names each of them. `ad local ride-along origin/test dev` printed `ride-along ok`.
 
@@ -196,3 +196,115 @@ DF decisions in force (from the Run file, applied without asking, `agent-run-pol
 | `application-infrastructure/src/lambda/layers/tier-common` | TEST | `0` | `Test Suites: 10 passed, 10 total` | `Tests:       378 passed, 378 total` | `0` | `0` and `0` |
 
 `application-infrastructure/src/static` is not a gate package in the Manifest, so `ad local gate` does not run it. Its last full run is the task 10.3 gate at `cfbd3ec` (`Test Suites: 19 passed, 19 total`, `Tests:       378 passed, 378 total`, ESLint exit 0). `git diff --name-only cfbd3ec..19ad7e1` lists only `CHANGELOG.md`, `TODO.md`, and this spec's `VERIFICATION.md` and `tasks.md`, so that result still covers the code pushed to `test`.
+
+### Stage `test`
+
+`ad test prepush dev` printed `idle` and `prepush ok` (the last five executions listed were all `Succeeded`, the newest at `2026-12-22T00:40:50Z`), so DF1 did not apply. Then `git push origin dev` (`9db956f..9e05687`) and `git push origin dev:test` (`94e0f8f..9e05687`), each in its own call, neither forced.
+
+| Item | Value |
+|------|-------|
+| Commit SHA pushed | `9e05687e1d6024c4fec3c357559cfd300fc5d6da` |
+| Push time (UTC) | `2026-12-23T18:09:44Z` (recorded right after `git push origin dev:test` returned) |
+| Execution ID | `5929c19c-4533-4602-b869-7b116d556eb2` |
+| Execution start (UTC) | `2026-12-23T18:09:48Z` |
+| Execution status | `Failed` (poll at `2026-12-23T18:19:23Z`; nine earlier polls from `2026-12-23T18:10:19Z` printed `InProgress`) |
+| Source action (`ApplicationSource`) | `Succeeded`, started `2026-12-23T18:09:48Z`, updated `2026-12-23T18:09:51Z` |
+| Build action (`PackageExport`) | `Failed`, started `2026-12-23T18:09:52Z`, updated `2026-12-23T18:18:32Z`. CodeBuild build `918a1370-a47f-4dda-a607-a0dac32237d8` |
+| PostDeploy action | not run: the execution ended at Build. `ad test build-lines ... PostDeploy` printed `STOP: no PostDeploy build in this execution` |
+| Stack status | not run: the Run stopped under DF2 before task 13.4 |
+| Build lines | 22 lines kept from the Build log; Test Suites and Tests lines below |
+| Alarms | not run: the Run stopped under DF2 before task 13.4 |
+| Corrective pushes used | 0 of 1 (cap raised from 0 to 1 in task 13.6) |
+
+`ad` masks the Stage name in log lines, so the word `test` inside paths and script names prints as `${STAGE_ID}` (for example `${STAGE_ID}s/unit/...` is `tests/unit/...`). The lines below are copied as printed.
+
+Build lines (`ad test build-lines 5929c19c-4533-4602-b869-7b116d556eb2 Build`), `Test Suites:` and `Tests:` lines per package in the order printed:
+
+| Package (from the `Processing function:` line before it) | Test Suites | Tests |
+|----------------------------------------------------------|-------------|-------|
+| `application-infrastructure/tests/repo-checks` (first block, before any `Processing function:` line) | `Test Suites: 27 passed, 27 total` | `Tests:       1372 passed, 1372 total` |
+| `application-infrastructure/src/lambda/auth-function/` | `Test Suites: 47 passed, 47 total` | `Tests:       650 passed, 650 total` |
+| `application-infrastructure/src/lambda/cleanup-function/` | `Test Suites: 2 passed, 2 total` | `Tests:       18 passed, 18 total` |
+| `application-infrastructure/src/lambda/doc-indexer/` | `Test Suites: 36 passed, 36 total` | `Tests:       561 passed, 561 total` |
+| `application-infrastructure/src/lambda/read-function/` | `Test Suites: 1 failed, 204 passed, 205 total` | `Tests:       1 failed, 2494 passed, 2495 total` |
+
+The build stopped in `read-function`, so the later packages (`s3-vectors-provisioner` and the layers) printed no test lines. The first block is attributed to `tests/repo-checks` because its counts match that package's local gate row; the log itself prints no package name for it.
+
+Failure context (`ad test build-failure 5929c19c-4533-4602-b869-7b116d556eb2 Build`), first error, as printed:
+
+```text
+FAIL ${STAGE_ID}s/unit/utils/naming-validation-property.${STAGE_ID}.js
+  ● Naming Validation - Property-Based Tests › Property 15: S3 bucket round-trip with hyphenated components (all patterns) › should round-trip S3 Pattern 3 (simple) with hyphenated components
+    Property failed after 71 ${STAGE_ID}s
+    { seed: -1626755859, path: "70:0:0:0:0:0:0:0:0", endOnFailure: true }
+    Counterexample: ["a-a","a-a","b","an"]
+    Shrunk 8 time(s)
+```
+
+The build phase then ended with `. Reason: exit status 1` from the buildspec's per-function loop.
+
+Reading of the failure (analysis, not a fix):
+
+- The failing file is `application-infrastructure/src/lambda/read-function/tests/unit/utils/naming-validation-property.test.js`. It is in the Manifest's `knownFlakes` list (recorded seed `-1585084864`); this run drew a different seed, `-1626755859`.
+- `git log 94e0f8f..9e05687 -- <that file>` lists no commit, so this push did not change the test, and the same file passed in the task 13.2 local gate (`read-function`: `Test Suites: 205 passed, 205 total`).
+- The counterexample ends with the ResourceName `an`, which is the Pattern 1 (Regional) suffix. A Pattern 3 name whose last component is `an` can be read as another pattern, so the round-trip fails. That points to the test generator (or a parser ambiguity) in `read-function`, which this spec did not change.
+- DF2 applies to a pipeline failure. DF4 (rerun a known flake alone) covers only the local gate, so the agent did not rerun anything and made no corrective push (cap 0).
+
+### Carried values
+
+| Name | Stage | Value | Written by | Time (UTC) |
+|------|-------|-------|------------|------------|
+| `commitSha` | none | `9e05687e1d6024c4fec3c357559cfd300fc5d6da` | `local commit` | task 13.2 |
+| `pushedSha:test` | `test` | `9e05687e1d6024c4fec3c357559cfd300fc5d6da` | `test prepush` (pushed by `git push origin dev:test`) | `2026-12-23T18:09:44Z` |
+| `execId:test` | `test` | `5929c19c-4533-4602-b869-7b116d556eb2` | `test exec-for-sha` | `2026-12-23T18:10:00Z` |
+| `execStart:test` | `test` | `2026-12-23T18:09:48Z` | `test exec-start` | between `2026-12-23T18:10:00Z` and `2026-12-23T18:10:19Z` |
+
+### Deviations
+
+```text
+STOP: no PostDeploy build in this execution
+```
+
+- Task 13.3: the `test` pipeline execution `5929c19c-4533-4602-b869-7b116d556eb2` failed in the Build action (`PackageExport`) on a property test in `read-function` that is on the `knownFlakes` list. DF2 applied: the agent recorded `build-failure` and `build-lines` for Build, made no corrective push, and stopped the Run at `2026-12-23T18:20:05Z`. Task 13.4 (`request discover`, `alarms`, `stack-status`) was not run, and no request was sent. The `STOP` line above came from `build-lines ... PostDeploy` and only confirms that PostDeploy did not run.
+- **Owner's decision (after the DF2 stop).** The Owner chose Owner task 1's first option: fix the Property 15 generator, raise the corrective push cap to 1, and redo task 13.3 with the new commit. This became task 13.6.
+- **Root cause (task 13.6).** The test generator was at fault. The parser in `read-function/utils/naming-rules.js` (`validateS3Bucket`) works as documented. The function's JSDoc gives the detection order: a name whose last segment is `an` takes the Pattern 1 (Regional) branch before any other check. With no Region before the `an`, that branch leaves `pattern` as `null` and reports `S3 bucket name ends with -an but no valid Region pattern found`. The Pattern 3 generator in Property 15 drew the ResourceName from `/^[a-z][a-z0-9]{0,5}$/`, which includes `an`. The counterexample `["a-a","a-a","b","an"]` builds `a-a-a-a-b-an`, and the parser returned `pattern: null`. The assertion expected `pattern3`. Property 16's Pattern 3 generator already excludes `an` with `.filter(s => s !== 'an')`. No other segment can look like a Pattern 1 or 2 marker: every generated segment starts with a letter, so none can be a 12-digit AccountId or the digit segment of a Region.
+- **Out-of-scope test edit (Requirement 22 deviation).** Task 13.6 changed `application-infrastructure/src/lambda/read-function/tests/unit/utils/naming-validation-property.test.js`, a test this spec did not otherwise touch. The edit adds `.filter(s => s !== 'an')` and a two-line comment to the Pattern 3 ResourceName generator of Property 15. No source file changed. The other properties in the file were checked. Property 15 Patterns 1 and 2, and Properties 12, 16, and 17, end in a real Region (and `-an` for Pattern 1), which the parser finds first when scanning from the right. Property 16 Pattern 3 already has the filter. Properties 2 to 5 assert no Pattern 3 result for generated names. No other property can produce this ambiguity, so no other property changed.
+- **Reproduction and runs (task 13.6).** The failure was reproduced locally by temporarily adding `seed: -1626755859` to the Property 15 Pattern 3 `fc.assert`. It printed the same `Counterexample: ["a-a","a-a","b","an"]` and `Expected: "pattern3"`, `Received: null`. With the fix and the same seed, the property passed, and the whole file passed (`Tests:       57 passed, 57 total`). The seed was then removed. Without a seed, the file passed 20 of 20 runs (`Tests:       57 passed, 57 total` each time). The whole `read-function` suite passed with `timeout 900s npm test`: `Test Suites: 205 passed, 205 total` and `Tests:       2495 passed, 2495 total`. `npx eslint . --max-warnings 0` exited 0. Jest processes after the runs: 0.
+- **Cap change.** `caps.correctivePushes` in `agent-run.json` was raised from `0` to `1` with the Owner's approval. The redo of task 13.3 is corrective push 1 of 1.
+- **Gate refused (task 13.6, stop).** `.kiro/agent-deploy/ad local gate read-function TEST` was refused by the Shim:
+
+  ```text
+  refused: argument 1: packageOrAll
+  ```
+
+  The Manifest's `gate.packages` names each package by its path (for example `application-infrastructure/src/lambda/read-function`), not by its short name, so `read-function` does not match. Following the skill's rule on refused commands, the agent did not rewrite or retry the command, did not commit, and stopped task 13.6 before the commit step. The orchestrator then resolved it: the argument was its own error, and task 13.6 allows `all`, so the gate was run as `ad local gate all TEST` and printed `gate ok`.
+
+### Owner tasks (from the DF2 stop)
+
+1. Decide how to clear the Build failure: either fix the Property 15 generator in `application-infrastructure/src/lambda/read-function/tests/unit/utils/naming-validation-property.test.js` so a Pattern 3 ResourceName cannot be `an` (or record the parser ambiguity as an issue), or re-run the `test` pipeline for `9e05687e1d6024c4fec3c357559cfd300fc5d6da` yourself. Unblocks task 13.4.
+2. If the fix is a code change, raise `caps.correctivePushes` in `agent-run.json` or push it yourself; the cap is 0. Unblocks a new task 13.3 run.
+
+Status: the Owner chose the generator fix and a cap of 1 (task 13.6). Items 1 and 2 are done in the working tree but not yet committed.
+
+### Owner tasks (from the task 13.6 gate refusal)
+
+Resolved by the orchestrator, no Owner action needed. The refused argument (`read-function`, quoted under "Deviations") was written wrong by the orchestrator: the Shim accepts only `all` or a full Manifest path for `packageOrAll`. Task 13.6, as the Owner approved it, allows `all`, so the gate was run as `ad local gate all TEST` (see "Local gate (task 13.6)").
+
+### Local gate (task 13.6)
+
+`ad local gate all TEST`, finished by `2026-12-23T18:55:21Z`, on `dev` at `9e05687` with the uncommitted Property 15 generator fix and the spec files `agent-run.json`, `tasks.md`, and `VERIFICATION.md`. It printed `gate ok`. No failure, so no `flake re-run` line and no DF4 rerun. The spec names only `TEST`, so `PROD` was not run.
+
+| Package | Environment | Lint exit | Test Suites | Tests | Jest exit | Jest processes before and after |
+|---------|-------------|-----------|-------------|-------|-----------|---------------------------------|
+| `application-infrastructure/build-scripts` (python-unittest) | TEST | not run (no lint step for this kind) | `Ran 127 tests in 0.574s`, `OK` | 127 | `unittest exit=0` | not counted (no Jest) |
+| `application-infrastructure/tests/repo-checks` | TEST | `0` | `Test Suites: 27 passed, 27 total` | `Tests:       1372 passed, 1372 total` | `0` | `0` and `0` |
+| `application-infrastructure/src/lambda/auth-function` | TEST | `0` | `Test Suites: 47 passed, 47 total` | `Tests:       650 passed, 650 total` | `0` | `0` and `0` |
+| `application-infrastructure/src/lambda/cleanup-function` | TEST | `0` | `Test Suites: 2 passed, 2 total` | `Tests:       18 passed, 18 total` | `0` | `0` and `0` |
+| `application-infrastructure/src/lambda/doc-indexer` | TEST | `0` | `Test Suites: 36 passed, 36 total` | `Tests:       561 passed, 561 total` | `0` | `0` and `0` |
+| `application-infrastructure/src/lambda/read-function` | TEST | `0` | `Test Suites: 205 passed, 205 total` | `Tests:       2495 passed, 2495 total` | `0` | `0` and `0` |
+| `application-infrastructure/src/lambda/s3-vectors-provisioner` | TEST | `0` | `Test Suites: 2 passed, 2 total` | `Tests:       36 passed, 36 total` | `0` | `0` and `0` |
+| `application-infrastructure/src/lambda/layers/doc-ai-common` | TEST | `0` | `Test Suites: 12 passed, 12 total` | `Tests:       247 passed, 247 total` | `0` | `0` and `0` |
+| `application-infrastructure/src/lambda/layers/search-common` | TEST | `0` | `Test Suites: 3 passed, 3 total` | `Tests:       40 passed, 40 total` | `0` | `0` and `0` |
+| `application-infrastructure/src/lambda/layers/tier-common` | TEST | `0` | `Test Suites: 10 passed, 10 total` | `Tests:       378 passed, 378 total` | `0` | `0` and `0` |
+
+`application-infrastructure/src/static` is not a gate package, and task 13.6 changed no file under it, so the task 10.3 result still covers it.
