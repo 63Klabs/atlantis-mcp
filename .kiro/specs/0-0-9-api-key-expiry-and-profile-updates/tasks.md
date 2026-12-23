@@ -337,22 +337,22 @@ Before and after each run, count Jest processes (`ps aux | grep -E "jest|node.*t
     - `ad local gate all TEST`. A failure stops the task, except DF4
     - Commit `agent-run.json`, `tasks.md`, and `VERIFICATION.md` through `ad local commit` (message file under `.agent-run/<run-id>/`). Never stage `tasks.meta.json`, a Stage file, or `.agent-run/`
     - _Requirements: 18.6, 19.5_
-  - [-] 13.6 Corrective fix: Property 15 generator (approved by the Owner after the first push failed)
+  - [x] 13.6 Corrective fix: Property 15 generator (approved by the Owner after the first push failed)
     - The first `test` Build (execution `5929c19c-4533-4602-b869-7b116d556eb2`, SHA `9e05687`) failed in `LAMBDA/read-function/tests/unit/utils/naming-validation-property.test.js`, Property 15 ("round-trip S3 Pattern 3 (simple) with hyphenated components"), seed `-1626755859`, counterexample `["a-a","a-a","b","an"]`
     - Reproduce it locally with that seed. Change only the test's generator so a Pattern 3 name cannot be read as another pattern (for example, a last component equal to the Regional suffix `an`); change no source file. Run the file with the failing seed and without a seed (several runs), then the whole `read-function` suite
     - Set `caps.correctivePushes` to `1` in `agent-run.json`. Record the change and the out-of-scope test edit under "Deviations"
     - `ad local gate read-function TEST` (or `all`), then commit the test file, `agent-run.json`, `tasks.md`, and `VERIFICATION.md` through `ad local commit`. Then redo task 13.3 with the new SHA; that push is corrective push 1 of 1
     - _Requirements: 18.6, 19.5, 22 (deviation)_
-  - [-] 13.3 Push to `test` and follow the pipeline
+  - [x] 13.3 Push to `test` and follow the pipeline
     - `ad test prepush dev`; only on `prepush ok`, `git push origin dev`, then `git push origin dev:test`, each in its own tool call
     - `ad test exec-for-sha <sha>`, `ad test exec-start <execId>`, then `ad test poll <execId> <polls>` until the execution ends; `ad test actions <execId>`
     - `ad test build-lines <execId> Build` and `ad test build-lines <execId> PostDeploy`: record the `Test Suites:` and `Tests:` lines
     - _Requirements: 19.2_
-  - [ ] 13.4 Read-only checks on `test`
+  - [x] 13.4 Read-only checks on `test`
     - `ad test request discover` once (partial M1: a key from SSM is accepted after the deploy, with the new IAM attributes)
     - `ad test alarms <sha>` and `ad test stack-status application`
     - _Requirements: 19.2_
-  - [ ] 13.5 Record and commit
+  - [-] 13.5 Record and commit
     - Add the skill's Record sections to `VERIFICATION.md` under a heading "Agent-deploy run on `test`": Summary, Preflight, Local gate, Stage `test`, Carried values, Requests, Deviations (including W2), Owner tasks. Keep the existing sections; mark the Owner task "push `dev` to `test`" as done by task 13
     - Commit `VERIFICATION.md` and `tasks.md` through `ad local commit`. Do not push this commit (it changes only spec files; the Owner pushes it with the task 12 commit)
     - Report to the Owner that `test` is ready for `MANUAL.md`
