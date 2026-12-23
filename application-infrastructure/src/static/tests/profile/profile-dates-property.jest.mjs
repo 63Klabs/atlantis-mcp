@@ -24,7 +24,8 @@ const NUM_RUNS = 120;
  * a date but is not one, or `null`.
  */
 const dateFieldArb = fc.oneof(
-  fc.date({ min: new Date('1970-01-01T00:00:00Z'), max: new Date('2100-01-01T00:00:00Z') }).map((d) => d.toISOString()),
+  // noInvalidDate: fast-check 4 may otherwise draw an Invalid Date, and toISOString() throws on it
+  fc.date({ min: new Date('1970-01-01T00:00:00Z'), max: new Date('2100-01-01T00:00:00Z'), noInvalidDate: true }).map((d) => d.toISOString()),
   fc.string({ maxLength: 40 }),
   fc.constantFrom('', '2027-02-30', '2026-13-01', '0000-00-00', 'NaN', 'undefined', 'Invalid Date', '2026-06-15T25:00:00Z'),
   fc.constant(null)
