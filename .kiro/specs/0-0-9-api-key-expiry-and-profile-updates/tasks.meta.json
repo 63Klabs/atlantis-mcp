@@ -1070,6 +1070,18 @@
         "chatSessionId": "sess_cd93806b-d7a9-4a31-a9fb-d216b215b4af",
         "timestamp": 1798061361797
       }
+    ],
+    "14. Fix: the empty key expiry notice is visible on the profile page (found by the Owner on `test`)": [
+      {
+        "executionId": "9733ee58-2537-44ec-af02-5166b9c3c82e",
+        "chatSessionId": "sess_cd93806b-d7a9-4a31-a9fb-d216b215b4af",
+        "timestamp": 1798064389852
+      },
+      {
+        "executionId": "9733ee58-2537-44ec-af02-5166b9c3c82e",
+        "chatSessionId": "sess_cd93806b-d7a9-4a31-a9fb-d216b215b4af",
+        "timestamp": 1798064516509
+      }
     ]
   }
 }

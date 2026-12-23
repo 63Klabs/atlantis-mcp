@@ -43,7 +43,8 @@
       { "kind": "npm", "path": "application-infrastructure/src/lambda/s3-vectors-provisioner" },
       { "kind": "npm", "path": "application-infrastructure/src/lambda/layers/doc-ai-common" },
       { "kind": "npm", "path": "application-infrastructure/src/lambda/layers/search-common" },
-      { "kind": "npm", "path": "application-infrastructure/src/lambda/layers/tier-common" }
+      { "kind": "npm", "path": "application-infrastructure/src/lambda/layers/tier-common" },
+      { "kind": "npm", "path": "application-infrastructure/src/static" }
     ]
   },
   "knownFlakes": [
@@ -52,7 +53,8 @@
   ],
   "logPatterns": {
     "build": ["Processing function:", "Processing layer:", "Test Suites:", "Tests:", "npm ERR!", "FAIL "],
-    "postDeploy": ["Core:", "Outcome:", "Test Suites:", "Tests:", "FAIL "]
+    "postDeploy": ["Core:", "Outcome:", "Test Suites:", "Tests:", "FAIL "],
+    "keyAuth": ["API_KEY_EXPIRED", "KEY_EXPIRY_MALFORMED", "degrading to public"]
   },
   "caps": { "requestsPerStageHour": 45, "correctivePushes": 3 },
   "extensions": [],
