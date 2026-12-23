@@ -1,11 +1,19 @@
 /**
  * Property 5: Key regenerate response structure
  *
- * Validates: Requirements 17.2
+ * Validates: Requirements 17.2, 2.2, 2.4, 2.5, 18.3
  *
  * For any valid user record, the key regeneration response SHALL always
- * contain exactly the fields { apiKey, message } where apiKey matches
- * the format /^atl_[0-9a-f]{32}$/ and message is a non-empty string.
+ * contain exactly the fields { apiKey, message, createdAt, keyExpiresAt }
+ * where apiKey matches the format /^atl_[0-9a-f]{32}$/, message is a
+ * non-empty string, createdAt is the ISO 8601 issue time, and keyExpiresAt
+ * is exactly 120 days after createdAt.
+ *
+ * CP12 (spec 0-0-9-api-key-expiry-and-profile-updates): for any regeneration
+ * input, the new record's keyExpiresAt is the regeneration time plus 120 days
+ * (whatever the old record's keyExpiresAt held, including an expired or
+ * malformed value), and its accountCreatedAt is the old accountCreatedAt or,
+ * when absent, the old createdAt, or is omitted when neither exists.
  *
  * The same inputs may carry a remembered lower tier (fallbackTier and
  * fallbackExpiresAt); the new record carries both unchanged, or neither
@@ -93,6 +101,23 @@ const tierExpiresAtArb = fc.oneof(
     .map(d => d.toISOString())
 );
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const KEY_LIFETIME_MS = 120 * DAY_MS;
+const ACCOUNT_LIFETIME_SEC = 120 * 24 * 60 * 60;
+
+/** Generate an ISO 8601 UTC timestamp between 2020 and 2030 */
+const isoDateArb = fc.date({ min: new Date('2020-01-01'), max: new Date('2030-12-31') })
+  .map(d => d.toISOString());
+
+/** Generate an old keyExpiresAt: absent, null, past, future, or a value that does not parse (expired and malformed keys regenerate too) */
+const oldKeyExpiresAtArb = fc.oneof(
+  fc.constant(undefined),
+  fc.constant(null),
+  isoDateArb,
+  fc.constantFrom('not-a-date', '2027-02-30', '', 'x'.repeat(40)),
+  fc.constantFrom(12345, {}, [], true)
+);
+
 /** Generate an optional remembered lower tier (absent, or both attributes present) */
 const fallbackArb = fc.option(
   fc.record({
@@ -108,7 +133,10 @@ const userRecordArb = fc.tuple(
     tier: tierArb,
     tierExpiresAt: tierExpiresAtArb,
     cognitoSub: cognitoSubArb,
-    pk: fc.hexaString({ minLength: 8, maxLength: 16 }).map(s => `KEY#${s}`)
+    pk: fc.hexaString({ minLength: 8, maxLength: 16 }).map(s => `KEY#${s}`),
+    createdAt: fc.option(isoDateArb, { nil: undefined }),
+    accountCreatedAt: fc.option(isoDateArb, { nil: undefined }),
+    keyExpiresAt: oldKeyExpiresAtArb
   }),
   fallbackArb
 ).map(([record, fallback]) => (fallback ? { ...record, ...fallback } : record));
@@ -155,8 +183,7 @@ describe('Property 5: Key regenerate response structure', () => {
           const result = await regenerateKey(userRecord.email, userRecord.cognitoSub);
 
           // >! Verify response has exactly the expected fields
-          expect(result).toHaveProperty('apiKey');
-          expect(result).toHaveProperty('message');
+          expect(Object.keys(result).sort()).toEqual(['apiKey', 'createdAt', 'keyExpiresAt', 'message']);
 
           // >! Verify apiKey matches the required format
           expect(result.apiKey).toMatch(/^atl_[0-9a-f]{32}$/);
@@ -178,7 +205,7 @@ describe('Property 5: Key regenerate response structure', () => {
           configureMocks(userRecord);
           const result = await regenerateKey(userRecord.email, userRecord.cognitoSub);
           // >! Response shape is unchanged by the fallback copy
-          expect(Object.keys(result).sort()).toEqual(['apiKey', 'message']);
+          expect(Object.keys(result).sort()).toEqual(['apiKey', 'createdAt', 'keyExpiresAt', 'message']);
           const newRecord = mockPutUserRecord.mock.calls[0][0];
           if (userRecord.fallbackTier !== undefined && userRecord.fallbackTier !== null) {
             expect(newRecord.fallbackTier).toBe(userRecord.fallbackTier);
@@ -192,6 +219,65 @@ describe('Property 5: Key regenerate response structure', () => {
       { numRuns: 100 }
     );
   });
+
+  /**
+   * **Validates: Requirements 2.2, 2.4, 2.5 (CP12)**
+   */
+  it('CP12: keyExpiresAt is regeneration + 120 days and ttl is regeneration + 120 days, whatever the old record held', () => {
+    return fc.assert(
+      fc.asyncProperty(
+        userRecordArb,
+        async (userRecord) => {
+          configureMocks(userRecord);
+          const beforeMs = Date.now();
+          const result = await regenerateKey(userRecord.email, userRecord.cognitoSub);
+          const afterMs = Date.now();
+          const newRecord = mockPutUserRecord.mock.calls[0][0];
+
+          // >! createdAt is the issue time; keyExpiresAt is exactly 120 days after it, as an ISO 8601 UTC string
+          const issuedMs = new Date(newRecord.createdAt).getTime();
+          expect(issuedMs).toBeGreaterThanOrEqual(beforeMs);
+          expect(issuedMs).toBeLessThanOrEqual(afterMs);
+          expect(newRecord.createdAt).toBe(new Date(issuedMs).toISOString());
+          expect(newRecord.keyExpiresAt).toBe(new Date(issuedMs + KEY_LIFETIME_MS).toISOString());
+          // >! The old keyExpiresAt (valid, expired, or malformed) is never carried over
+          expect(newRecord.keyExpiresAt).not.toBe(userRecord.keyExpiresAt);
+          // >! Account lifetime: ttl is the same clock reading plus 120 days, in whole seconds
+          expect(newRecord.ttl).toBe(Math.floor(issuedMs / 1000) + ACCOUNT_LIFETIME_SEC);
+
+          // >! The response carries the same two dates as the stored record
+          expect(result.createdAt).toBe(newRecord.createdAt);
+          expect(result.keyExpiresAt).toBe(newRecord.keyExpiresAt);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * **Validates: Requirement 2.5 (CP12)**
+   */
+  it('CP12: accountCreatedAt is the old accountCreatedAt, else the old createdAt, else omitted', () => {
+    return fc.assert(
+      fc.asyncProperty(
+        userRecordArb,
+        async (userRecord) => {
+          configureMocks(userRecord);
+          await regenerateKey(userRecord.email, userRecord.cognitoSub);
+          const newRecord = mockPutUserRecord.mock.calls[0][0];
+
+          const expected = userRecord.accountCreatedAt ?? userRecord.createdAt;
+          if (expected === undefined || expected === null) {
+            expect(newRecord).not.toHaveProperty('accountCreatedAt');
+          } else {
+            expect(newRecord.accountCreatedAt).toBe(expected);
+          }
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
   it('apiKey is unique across regenerations', () => {
     return fc.assert(
       fc.asyncProperty(

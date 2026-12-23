@@ -176,18 +176,22 @@ function decideRedemption(userRecord, voucher, nowMs) {
  *    (only if tier and tierExpiresAt are unchanged since the read); a conflict throws 409
  * 5. Atomically increment voucher currentUses counter (only after a successful write)
  * 6. Update Cognito custom:tier only when the stored tier changed
- * 7. Return the tier and expiration written, and a success message
+ * 7. Work out the Next tier of the record as written (`resolveTierTimeline`)
+ * 8. Return the tier and expiration written, the Next tier and its end date, and a success message
+ *
+ * The account `ttl` is set to now plus the account lifetime (`computeAccountTtl`). The key's
+ * `keyExpiresAt` is never written by a redemption.
  *
  * @async
  * @param {string} code - Voucher code to redeem
  * @param {string} email - User email address (from JWT payload)
  * @param {string} cognitoSub - Cognito user sub identifier (from JWT payload)
- * @returns {Promise<{tier: string, tierExpiresAt: string, message: string}>} Redemption result
+ * @returns {Promise<{tier: string, tierExpiresAt: string, nextTier: (string|null), nextTierExpiresAt: (string|null), message: string}>} Redemption result
  * @throws {Error} Throws with `statusCode` 400 (invalid or rejected voucher), 422 (no user record), or 409 (the user record changed during the redemption)
  * @throws {Error} Throws on other DynamoDB or Cognito errors
  * @example
  * const result = await redeemVoucher('SUMMER2025', 'user@example.com', 'abc-123-def');
- * // result: { tier: 'paid', tierExpiresAt: '2025-07-15T...', message: 'Voucher redeemed successfully' }
+ * // result: { tier: 'paid', tierExpiresAt: '2025-07-15T...', nextTier: 'registered', nextTierExpiresAt: null, message: 'Voucher redeemed successfully' }
  */
 async function redeemVoucher(code, email, cognitoSub) {
   // >! Look up voucher record by code
@@ -220,7 +224,8 @@ async function redeemVoucher(code, email, cognitoSub) {
     error.statusCode = 400;
     throw error;
   }
-  const ttl = Math.floor(nowMs / 1000) + (120 * 24 * 60 * 60);
+  // >! The account lifetime comes from the tier-common layer; no local lifetime literal
+  const ttl = TierCommon.computeAccountTtl(nowMs);
   // >! Conditional write: succeeds only if tier and tierExpiresAt are unchanged since the read
   try {
     await UserDao.updateUserTier(userRecord.pk, decision.tier, decision.tierExpiresAt, ttl, {
@@ -243,10 +248,23 @@ async function redeemVoucher(code, email, cognitoSub) {
       { Name: 'custom:tier', Value: decision.tier }
     ]);
   }
+  // >! Next tier is worked out from the record as written, using the layer's timeline rule.
+  // updateUserTier never names keyExpiresAt, so the key's expiry is unchanged by a redemption.
+  const written = {
+    tier: decision.tier,
+    tierExpiresAt: decision.tierExpiresAt,
+    fallbackTier: decision.fallback === undefined ? userRecord.fallbackTier
+      : (decision.fallback === null ? undefined : decision.fallback.tier),
+    fallbackExpiresAt: decision.fallback === undefined ? userRecord.fallbackExpiresAt
+      : (decision.fallback === null ? undefined : decision.fallback.tierExpiresAt)
+  };
+  const timeline = TierCommon.resolveTierTimeline(written, nowMs);
   // >! Return the values written
   return {
     tier: decision.tier,
     tierExpiresAt: decision.tierExpiresAt,
+    nextTier: timeline.nextTier,
+    nextTierExpiresAt: timeline.nextTierExpiresAt,
     message: 'Voucher redeemed successfully'
   };
 }

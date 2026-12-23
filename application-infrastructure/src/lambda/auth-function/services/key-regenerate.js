@@ -4,7 +4,9 @@
  * Contains business logic for the POST /mcp/auth/key/regenerate endpoint.
  * Looks up the user record, generates a new API key, deletes the old
  * key record, creates a new key record preserving user fields, and
- * updates Cognito custom:api_key.
+ * updates Cognito custom:api_key. The new record gets a fresh `createdAt`,
+ * `keyExpiresAt` (120 days), and `ttl` (account lifetime), and keeps
+ * `accountCreatedAt` (Member since).
  *
  * This service does NOT know about HTTP requests or responses —
  * it only contains business logic.
@@ -17,6 +19,7 @@
 const { Config } = require('../config');
 const UserDao = require('../models/user');
 const CognitoService = require('./cognito');
+const TierCommon = require('../utils/tier-common');
 const { generateApiKey, hashApiKey } = require('../utils/api-key');
 const { USER_NOT_FOUND_STATUS } = require('../utils/status-codes');
 
@@ -29,19 +32,29 @@ const { USER_NOT_FOUND_STATUS } = require('../utils/status-codes');
  * 3. Generate new API key and compute scrypt hash
  * 4. Delete old key record from Users table
  * 5. Create new key record preserving email, tier, cognitoSub, tierExpiresAt (ISO 8601 string
- *    or null), and the remembered lower tier (`fallbackTier`, `fallbackExpiresAt`) when present
+ *    or null), and the remembered lower tier (`fallbackTier`, `fallbackExpiresAt`) when present.
+ *    `createdAt`, `keyExpiresAt`, and `ttl` are new, all computed from one clock reading.
+ *    `accountCreatedAt` is copied from the old record, falls back to the old `createdAt`
+ *    (legacy record), and is omitted when neither exists.
  * 6. Update Cognito custom:api_key with new hash
- * 7. Return new raw key and success message
+ * 7. Return new raw key, success message, and the new key's `createdAt` and `keyExpiresAt`
+ *
+ * The lookup never reads `keyExpiresAt`, so an expired or malformed key can be regenerated.
  *
  * @async
  * @param {string} email - User email address (from JWT payload)
  * @param {string} cognitoSub - Cognito user sub identifier (from JWT payload)
- * @returns {Promise<{apiKey: string, message: string}>} New API key and success message
+ * @returns {Promise<{apiKey: string, message: string, createdAt: string, keyExpiresAt: string}>} New API key, success message, and the new key's issue and expiry times (ISO 8601 UTC)
  * @throws {Error} Throws an Error with `statusCode` 422 and message 'User not found' when no user record exists
  * @throws {Error} Throws on DynamoDB, SSM, or Cognito errors
  * @example
  * const result = await regenerateKey('user@example.com', 'abc-123-def');
- * // result: { apiKey: 'atl_a1b2c3...', message: 'API key regenerated successfully' }
+ * // result: {
+ * //   apiKey: 'atl_a1b2c3...',
+ * //   message: 'API key regenerated successfully',
+ * //   createdAt: '2027-03-01T12:00:00.000Z',
+ * //   keyExpiresAt: '2027-06-29T12:00:00.000Z'
+ * // }
  */
 async function regenerateKey(email, cognitoSub) {
   // >! Look up existing user record by email using GSI
@@ -63,9 +76,12 @@ async function regenerateKey(email, cognitoSub) {
   const rawKey = generateApiKey();
   const newKeyHash = hashApiKey(rawKey, salt);
 
-  // >! Compute TTL: 120 days from now in Unix epoch seconds
-  const now = new Date();
-  const ttl = Math.floor(now.getTime() / 1000) + (120 * 24 * 60 * 60);
+  // >! One clock reading for createdAt, keyExpiresAt, and ttl so the three dates agree.
+  // >! Lifetimes come from tier-common (key 120 days, account 120 days), not local literals.
+  const nowMs = Date.now();
+  const issuedAt = new Date(nowMs).toISOString();
+  const keyExpiresAt = TierCommon.computeKeyExpiresAt(nowMs);
+  const ttl = TierCommon.computeAccountTtl(nowMs);
 
   // >! Delete old key record
   await UserDao.deleteUserRecord(existingRecord.pk);
@@ -76,10 +92,16 @@ async function regenerateKey(email, cognitoSub) {
     email: existingRecord.email,
     tier: existingRecord.tier,
     cognitoSub: existingRecord.cognitoSub,
-    createdAt: now.toISOString(),
+    createdAt: issuedAt,
+    keyExpiresAt,
     ttl,
     tierExpiresAt: existingRecord.tierExpiresAt || null
   };
+  // >! Member since stays stable across regenerations; a legacy record gives its createdAt
+  const accountCreatedAt = existingRecord.accountCreatedAt ?? existingRecord.createdAt;
+  if (accountCreatedAt !== undefined && accountCreatedAt !== null) {
+    newRecord.accountCreatedAt = accountCreatedAt;
+  }
   // >! Carry the remembered lower tier (spec 0-0-7-lapsed-tier-downgrade): without it, regenerating
   // >! a key would discard what the user held before a higher voucher. Written only when present.
   if (existingRecord.fallbackTier !== undefined && existingRecord.fallbackTier !== null) {
@@ -96,7 +118,9 @@ async function regenerateKey(email, cognitoSub) {
   // >! Return new raw key (shown to user once)
   return {
     apiKey: rawKey,
-    message: 'API key regenerated successfully'
+    message: 'API key regenerated successfully',
+    createdAt: newRecord.createdAt,
+    keyExpiresAt: newRecord.keyExpiresAt
   };
 }
 

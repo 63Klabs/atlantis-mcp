@@ -253,6 +253,73 @@ describe('Post-Confirmation Handler', () => {
     expect(record.ttl).toBeLessThan(expectedTtl + 10);
   });
 
+  describe('record dates (spec 0-0-9-api-key-expiry-and-profile-updates)', () => {
+    const ISSUE_MS = Date.UTC(2026, 11, 30, 10, 0, 0, 123);
+    const DAY_MS = 24 * 60 * 60 * 1000;
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('should derive createdAt, accountCreatedAt, keyExpiresAt, and ttl from one clock reading', async () => {
+      jest.useFakeTimers().setSystemTime(ISSUE_MS);
+      setupSsmMock();
+      mockPutUserRecord.mockResolvedValue();
+      mockCognitoSend.mockResolvedValue({});
+
+      await handler(createEvent());
+
+      const record = mockPutUserRecord.mock.calls[0][0];
+      expect(record.createdAt).toBe('2026-12-30T10:00:00.123Z');
+      expect(record.accountCreatedAt).toBe('2026-12-30T10:00:00.123Z');
+      expect(record.keyExpiresAt).toBe(new Date(ISSUE_MS + 120 * DAY_MS).toISOString());
+      expect(record.ttl).toBe(Math.floor(ISSUE_MS / 1000) + 120 * 24 * 60 * 60);
+    });
+
+    it('should give the key and the account the same 120-day end when written at the same instant', async () => {
+      jest.useFakeTimers().setSystemTime(ISSUE_MS);
+      setupSsmMock();
+      mockPutUserRecord.mockResolvedValue();
+      mockCognitoSend.mockResolvedValue({});
+
+      await handler(createEvent());
+
+      const record = mockPutUserRecord.mock.calls[0][0];
+      expect(Math.floor(Date.parse(record.keyExpiresAt) / 1000)).toBe(record.ttl);
+    });
+
+    it('should not move the dates when the clock advances during the handler', async () => {
+      jest.useFakeTimers().setSystemTime(ISSUE_MS);
+      setupSsmMock();
+      // >! The clock moves between the Users write and the Cognito update; the record must keep the first reading
+      mockPutUserRecord.mockImplementation(async () => {
+        jest.setSystemTime(ISSUE_MS + 5000);
+      });
+      mockCognitoSend.mockResolvedValue({});
+
+      await handler(createEvent());
+
+      const record = mockPutUserRecord.mock.calls[0][0];
+      expect(record.createdAt).toBe('2026-12-30T10:00:00.123Z');
+      expect(record.accountCreatedAt).toBe(record.createdAt);
+    });
+
+    it('should write a record for a private-domain user with the same four dates', async () => {
+      jest.useFakeTimers().setSystemTime(ISSUE_MS);
+      setupSsmMock({ Mcp_AllowedPrivateDomains: 'example.com' });
+      mockPutUserRecord.mockResolvedValue();
+      mockCognitoSend.mockResolvedValue({});
+
+      await handler(createEvent());
+
+      const record = mockPutUserRecord.mock.calls[0][0];
+      expect(record.tier).toBe('private');
+      expect(record.keyExpiresAt).toBe(new Date(ISSUE_MS + 120 * DAY_MS).toISOString());
+      expect(record.accountCreatedAt).toBe(record.createdAt);
+      expect(record.ttl).toBe(Math.floor(ISSUE_MS / 1000) + 120 * 24 * 60 * 60);
+    });
+  });
+
   it('should call AdminUpdateUserAttributes with correct params', async () => {
     setupSsmMock();
     mockPutUserRecord.mockResolvedValue();

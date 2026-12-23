@@ -200,4 +200,55 @@ describe('ProfileController', () => {
       expect(DebugAndLog.error).toHaveBeenCalled();
     });
   });
+
+  describe('get with the real profile service', () => {
+    // >! Resets the module registry, so this block stays last in the file
+    it('should return 200 with the profile when the sign-in write fails', async () => {
+      // >! Runs the real service and controller together with a rejecting sign-in write (Requirement 7.3)
+      const nowSec = Math.floor(Date.now() / 1000);
+      const mockRenew = jest.fn().mockRejectedValue(new Error('write failed'));
+      const mockQuery = jest.fn().mockResolvedValue([{
+        pk: 'KEY#somehash',
+        email: 'test@example.com',
+        tier: 'registered',
+        cognitoSub: 'test-sub-123',
+        tierExpiresAt: null,
+        createdAt: '2026-05-01T10:00:00.000Z',
+        keyExpiresAt: '2099-01-01T00:00:00.000Z',
+        // Less than 90 days left, so the service attempts the write
+        ttl: nowSec + 30 * 24 * 60 * 60
+      }]);
+      const response = createMockResponse();
+
+      // >! A fresh registry: the top-level mock of the profile service is cached and would be returned otherwise
+      jest.resetModules();
+      jest.doMock('../../services/profile', () => jest.requireActual('../../services/profile'));
+      jest.doMock('../../models/user', () => ({
+        queryByEmail: mockQuery,
+        getSessionRecord: jest.fn().mockResolvedValue(null),
+        renewAccountTtl: mockRenew
+      }));
+      jest.doMock('../../config', () => ({
+        Config: {
+          settings: () => ({
+            cognito: { userPoolId: { getValue: jest.fn().mockResolvedValue('us-east-1_TestPool') } },
+            rateLimits: { registered: { limitPerWindow: 100, windowInMinutes: 60 } },
+            ssm: { sessionHashSalt: { getValue: jest.fn().mockResolvedValue('test-salt') } }
+          })
+        }
+      }));
+      const IsolatedController = require('../../controllers/profile');
+      mockValidateJwt.mockResolvedValue({ email: 'test@example.com', sub: 'test-sub-123' });
+
+      await IsolatedController.get(createMockProps(), response);
+
+      expect(mockRenew).toHaveBeenCalledTimes(1);
+      expect(response.setStatusCode).toHaveBeenCalledTimes(1);
+      expect(response.setStatusCode).toHaveBeenCalledWith(200);
+      const body = response.setBody.mock.calls[0][0];
+      expect(body.email).toBe('test@example.com');
+      expect(body.keyState).toBe('active');
+      expect(body.tier).toBe('registered');
+    });
+  });
 });

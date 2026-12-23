@@ -1,13 +1,19 @@
 /**
  * Property 6: Voucher redeem response structure
  *
- * Validates: Requirements 17.3
+ * Validates: Requirements 17.3, 9.1, 9.2, 18.3
  *
  * For any valid voucher (not expired, uses remaining, with a targetTier
  * and durationDays) and valid user record, the voucher redemption
  * response SHALL always contain exactly the fields { tier, tierExpiresAt,
- * message } where tier equals the voucher's targetTier and tierExpiresAt
- * is a valid ISO 8601 timestamp in the future.
+ * nextTier, nextTierExpiresAt, message } where tier equals the voucher's
+ * targetTier, tierExpiresAt is a valid ISO 8601 timestamp in the future,
+ * and nextTier and nextTierExpiresAt describe the record as written, at
+ * the instant the new tier ends.
+ *
+ * The Auth half of CP13 (spec 0-0-9-api-key-expiry-and-profile-updates):
+ * the update a redemption sends names none of keyExpiresAt, createdAt, or
+ * accountCreatedAt, and its ttl is now plus the 120-day account lifetime.
  *
  * Tests the service layer directly (not through controllers).
  *
@@ -214,9 +220,8 @@ describe('Property 6: Voucher redeem response structure', () => {
           const result = await redeemVoucher(code, userRecord.email, userRecord.cognitoSub);
 
           // >! Verify response has exactly the expected fields
-          expect(result).toHaveProperty('tier');
-          expect(result).toHaveProperty('tierExpiresAt');
-          expect(result).toHaveProperty('message');
+          expect(Object.keys(result).sort())
+            .toEqual(['message', 'nextTier', 'nextTierExpiresAt', 'tier', 'tierExpiresAt']);
 
           // >! Verify tier equals the voucher's targetTier
           expect(result.tier).toBe(voucher.targetTier);
@@ -258,6 +263,83 @@ describe('Property 6: Voucher redeem response structure', () => {
           // >! tierExpiresAt should be within the expected range
           expect(expiresMs).toBeGreaterThanOrEqual(expectedMinMs);
           expect(expiresMs).toBeLessThanOrEqual(expectedMaxMs);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  Next tier and account lifetime (spec 0-0-9)                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * **Validates: Requirements 9.1, 9.2, 18.3**
+ */
+describe('Property: voucher redemption Next tier and account lifetime', () => {
+  it('nextTier and nextTierExpiresAt describe the record as written at the instant the new tier ends', () => {
+    return fc.assert(
+      fc.asyncProperty(
+        voucherCodeArb,
+        validVoucherArb,
+        userRecordArb,
+        async (code, voucher, userRecord) => {
+          fc.pre(expectedOutcome(userRecord, voucher) !== 'reject');
+          configureMocks(voucher, userRecord);
+
+          const result = await redeemVoucher(code, userRecord.email, userRecord.cognitoSub);
+
+          // >! Model: what was stored, evaluated when the new tier ends
+          const written = applyWrite(userRecord, mockUpdateUserTier.mock.calls[0]);
+          const endMs = new Date(result.tierExpiresAt).getTime();
+          const afterEnd = TierCommon.resolveRecordTier(written, endMs);
+          expect(result.nextTier).toBe(afterEnd.tier);
+
+          if (afterEnd.restoreTo && afterEnd.restoreTo.expiresAtMs !== null && afterEnd.restoreTo.expiresAtMs !== undefined) {
+            expect(result.nextTierExpiresAt).toBe(new Date(afterEnd.restoreTo.expiresAtMs).toISOString());
+          } else {
+            expect(result.nextTierExpiresAt).toBeNull();
+          }
+          // >! A next end date is always later than the end of the tier it follows
+          if (result.nextTierExpiresAt !== null) {
+            expect(new Date(result.nextTierExpiresAt).getTime()).toBeGreaterThan(endMs);
+          }
+          // >! The next tier is never above the tier just redeemed
+          expect(TierCommon.TIER_RANK[result.nextTier]).toBeLessThanOrEqual(TierCommon.TIER_RANK[result.tier]);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * **Validates: Requirement 9.2 (Auth half of CP13)**
+   */
+  it('CP13: the update names no key or account creation date, and ttl is now plus 120 days', () => {
+    return fc.assert(
+      fc.asyncProperty(
+        voucherCodeArb,
+        validVoucherArb,
+        userRecordArb,
+        async (code, voucher, userRecord) => {
+          fc.pre(expectedOutcome(userRecord, voucher) !== 'reject');
+          configureMocks(voucher, userRecord);
+          const beforeSec = Math.floor(Date.now() / 1000);
+
+          await redeemVoucher(code, userRecord.email, userRecord.cognitoSub);
+          const afterSec = Math.floor(Date.now() / 1000);
+
+          expect(mockUpdateUserTier).toHaveBeenCalledTimes(1);
+          const args = mockUpdateUserTier.mock.calls[0];
+          // >! Nothing passed to the update mentions the key's or account's creation or expiry attributes
+          const sent = JSON.stringify(args);
+          for (const name of ['keyExpiresAt', 'createdAt', 'accountCreatedAt']) {
+            expect(sent).not.toContain(name);
+          }
+          // >! Account lifetime from the layer: whole seconds, 120 days ahead
+          expect(args[3]).toBeGreaterThanOrEqual(beforeSec + 120 * 24 * 60 * 60);
+          expect(args[3]).toBeLessThanOrEqual(afterSec + 120 * 24 * 60 * 60);
         }
       ),
       { numRuns: 100 }

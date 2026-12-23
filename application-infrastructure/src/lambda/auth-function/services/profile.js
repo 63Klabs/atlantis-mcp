@@ -46,29 +46,74 @@ function computeEffectiveTier(tier, tierExpiresAt, fallback) {
 }
 
 /**
+ * Extend the account lifetime (`ttl`) of the signed-in user's record after a profile read.
+ *
+ * Runs only after every read of the profile request has succeeded. It never throws: a failed
+ * or refused write is logged as `PROFILE_SIGNIN_RENEWAL_SKIPPED` with a reason of `owner`,
+ * `condition`, or `error`, and the profile is still returned. The write is awaited because
+ * the Lambda may freeze after the response.
+ *
+ * @private
+ * @async
+ * @param {Object} userRecord - The Users record read for this request
+ * @param {string} cognitoSub - Cognito user sub identifier (from JWT payload)
+ * @param {number} nowMs - Clock reading in epoch milliseconds
+ * @returns {Promise<void>} Resolves after the write is made or skipped
+ * @example
+ * await recordProfileSignIn({ pk: 'KEY#abc', cognitoSub: 'sub-1', ttl: 1 }, 'sub-1', Date.now());
+ */
+async function recordProfileSignIn(userRecord, cognitoSub, nowMs) {
+  try {
+    const newTtl = TierCommon.renewAccountTtl(userRecord.ttl, nowMs);
+    if (newTtl === null) {
+      return;
+    }
+    // >! Do not extend a record that belongs to another Cognito user
+    if (userRecord.cognitoSub !== cognitoSub) {
+      DebugAndLog.warn(`PROFILE_SIGNIN_RENEWAL_SKIPPED ${JSON.stringify({ reason: 'owner' })}`);
+      return;
+    }
+    await UserDao.renewAccountTtl(userRecord.pk, cognitoSub, newTtl);
+  } catch (err) {
+    // >! The profile is still returned. Log the reason only, never err.message, pk, cognitoSub, or email.
+    const reason = err && err.name === 'ConditionalCheckFailedException' ? 'condition' : 'error';
+    DebugAndLog.warn(`PROFILE_SIGNIN_RENEWAL_SKIPPED ${JSON.stringify({ reason })}`);
+  }
+}
+
+/**
  * Retrieve a consolidated profile for the given user.
  *
  * Workflow:
- * 1. Look up user record by email via GSI
- * 2. Compute effective tier with `TierCommon.resolveRecordTier` (a lapsed tier gives the
- *    remembered lower tier when it still holds, otherwise `registered`). This function only
- *    reads; the Read function writes the lapsed tier back on the user's next API request.
+ * 1. Look up user record by email via GSI. A missing `cognitoSub` (401) or record (422) makes no write.
+ * 2. `TierCommon.resolveTierTimeline` gives the effective tier, its end date, and the next tier
+ *    (a lapsed tier gives the remembered lower tier when it still holds, otherwise `registered`).
+ *    A malformed end date is logged as `TIER_EXPIRY_MALFORMED` from the same evaluation.
  * 3. `TierCommon.resolveTierLimits` names the Applied tier and its limits (an unknown tier gets
  *    the public limits)
  * 4. Retrieve session hash salt from CachedSsmParameter
  * 5. `TierCommon.computeWindowBoundaries` and `TierCommon.computeSessionKey` give the window and the
  *    partition key for the Applied tier, the same key the Read function writes
  * 6. Query Sessions Table for current window record (read only)
- * 7. `TierCommon.computeReportedCounts` caps `remaining` at `limit`; return consolidated profile data
+ * 7. `TierCommon.computeReportedCounts` caps `remaining` at `limit`
+ * 8. `TierCommon.resolveKeyExpiry` gives the key's end date and state
+ * 9. After every read has succeeded, extend the account `ttl` when 90 days or less remain
+ *    (awaited, never throws), then return consolidated profile data. The Read function writes
+ *    a lapsed tier back on the user's next API request; this function does not.
  *
  * @async
  * @param {string} email - User email address (from JWT payload)
  * @param {string} cognitoSub - Cognito user sub identifier (from JWT payload)
- * @returns {Promise<Object>} Consolidated profile data
+ * @returns {Promise<Object>} Consolidated profile data with exactly these ten fields
  * @returns {string} return.email - User email address
  * @returns {string} return.tier - Effective tier value
- * @returns {string|null} return.tierExpiresAt - Stored end date as an ISO 8601 string, or null
- * @returns {string} return.createdAt - ISO 8601 creation timestamp
+ * @returns {string|null} return.tierExpiresAt - End date of the effective tier as an ISO 8601 UTC string, or null
+ * @returns {string|null} return.nextTier - Tier that applies after `tierExpiresAt`, or null
+ * @returns {string|null} return.nextTierExpiresAt - End date of the next tier as an ISO 8601 UTC string, or null
+ * @returns {string} return.createdAt - ISO 8601 timestamp of when the current key was issued
+ * @returns {string|null} return.keyExpiresAt - ISO 8601 UTC end date of the key, or null when it cannot be read
+ * @returns {string} return.keyState - `active`, `expired`, or `malformed`
+ * @returns {string|null} return.memberSince - ISO 8601 date the account was created
  * @returns {Object} return.rateLimits - Rate limit information
  * @returns {number} return.rateLimits.limit - Maximum requests per window (0 when the limit is not a positive number)
  * @returns {number} return.rateLimits.remaining - Remaining requests in current window, never above `limit`
@@ -102,8 +147,13 @@ async function getProfile(email, cognitoSub) {
   // >! Use the first matching record (one key per user)
   const userRecord = existingRecords[0];
 
-  // >! Compute effective tier accounting for expiration (one tier-common call, same rule as the Read function)
-  const resolution = TierCommon.resolveRecordTier(userRecord);
+  // >! One clock reading for the tier timeline, the key state, and the sign-in renewal
+  const nowMs = Date.now();
+
+  // >! Compute effective tier and the next tier accounting for expiration
+  // >! (one tier-common call, same rule as the Read function)
+  const timeline = TierCommon.resolveTierTimeline(userRecord, nowMs);
+  const resolution = timeline.resolution;
   if (resolution.state === EXPIRY_STATE.MALFORMED) {
     // >! Fail closed to registered. Log the tier and a truncated value only, never email, cognitoSub, or pk.
     DebugAndLog.warn(`TIER_EXPIRY_MALFORMED ${JSON.stringify(
@@ -112,7 +162,7 @@ async function getProfile(email, cognitoSub) {
     DebugAndLog.warn(`TIER_EXPIRY_MALFORMED ${JSON.stringify(
       TierCommon.malformedExpiryLogFields(userRecord.fallbackTier, userRecord.fallbackExpiresAt, 'fallbackExpiresAt'))}`);
   }
-  const effectiveTier = resolution.tier;
+  const effectiveTier = timeline.tier;
 
   // >! Same tier resolution as the Read function: an unknown stored tier gets the public limits
   // >! instead of a 500, and the key names the tier whose limits apply
@@ -123,7 +173,7 @@ async function getProfile(email, cognitoSub) {
 
   // >! Same window rule as the Read function
   const { windowStartMinutes, resetTimeMinutes } =
-    TierCommon.computeWindowBoundaries(applied.windowInMinutes, Date.now());
+    TierCommon.computeWindowBoundaries(applied.windowInMinutes, nowMs);
 
   // >! Same key function as the Read function, so the profile reads the record the API writes.
   // >! A missing salt makes this throw before any Sessions read.
@@ -145,12 +195,24 @@ async function getProfile(email, cognitoSub) {
 
   const windowResetAt = resetTimeMinutes * 60;
 
-  // >! Return consolidated profile data object
+  // >! Key state and date from the one rule the Read function enforces
+  const keyExpiry = TierCommon.resolveKeyExpiry(userRecord, nowMs);
+
+  // >! Every read has succeeded, so a failed profile request made no write. Never throws.
+  await recordProfileSignIn(userRecord, cognitoSub, nowMs);
+
+  // >! Return consolidated profile data object: these ten fields only.
+  // >! Never pk, cognitoSub, ttl, or a key hash.
   return {
     email: userRecord.email,
     tier: effectiveTier,
-    tierExpiresAt: userRecord.tierExpiresAt || null,
+    tierExpiresAt: timeline.tierExpiresAt,
+    nextTier: timeline.nextTier,
+    nextTierExpiresAt: timeline.nextTierExpiresAt,
     createdAt: userRecord.createdAt,
+    keyExpiresAt: keyExpiry.expiresAtMs === null ? null : new Date(keyExpiry.expiresAtMs).toISOString(),
+    keyState: keyExpiry.state,
+    memberSince: userRecord.accountCreatedAt ?? userRecord.createdAt ?? null,
     rateLimits: {
       limit: reported.limit,
       remaining: reported.remaining,
@@ -175,7 +237,7 @@ class TestHarness {
 	 * Get access to internal functions for testing purposes.
 	 * WARNING: This method is for testing only and should never be used in production.
 	 *
-	 * @returns {{computeEffectiveTier: Function, getProfile: Function}} Object containing internal functions
+	 * @returns {{computeEffectiveTier: Function, getProfile: Function, recordProfileSignIn: Function}} Object containing internal functions
 	 * @private
 	 * @example
 	 * // In tests only — DO NOT use in production
@@ -185,7 +247,8 @@ class TestHarness {
   static getInternals() {
     return {
       computeEffectiveTier,
-      getProfile
+      getProfile,
+      recordProfileSignIn
     };
   }
 }

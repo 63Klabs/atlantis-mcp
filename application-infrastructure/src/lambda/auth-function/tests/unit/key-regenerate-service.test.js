@@ -198,6 +198,157 @@ describe('Key Regeneration Service', () => {
     expect(record).not.toHaveProperty('fallbackTier');
     expect(record).not.toHaveProperty('fallbackExpiresAt');
   });
+  describe('key and account dates (spec 0-0-9-api-key-expiry-and-profile-updates)', () => {
+    const REGEN_MS = Date.UTC(2026, 11, 30, 10, 0, 0, 456);
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const REGEN_ISO = '2026-12-30T10:00:00.456Z';
+
+    /**
+     * Build the record the lookup returns.
+     *
+     * @param {Object} [overrides] - Attribute overrides (an `undefined` value removes the attribute)
+     * @returns {Object} Existing Users record
+     */
+    function existing(overrides = {}) {
+      const record = {
+        pk: 'KEY#oldhash',
+        email: 'test@example.com',
+        tier: 'registered',
+        cognitoSub: 'test-sub-123',
+        tierExpiresAt: null,
+        createdAt: '2026-03-01T08:00:00.000Z',
+        keyExpiresAt: '2026-06-29T08:00:00.000Z',
+        accountCreatedAt: '2026-01-15T10:30:00.000Z',
+        ttl: 1700000000,
+        ...overrides
+      };
+      for (const key of Object.keys(record)) {
+        if (record[key] === undefined) {
+          delete record[key];
+        }
+      }
+      return record;
+    }
+
+    beforeEach(() => {
+      jest.useFakeTimers().setSystemTime(REGEN_MS);
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('should write createdAt, keyExpiresAt, and ttl from one clock reading', async () => {
+      mockQueryByEmail.mockResolvedValue([existing()]);
+
+      await regenerateKey('test@example.com', 'test-sub-123');
+
+      const record = mockPutUserRecord.mock.calls[0][0];
+      expect(record.createdAt).toBe(REGEN_ISO);
+      expect(record.keyExpiresAt).toBe(new Date(REGEN_MS + 120 * DAY_MS).toISOString());
+      expect(record.ttl).toBe(Math.floor(REGEN_MS / 1000) + 120 * 24 * 60 * 60);
+    });
+
+    it('should not carry the old key dates or ttl to the new record', async () => {
+      mockQueryByEmail.mockResolvedValue([existing()]);
+
+      await regenerateKey('test@example.com', 'test-sub-123');
+
+      const record = mockPutUserRecord.mock.calls[0][0];
+      expect(record.createdAt).not.toBe('2026-03-01T08:00:00.000Z');
+      expect(record.keyExpiresAt).not.toBe('2026-06-29T08:00:00.000Z');
+      expect(record.ttl).not.toBe(1700000000);
+    });
+
+    it('should copy accountCreatedAt from the old record', async () => {
+      mockQueryByEmail.mockResolvedValue([existing()]);
+
+      await regenerateKey('test@example.com', 'test-sub-123');
+
+      expect(mockPutUserRecord.mock.calls[0][0].accountCreatedAt).toBe('2026-01-15T10:30:00.000Z');
+    });
+
+    it('should use the old createdAt as accountCreatedAt for a legacy record without accountCreatedAt', async () => {
+      mockQueryByEmail.mockResolvedValue([existing({ accountCreatedAt: undefined, keyExpiresAt: undefined })]);
+
+      await regenerateKey('test@example.com', 'test-sub-123');
+
+      expect(mockPutUserRecord.mock.calls[0][0].accountCreatedAt).toBe('2026-03-01T08:00:00.000Z');
+    });
+
+    it('should omit accountCreatedAt when the old record has neither accountCreatedAt nor createdAt', async () => {
+      mockQueryByEmail.mockResolvedValue([existing({ accountCreatedAt: undefined, createdAt: undefined })]);
+
+      await regenerateKey('test@example.com', 'test-sub-123');
+
+      const record = mockPutUserRecord.mock.calls[0][0];
+      expect(record).not.toHaveProperty('accountCreatedAt');
+      expect(record.createdAt).toBe(REGEN_ISO);
+    });
+
+    it('should return apiKey, message, createdAt, and keyExpiresAt, and nothing else', async () => {
+      mockQueryByEmail.mockResolvedValue([existing()]);
+
+      const result = await regenerateKey('test@example.com', 'test-sub-123');
+
+      expect(result).toEqual({
+        apiKey: FIXED_RAW_KEY,
+        message: 'API key regenerated successfully',
+        createdAt: REGEN_ISO,
+        keyExpiresAt: new Date(REGEN_MS + 120 * DAY_MS).toISOString()
+      });
+    });
+
+    it('should return the same dates it wrote to the new record', async () => {
+      mockQueryByEmail.mockResolvedValue([existing()]);
+
+      const result = await regenerateKey('test@example.com', 'test-sub-123');
+
+      const record = mockPutUserRecord.mock.calls[0][0];
+      expect(result.createdAt).toBe(record.createdAt);
+      expect(result.keyExpiresAt).toBe(record.keyExpiresAt);
+    });
+
+    it('should regenerate a key whose keyExpiresAt is in the past (Requirement 2.4)', async () => {
+      mockQueryByEmail.mockResolvedValue([existing({ keyExpiresAt: '2020-01-01T00:00:00.000Z' })]);
+
+      const result = await regenerateKey('test@example.com', 'test-sub-123');
+
+      expect(result.apiKey).toBe(FIXED_RAW_KEY);
+      expect(mockDeleteUserRecord).toHaveBeenCalledWith('KEY#oldhash');
+      expect(mockPutUserRecord.mock.calls[0][0].keyExpiresAt)
+        .toBe(new Date(REGEN_MS + 120 * DAY_MS).toISOString());
+      expect(mockUpdateUserAttributes).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['a number', 1767225600],
+      ['an object', { value: 1 }],
+      ['text that is not a date', 'not-a-date'],
+      ['a date that does not exist', '2027-02-30']
+    ])('should regenerate a key whose keyExpiresAt is malformed (%s) (Requirement 2.4)', async (_name, malformed) => {
+      mockQueryByEmail.mockResolvedValue([existing({ keyExpiresAt: malformed })]);
+
+      const result = await regenerateKey('test@example.com', 'test-sub-123');
+
+      expect(result.keyExpiresAt).toBe(new Date(REGEN_MS + 120 * DAY_MS).toISOString());
+      expect(mockPutUserRecord).toHaveBeenCalledTimes(1);
+      expect(mockPutUserRecord.mock.calls[0][0].keyExpiresAt)
+        .toBe(new Date(REGEN_MS + 120 * DAY_MS).toISOString());
+    });
+
+    it('should write exactly the documented attributes', async () => {
+      mockQueryByEmail.mockResolvedValue([existing({ fallbackTier: 'paid', fallbackExpiresAt: null })]);
+
+      await regenerateKey('test@example.com', 'test-sub-123');
+
+      expect(Object.keys(mockPutUserRecord.mock.calls[0][0]).sort()).toEqual([
+        'accountCreatedAt', 'cognitoSub', 'createdAt', 'email', 'fallbackExpiresAt',
+        'fallbackTier', 'keyExpiresAt', 'pk', 'tier', 'tierExpiresAt', 'ttl'
+      ]);
+    });
+  });
+
   it('should update Cognito custom:api_key with new hash', async () => {
     mockQueryByEmail.mockResolvedValue([{
       pk: 'KEY#oldhash',

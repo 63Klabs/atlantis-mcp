@@ -256,6 +256,35 @@ async function updateUserTier(pk, tier, tierExpiresAt, ttl, options = {}) {
 }
 
 /**
+ * Extend the account lifetime of a user record after a profile sign-in.
+ *
+ * Sets only `ttl`. The write requires the item to exist and to belong to the given Cognito
+ * user, so it can never recreate a deleted record or renew another user's record. This function
+ * does not log; the caller decides how to log and whether a failure matters.
+ *
+ * @param {string} pk - Partition key (e.g. `KEY#<hash>`)
+ * @param {string} cognitoSub - Cognito `sub` of the signed-in user; must equal the record's `cognitoSub`
+ * @param {number} ttl - New DynamoDB TTL in Unix epoch seconds
+ * @returns {Promise<void>}
+ * @throws {Error} `ConditionalCheckFailedException` when the record is missing or belongs to another user; any other DynamoDB error
+ * @example
+ * // Renew the account for another account lifetime after a profile sign-in
+ * await renewAccountTtl('KEY#3f2a...', '<user-id>', 1735689600);
+ */
+async function renewAccountTtl(pk, cognitoSub, ttl) {
+  await getDocClient().send(new UpdateCommand({
+    TableName: Config.settings().usersTable,
+    Key: { pk },
+    UpdateExpression: 'SET #ttl = :ttl',
+    // >! Only the record that belongs to the signed-in Cognito user, and never a recreated item
+    ConditionExpression: 'attribute_exists(#pk) AND #sub = :sub',
+    ExpressionAttributeNames: { '#pk': 'pk', '#ttl': 'ttl', '#sub': 'cognitoSub' },
+    ExpressionAttributeValues: { ':ttl': ttl, ':sub': cognitoSub },
+    ReturnValues: 'NONE'
+  }));
+}
+
+/**
  * Retrieve a session record from the Sessions Table.
  *
  * @param {string} pk - Session partition key (SHA-256 hash of cognitoSub + windowStart + sessionSalt)
@@ -308,6 +337,7 @@ module.exports = {
   deleteUserRecord,
   queryByEmail,
   updateUserTier,
+  renewAccountTtl,
   getSessionRecord,
   setDocClient,
   TestHarness

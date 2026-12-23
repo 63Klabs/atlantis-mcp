@@ -761,11 +761,17 @@ describe('Voucher redemption rule', () => {
         expect(options.expected).toEqual({ tier: 'paid', tierExpiresAt: lapsedEnd });
         expect(options.fallback).toBeNull();
       });
-      it('sets ttl to about now + 120 days', async () => {
-        await redeem(createVoucher({ targetTier: 'paid' }), createUser());
+      it('sets ttl from computeAccountTtl at the redemption instant', async () => {
+        const redeemMs = Date.UTC(2026, 11, 30, 10, 0, 0, 500);
+        jest.spyOn(Date, 'now').mockReturnValue(redeemMs);
+        await redeem(createVoucher({ targetTier: 'paid', expiresAt: isoFromNow(30, redeemMs) }), createUser());
         const ttl = mockUpdateUserTier.mock.calls[0][3];
-        const expected = Math.floor(Date.now() / 1000) + 120 * 24 * 60 * 60;
-        expect(Math.abs(ttl - expected)).toBeLessThan(5);
+        expect(ttl).toBe(TierCommon.computeAccountTtl(redeemMs));
+        expect(ttl).toBe(Math.floor(redeemMs / 1000) + 120 * 24 * 60 * 60);
+      });
+      it('does not name keyExpiresAt, createdAt, or accountCreatedAt in the write', async () => {
+        await redeem(createVoucher({ targetTier: 'paid' }), createUser());
+        expect(JSON.stringify(mockUpdateUserTier.mock.calls[0])).not.toMatch(/keyExpiresAt|createdAt|accountCreatedAt/);
       });
     });
     describe('extend', () => {
@@ -828,13 +834,113 @@ describe('Voucher redemption rule', () => {
         expect(writeOrder).toBeLessThan(incrementOrder);
         expect(incrementOrder).toBeLessThan(cognitoOrder);
       });
-      it('returns the values written, with the unchanged response shape', async () => {
+      it('returns the values written, with the response shape of Requirement 9', async () => {
         const result = await redeem(createVoucher({ targetTier: 'private' }), createUser({ tier: 'paid', tierExpiresAt: null }));
         const [, tier, tierExpiresAt] = mockUpdateUserTier.mock.calls[0];
-        expect(Object.keys(result).sort()).toEqual(['message', 'tier', 'tierExpiresAt']);
+        expect(Object.keys(result).sort()).toEqual(['message', 'nextTier', 'nextTierExpiresAt', 'tier', 'tierExpiresAt']);
         expect(result.tier).toBe(tier);
         expect(result.tierExpiresAt).toBe(tierExpiresAt);
         expect(result.message).toBe('Voucher redeemed successfully');
+      });
+    });
+    describe('nextTier and nextTierExpiresAt (spec 0-0-9-api-key-expiry-and-profile-updates, Requirement 9)', () => {
+      it('apply over a dated paid tier: the paid tier with its end date follows', async () => {
+        const paidEnd = isoFromNow(200);
+        const result = await redeem(
+          createVoucher({ targetTier: 'private' }),
+          createUser({ tier: 'paid', tierExpiresAt: paidEnd })
+        );
+        expect(result.tier).toBe('private');
+        expect(result.nextTier).toBe('paid');
+        expect(result.nextTierExpiresAt).toBe(paidEnd);
+      });
+      it('apply over a permanent paid tier: the paid tier follows with no end date', async () => {
+        const result = await redeem(
+          createVoucher({ targetTier: 'private' }),
+          createUser({ tier: 'paid', tierExpiresAt: null })
+        );
+        expect(result.nextTier).toBe('paid');
+        expect(result.nextTierExpiresAt).toBeNull();
+      });
+      it('apply over registered: registered follows with no end date', async () => {
+        const result = await redeem(createVoucher({ targetTier: 'paid' }), createUser());
+        expect(result.tier).toBe('paid');
+        expect(result.nextTier).toBe('registered');
+        expect(result.nextTierExpiresAt).toBeNull();
+      });
+      it('apply over a stale fallback on a registered user: the removed fallback does not follow', async () => {
+        const result = await redeem(
+          createVoucher({ targetTier: 'paid' }),
+          createUser({ tier: 'registered', fallbackTier: 'paid', fallbackExpiresAt: isoFromNow(50) })
+        );
+        expect(result.nextTier).toBe('registered');
+        expect(result.nextTierExpiresAt).toBeNull();
+      });
+      it('extend with a restorable fallback: the untouched fallback follows', async () => {
+        const fallbackEnd = isoFromNow(300);
+        const result = await redeem(
+          createVoucher({ targetTier: 'private', durationDays: 60 }),
+          createUser({
+            tier: 'private',
+            tierExpiresAt: isoFromNow(10),
+            fallbackTier: 'paid',
+            fallbackExpiresAt: fallbackEnd
+          })
+        );
+        expect(result.tier).toBe('private');
+        expect(mockUpdateUserTier.mock.calls[0][4].fallback).toBeUndefined();
+        expect(result.nextTier).toBe('paid');
+        expect(result.nextTierExpiresAt).toBe(fallbackEnd);
+      });
+      it('extend with a permanent restorable fallback: the fallback follows with a null end', async () => {
+        const result = await redeem(
+          createVoucher({ targetTier: 'private', durationDays: 60 }),
+          createUser({ tier: 'private', tierExpiresAt: isoFromNow(10), fallbackTier: 'paid', fallbackExpiresAt: null })
+        );
+        expect(result.nextTier).toBe('paid');
+        expect(result.nextTierExpiresAt).toBeNull();
+      });
+      it('extend without a fallback: registered follows with no end date', async () => {
+        const result = await redeem(
+          createVoucher({ targetTier: 'paid', durationDays: 30 }),
+          createUser({ tier: 'paid', tierExpiresAt: isoFromNow(5) })
+        );
+        expect(result.tier).toBe('paid');
+        expect(result.nextTier).toBe('registered');
+        expect(result.nextTierExpiresAt).toBeNull();
+      });
+      it('extend with a fallback that lapses before the new end: registered follows', async () => {
+        const result = await redeem(
+          createVoucher({ targetTier: 'private', durationDays: 60 }),
+          createUser({
+            tier: 'private',
+            tierExpiresAt: isoFromNow(10),
+            fallbackTier: 'paid',
+            fallbackExpiresAt: isoFromNow(20)
+          })
+        );
+        expect(result.nextTier).toBe('registered');
+        expect(result.nextTierExpiresAt).toBeNull();
+      });
+      it('a lapsed private record with a valid paid fallback and a paid voucher: the fallback is removed and registered follows', async () => {
+        const result = await redeem(
+          createVoucher({ targetTier: 'paid', durationDays: 30 }),
+          createUser({
+            tier: 'private',
+            tierExpiresAt: isoFromNow(-2),
+            fallbackTier: 'paid',
+            fallbackExpiresAt: isoFromNow(40)
+          })
+        );
+        expect(result.tier).toBe('paid');
+        expect(result.nextTier).toBe('registered');
+        expect(result.nextTierExpiresAt).toBeNull();
+      });
+      it('keeps tier and tierExpiresAt equal to the values written', async () => {
+        const result = await redeem(createVoucher({ targetTier: 'private' }), createUser({ tier: 'paid', tierExpiresAt: null }));
+        const [, tier, tierExpiresAt] = mockUpdateUserTier.mock.calls[0];
+        expect(result.tier).toBe(tier);
+        expect(result.tierExpiresAt).toBe(tierExpiresAt);
       });
     });
   });

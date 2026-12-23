@@ -18,6 +18,7 @@ const { SSMClient, GetParameterCommand } = require('@aws-sdk/client-ssm');
 const { CognitoIdentityProviderClient, AdminUpdateUserAttributesCommand } = require('@aws-sdk/client-cognito-identity-provider');
 const { generateApiKey, hashApiKey } = require('../utils/api-key');
 const { putUserRecord } = require('../models/user');
+const TierCommon = require('../utils/tier-common');
 
 const ssmClient = new SSMClient({});
 const cognitoClient = new CognitoIdentityProviderClient({});
@@ -175,7 +176,8 @@ function determineTier(domain, privateDomains) {
  * 3. Validate country from CloudFront-Viewer-Country header
  * 4. Determine tier (private or registered) based on domain
  * 5. Generate API key, compute scrypt hash
- * 6. Store user record in DynamoDB Users table
+ * 6. Store user record in DynamoDB Users table with `createdAt`, `accountCreatedAt`,
+ *    `keyExpiresAt` (key issue time + 120 days), and `ttl` (account lifetime), all from one clock reading
  * 7. Update Cognito custom:api_key and custom:tier attributes
  * 8. Return raw API key in event.response for client display
  *
@@ -247,9 +249,10 @@ async function handler(event) {
   const rawKey = generateApiKey();
   const keyHash = hashApiKey(rawKey, salt);
 
-  // >! Compute TTL: 120 days from now in Unix epoch seconds
-  const now = new Date();
-  const ttl = Math.floor(now.getTime() / 1000) + (120 * 24 * 60 * 60);
+  // >! One clock reading: createdAt, accountCreatedAt, keyExpiresAt, and ttl all derive from it.
+  // >! The key and account lifetimes come from the tier-common layer, not from local literals.
+  const nowMs = Date.now();
+  const issuedAt = new Date(nowMs).toISOString();
 
   // >! Store user record in DynamoDB Users table
   await putUserRecord({
@@ -257,8 +260,10 @@ async function handler(event) {
     email,
     tier,
     cognitoSub,
-    createdAt: now.toISOString(),
-    ttl,
+    createdAt: issuedAt,
+    accountCreatedAt: issuedAt,
+    keyExpiresAt: TierCommon.computeKeyExpiresAt(nowMs),
+    ttl: TierCommon.computeAccountTtl(nowMs),
     tierExpiresAt
   });
 

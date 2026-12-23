@@ -90,6 +90,7 @@ const {
   deleteUserRecord,
   queryByEmail,
   updateUserTier,
+  renewAccountTtl,
   getSessionRecord,
 } = require('../../models/user');
 
@@ -447,6 +448,53 @@ describe('User DAO (models/user.js)', () => {
       });
     });
   });
+  describe('renewAccountTtl() (spec 0-0-9-api-key-expiry-and-profile-updates)', () => {
+    it('sends exactly one UpdateCommand that sets only ttl, guarded by existence and the owner', async () => {
+      mockSend.mockResolvedValueOnce({});
+
+      const result = await renewAccountTtl('KEY#abc123', 'sub-123', 1800000000);
+
+      expect(result).toBeUndefined();
+      expect(mockSend).toHaveBeenCalledTimes(1);
+      expect(mockSend.mock.calls[0][0].input).toEqual({
+        TableName: 'test-users-table',
+        Key: { pk: 'KEY#abc123' },
+        UpdateExpression: 'SET #ttl = :ttl',
+        ConditionExpression: 'attribute_exists(#pk) AND #sub = :sub',
+        ExpressionAttributeNames: { '#pk': 'pk', '#ttl': 'ttl', '#sub': 'cognitoSub' },
+        ExpressionAttributeValues: { ':ttl': 1800000000, ':sub': 'sub-123' },
+        ReturnValues: 'NONE'
+      });
+    });
+
+    it('never names keyExpiresAt, createdAt, or accountCreatedAt', async () => {
+      mockSend.mockResolvedValueOnce({});
+
+      await renewAccountTtl('KEY#abc123', 'sub-123', 1800000000);
+
+      const serialized = JSON.stringify(mockSend.mock.calls[0][0].input);
+      expect(serialized).not.toContain('keyExpiresAt');
+      expect(serialized).not.toContain('createdAt');
+      expect(serialized).not.toContain('accountCreatedAt');
+    });
+
+    it('rethrows a failed condition unchanged and does not log it', async () => {
+      const conditionalFailure = new Error('The conditional request failed');
+      conditionalFailure.name = 'ConditionalCheckFailedException';
+      mockSend.mockRejectedValueOnce(conditionalFailure);
+
+      await expect(renewAccountTtl('KEY#abc123', 'sub-123', 1800000000)).rejects.toBe(conditionalFailure);
+      expect(mockDebugAndLogError).not.toHaveBeenCalled();
+    });
+
+    it('rethrows any other error unchanged', async () => {
+      const error = new Error('Throughput exceeded');
+      mockSend.mockRejectedValueOnce(error);
+
+      await expect(renewAccountTtl('KEY#abc123', 'sub-123', 1800000000)).rejects.toBe(error);
+    });
+  });
+
   describe('getSessionRecord()', () => {
 
     it('should retrieve a session record from the Sessions table', async () => {

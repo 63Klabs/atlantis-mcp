@@ -1,16 +1,24 @@
 /**
  * Property 4: Profile response structure completeness
  *
- * Validates: Requirements 5.2, 17.1
+ * Validates: Requirements 5.2, 17.1, 8.1, 8.7, 18.3
  *
  * For any valid user record (with varying tiers, tierExpiresAt values
- * including null and past/future dates, and createdAt timestamps) and
- * any session record state (present with varying remaining counts, or
- * absent), the profile response SHALL always contain exactly the fields
- * { email, tier, tierExpiresAt, createdAt, rateLimits: { limit,
- * remaining, windowResetAt, windowMinutes } } where:
+ * including null and past/future dates, createdAt timestamps, and an
+ * optional accountCreatedAt and keyExpiresAt) and any session record
+ * state (present with varying remaining counts, or absent), the profile
+ * response SHALL always contain exactly the ten fields { email, tier,
+ * tierExpiresAt, nextTier, nextTierExpiresAt, createdAt, keyExpiresAt,
+ * keyState, memberSince, rateLimits: { limit, remaining, windowResetAt,
+ * windowMinutes } } and never pk, cognitoSub, ttl, or a hash-shaped
+ * value (CP11 is in profile-response.property.test.js), where:
  * - tier equals the effective tier (falls back to registered if
  *   tierExpiresAt is in the past)
+ * - tierExpiresAt is null or an ISO 8601 UTC string after now, and
+ *   nextTier is null exactly when tierExpiresAt is null
+ * - keyExpiresAt and keyState follow the key's keyExpiresAt, or the
+ *   Legacy rule (later of createdAt + 120 days and 2027-01-31) when absent
+ * - memberSince is accountCreatedAt, else createdAt
  * - remaining equals the session record's remaining value when present,
  *   or the tier's limitPerWindow when absent
  * - limit equals the effective tier's limitPerWindow
@@ -66,9 +74,11 @@ jest.mock('../../config', () => ({
 // Mock ../../models/user
 const mockQueryByEmail = jest.fn();
 const mockGetSessionRecord = jest.fn();
+const mockRenewAccountTtl = jest.fn().mockResolvedValue();
 jest.mock('../../models/user', () => ({
   queryByEmail: mockQueryByEmail,
-  getSessionRecord: mockGetSessionRecord
+  getSessionRecord: mockGetSessionRecord,
+  renewAccountTtl: mockRenewAccountTtl
 }));
 
 // The real tier-common layer computes the window and the key (TIER_COMMON_LAYER_PATH in jest.setup.js)
@@ -109,14 +119,31 @@ const createdAtArb = fc
 /** Generate a Cognito sub (UUID-like string) */
 const cognitoSubArb = fc.uuid();
 
-/** Generate a user record with all required fields */
+const DAY_MS = 24 * 60 * 60 * 1000;
+const LEGACY_GRACE_MS = Date.UTC(2027, 0, 31);
+const TEN_FIELDS = [
+  'createdAt', 'email', 'keyExpiresAt', 'keyState', 'memberSince',
+  'nextTier', 'nextTierExpiresAt', 'rateLimits', 'tier', 'tierExpiresAt'
+];
+
+/** Generate an optional keyExpiresAt at least 2 days from now, before or after, so the clock cannot flip a case */
+const keyExpiresAtArb = fc.oneof(
+  fc.constant(undefined),
+  fc.integer({ min: 2, max: 400 }).map(days => new Date(Date.now() + days * DAY_MS).toISOString()),
+  fc.integer({ min: 2, max: 400 }).map(days => new Date(Date.now() - days * DAY_MS).toISOString())
+);
+
+/** Generate a user record with all required fields, an optional accountCreatedAt, and an optional keyExpiresAt */
 const userRecordArb = fc.record({
   email: emailArb,
   tier: tierArb,
   tierExpiresAt: tierExpiresAtArb,
   createdAt: createdAtArb,
+  accountCreatedAt: fc.option(createdAtArb, { nil: undefined }),
+  keyExpiresAt: keyExpiresAtArb,
   cognitoSub: cognitoSubArb,
-  pk: fc.hexaString({ minLength: 8, maxLength: 16 }).map(s => `KEY#${s}`)
+  // >! Hash-shaped pk (64 hex characters) so the leak check below can recognize it
+  pk: fc.hexaString({ minLength: 64, maxLength: 64 }).map(s => `KEY#${s}`)
 });
 
 /** Generate a session state: existing record or null */
@@ -189,6 +216,14 @@ describe('Property 4: Profile response structure completeness', () => {
           expect(result.tierExpiresAt === null || typeof result.tierExpiresAt === 'string').toBe(true);
           expect(typeof result.createdAt).toBe('string');
 
+          // >! Exactly the ten fields: never pk, cognitoSub, ttl, or a hash-shaped value
+          expect(Object.keys(result).sort()).toEqual(TEN_FIELDS);
+          expect(Object.keys(result.rateLimits).sort()).toEqual(['limit', 'remaining', 'windowMinutes', 'windowResetAt']);
+          const serialized = JSON.stringify(result);
+          expect(serialized).not.toMatch(/[0-9a-f]{64}/i);
+          expect(serialized).not.toContain(userRecord.pk);
+          expect(serialized).not.toContain(userRecord.cognitoSub);
+
           // >! Verify rateLimits object exists with all required fields
           expect(result.rateLimits).toBeDefined();
           expect(typeof result.rateLimits).toBe('object');
@@ -214,6 +249,56 @@ describe('Property 4: Profile response structure completeness', () => {
           const expected = expectedEffectiveTier(userRecord.tier, userRecord.tierExpiresAt);
 
           expect(result.tier).toBe(expected);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  it('tierExpiresAt and nextTier follow the tier timeline: null together, or a future ISO date and a next tier', () => {
+    return fc.assert(
+      fc.asyncProperty(
+        userRecordArb,
+        sessionStateArb,
+        async (userRecord, sessionState) => {
+          configureMocks(userRecord, sessionState);
+
+          const result = await getProfile(userRecord.email, userRecord.cognitoSub);
+          const stillActive = userRecord.tierExpiresAt && new Date(userRecord.tierExpiresAt) > new Date();
+
+          if (stillActive) {
+            // >! Normalized to ISO 8601 UTC with milliseconds, then the tier that applies afterwards
+            expect(result.tierExpiresAt).toBe(new Date(userRecord.tierExpiresAt).toISOString());
+            expect(result.nextTier).toBe('registered');
+            expect(result.nextTierExpiresAt).toBeNull();
+          } else {
+            expect(result.tierExpiresAt).toBeNull();
+            expect(result.nextTier).toBeNull();
+            expect(result.nextTierExpiresAt).toBeNull();
+          }
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  it('keyExpiresAt and keyState follow keyExpiresAt, or the Legacy rule when it is absent; memberSince is accountCreatedAt, else createdAt', () => {
+    return fc.assert(
+      fc.asyncProperty(
+        userRecordArb,
+        sessionStateArb,
+        async (userRecord, sessionState) => {
+          configureMocks(userRecord, sessionState);
+
+          const result = await getProfile(userRecord.email, userRecord.cognitoSub);
+
+          const expectedExpiryMs = userRecord.keyExpiresAt === undefined
+            ? Math.max(new Date(userRecord.createdAt).getTime() + 120 * DAY_MS, LEGACY_GRACE_MS)
+            : new Date(userRecord.keyExpiresAt).getTime();
+          expect(result.keyExpiresAt).toBe(new Date(expectedExpiryMs).toISOString());
+          expect(result.keyState).toBe(expectedExpiryMs <= Date.now() ? 'expired' : 'active');
+          expect(result.createdAt).toBe(userRecord.createdAt);
+          expect(result.memberSince).toBe(userRecord.accountCreatedAt ?? userRecord.createdAt);
         }
       ),
       { numRuns: 100 }
