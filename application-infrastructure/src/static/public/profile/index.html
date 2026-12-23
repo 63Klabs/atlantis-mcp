@@ -82,7 +82,7 @@
           <dt id="key-expires-label" class="hidden">Expires</dt>
           <dd id="key-expires" class="hidden">—</dd>
         </dl>
-        <div id="key-expiry-notice" class="alert alert-warning" role="status" aria-live="polite"></div>
+        <div id="key-expiry-notice" class="alert alert-warning hidden" role="status" aria-live="polite"></div>
         <div id="regen-error" class="alert alert-error" role="alert" aria-live="polite"></div>
         <div id="regen-success" class="alert alert-success" role="alert" aria-live="polite"></div>
         <div id="new-key-display" class="api-key-display hidden" role="region" aria-label="New API key">
@@ -381,9 +381,13 @@
     }
 
     noticeEl.textContent = text;
+    // `.alert-warning` sets `display: block`, so `visible` alone cannot hide
+    // the empty notice; `hidden` (`display: none !important`) does.
     if (text) {
+      noticeEl.classList.remove('hidden');
       noticeEl.classList.add('visible');
     } else {
+      noticeEl.classList.add('hidden');
       noticeEl.classList.remove('visible');
     }
   }

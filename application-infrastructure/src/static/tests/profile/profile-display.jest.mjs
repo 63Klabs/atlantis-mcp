@@ -1,5 +1,6 @@
 /** @jest-environment jsdom */
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
+import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { loadPage, setupCognitoMock, executePageScripts } from '../helpers/load-page.mjs';
 
@@ -18,6 +19,7 @@ import { loadPage, setupCognitoMock, executePageScripts } from '../helpers/load-
  */
 
 const HTML_PATH = resolve(import.meta.dirname, '../../public/profile/index.html');
+const CSS_PATH = resolve(import.meta.dirname, '../../public/css/index.css');
 
 /** Fixed "now" for every test: 2026-06-15T12:00:00Z. */
 const NOW_MS = Date.UTC(2026, 5, 15, 12, 0, 0);
@@ -204,6 +206,7 @@ describe('Profile page: key dates (Requirement 10)', () => {
     expect(el('key-expires').textContent).toBe(dateText(body.keyExpiresAt));
     expect(el('key-expiry-notice').textContent).toBe('');
     expect(el('key-expiry-notice').classList.contains('visible')).toBe(false);
+    expect(isHidden('key-expiry-notice')).toBe(true);
   });
 
   it('shows the soon notice with the date when the key expires in exactly 14 days', async () => {
@@ -212,6 +215,7 @@ describe('Profile page: key dates (Requirement 10)', () => {
 
     const notice = el('key-expiry-notice');
     expect(notice.classList.contains('visible')).toBe(true);
+    expect(notice.classList.contains('hidden')).toBe(false);
     expect(notice.textContent).toContain('Your API key expires on ' + dateText(body.keyExpiresAt));
     expect(notice.textContent).toContain('Regenerate API Key');
   });
@@ -221,6 +225,7 @@ describe('Profile page: key dates (Requirement 10)', () => {
 
     expect(el('key-expiry-notice').textContent).toBe('');
     expect(el('key-expiry-notice').classList.contains('visible')).toBe(false);
+    expect(isHidden('key-expiry-notice')).toBe(true);
   });
 
   it('shows the expired notice with the date for an expired key', async () => {
@@ -229,6 +234,7 @@ describe('Profile page: key dates (Requirement 10)', () => {
 
     const notice = el('key-expiry-notice');
     expect(notice.classList.contains('visible')).toBe(true);
+    expect(notice.classList.contains('hidden')).toBe(false);
     expect(notice.textContent).toContain('Your API key expired on ' + dateText(body.keyExpiresAt));
     expect(el('key-expires').textContent).toBe(dateText(body.keyExpiresAt));
   });
@@ -238,6 +244,7 @@ describe('Profile page: key dates (Requirement 10)', () => {
 
     const notice = el('key-expiry-notice');
     expect(notice.classList.contains('visible')).toBe(true);
+    expect(notice.classList.contains('hidden')).toBe(false);
     expect(notice.textContent).toContain('Your API key has expired.');
     expect(notice.textContent).not.toContain('Invalid Date');
     expect(isHidden('key-expires')).toBe(true);
@@ -251,6 +258,7 @@ describe('Profile page: key dates (Requirement 10)', () => {
 
     const notice = el('key-expiry-notice');
     expect(notice.classList.contains('visible')).toBe(true);
+    expect(notice.classList.contains('hidden')).toBe(false);
     expect(notice.textContent).toContain('Your API key has expired.');
     expect(isHidden('key-expires')).toBe(true);
     expect(isHidden('key-expires-label')).toBe(true);
@@ -285,6 +293,7 @@ describe('Profile page: JWT fallback (Requirement 10.6)', () => {
     }
     expect(el('key-expiry-notice').textContent).toBe('');
     expect(el('key-expiry-notice').classList.contains('visible')).toBe(false);
+    expect(isHidden('key-expiry-notice')).toBe(true);
   });
 
   it('hides the key rows and member since when the profile request fails on the network', async () => {
@@ -445,6 +454,7 @@ describe('Profile page: key regeneration (Requirement 10.5)', () => {
     };
     await mountProfile({ profile: first, regenerate: regenerated });
     expect(el('key-expiry-notice').classList.contains('visible')).toBe(true);
+    expect(isHidden('key-expiry-notice')).toBe(false);
 
     el('regen-btn').click();
     await flush();
@@ -454,6 +464,7 @@ describe('Profile page: key regeneration (Requirement 10.5)', () => {
     expect(el('key-expires').textContent).toBe(dateText(regenerated.keyExpiresAt));
     expect(el('key-expiry-notice').textContent).toBe('');
     expect(el('key-expiry-notice').classList.contains('visible')).toBe(false);
+    expect(isHidden('key-expiry-notice')).toBe(true);
   });
 
   it('clears the expired notice after regeneration', async () => {
@@ -463,11 +474,62 @@ describe('Profile page: key regeneration (Requirement 10.5)', () => {
       regenerate: { apiKey: 'test-only-key-value', createdAt: isoFromNow(0), keyExpiresAt: isoFromNow(120 * DAY_MS) }
     });
     expect(el('key-expiry-notice').textContent).toContain('expired on');
+    expect(isHidden('key-expiry-notice')).toBe(false);
 
     el('regen-btn').click();
     await flush();
 
     expect(el('key-expiry-notice').textContent).toBe('');
+    expect(isHidden('key-expiry-notice')).toBe(true);
+  });
+});
+
+describe('Profile page: empty key expiry notice is not shown (Requirement 10, task 14)', () => {
+  /**
+   * Add the site stylesheet to the jsdom document so `getComputedStyle` applies the real cascade.
+   *
+   * @returns {HTMLStyleElement} The style element, removed by the caller
+   */
+  function addSiteStylesheet() {
+    const style = document.createElement('style');
+    style.textContent = readFileSync(CSS_PATH, 'utf8');
+    document.head.appendChild(style);
+    return style;
+  }
+
+  let style = null;
+
+  afterEach(() => {
+    if (style) {
+      style.remove();
+      style = null;
+    }
+  });
+
+  it('has the hidden class in the markup before any key state is known', () => {
+    const doc = new DOMParser().parseFromString(loadPage(HTML_PATH), 'text/html');
+    const notice = doc.getElementById('key-expiry-notice');
+    expect(notice.classList.contains('hidden')).toBe(true);
+    expect(notice.textContent).toBe('');
+  });
+
+  it('computes display none for the empty notice and not none for a filled one with index.css', async () => {
+    style = addSiteStylesheet();
+    await mountProfile({ profile: profileBody() });
+
+    const notice = el('key-expiry-notice');
+    expect(notice.textContent).toBe('');
+    expect(window.getComputedStyle(notice).display).toBe('none');
+
+    // Control: without `hidden`, `.alert-warning` shows the empty box (the cause of the defect).
+    notice.classList.remove('hidden');
+    expect(window.getComputedStyle(notice).display).toBe('block');
+    document.body.innerHTML = '';
+
+    await mountProfile({ profile: profileBody({ keyExpiresAt: isoFromNow(3 * DAY_MS) }) });
+    const filled = el('key-expiry-notice');
+    expect(filled.textContent).toContain('Your API key expires on');
+    expect(window.getComputedStyle(filled).display).not.toBe('none');
   });
 });
 

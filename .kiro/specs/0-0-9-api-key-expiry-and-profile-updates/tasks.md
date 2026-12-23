@@ -358,6 +358,14 @@ Before and after each run, count Jest processes (`ps aux | grep -E "jest|node.*t
     - Report to the Owner that `test` is ready for `MANUAL.md`
     - _Requirements: 19.5, 19.6_
 
+- [-] 14. Fix: the empty key expiry notice is visible on the profile page (found by the Owner on `test`)
+  - Cause: in `STATIC/public/css/index.css`, `.alert-warning { display: block; }` comes after `.alert { display: none; }` with the same specificity, so a warning alert shows even without the `visible` class. `#key-expiry-notice` (Design 4.1) uses `alert alert-warning` and `updateKeyNotice` only toggles `visible`, so the empty box shows when there is no notice
+  - Fix in `STATIC/public/profile/index.html` only: give `#key-expiry-notice` the `hidden` class in the markup, and in `updateKeyNotice` add `hidden` when the text is empty and remove it when there is text (keep toggling `visible`). Do not change `index.css`: the permanent warning alerts (the `<noscript>` notes and the password note) rely on `.alert-warning` showing without `visible`
+  - Check the other new elements of Design 4.1 and 5.1 (`login/index.html` new-password step, `forgot-password/index.html` `#admin-reset-info`) for the same problem: any `alert-warning` or other always-shown alert that can be empty. Fix only the ones that can show empty
+  - Tests in `STATIC/tests/profile/profile-display.jest.mjs`: the notice has `hidden` (and no text) for an active key more than 14 days from expiry and after regeneration, and loses `hidden` for the soon, expired, and malformed cases. Add one test that loads `STATIC/public/css/index.css` into the jsdom document and checks with `getComputedStyle` that the empty notice is `display: none` and a filled one is not; if jsdom cannot compute the cascade, record that and rely on the class assertions
+  - Run the static package (`ad local gate application-infrastructure/src/static TEST`), add the fix to "Deviations" in `VERIFICATION.md`, and commit the page, the test, `tasks.md`, and `VERIFICATION.md` on local `dev` through the commit scan. Do not push
+  - _Requirements: 11.1 to 11.5, 18.4_
+
 ## Owner tasks
 
 These are outside the agents' authority (W1). The agent copies them into the Record in task 9.3.
@@ -413,7 +421,8 @@ These are outside the agents' authority (W1). The agent copies them into the Rec
     { "id": 36, "tasks": ["13.5"] },
     { "id": 37, "tasks": ["11"] },
     { "id": 38, "tasks": ["12.1"] },
-    { "id": 39, "tasks": ["12.2"] }
+    { "id": 39, "tasks": ["12.2"] },
+    { "id": 40, "tasks": ["14"] }
   ]
 }
 ```
