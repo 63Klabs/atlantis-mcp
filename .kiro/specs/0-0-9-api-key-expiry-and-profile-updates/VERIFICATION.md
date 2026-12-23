@@ -1,0 +1,114 @@
+# Verification record: 0-0-9 API key expiry and profile updates
+
+Record for [requirements.md](requirements.md) Requirement 19.6 and [design.md](design.md) (Testing Strategy, Record). It holds no key, hash, token, password, account ID, or email. Commit hashes are the short form of local commits.
+
+## Summary
+
+| Item | State |
+|------|-------|
+| Spec | `0-0-9-api-key-expiry-and-profile-updates` |
+| Starting state | Branch `dev`, HEAD `9db956f`. No modified files from outside this spec. Only this spec's `tasks.md` and `tasks.meta.json` were untracked |
+| Baseline (task 1.2, before any edit) | All five packages passed, ESLint exit 0 (counts in the Local gate table) |
+| Local gate (task 10.3) | Not yet run |
+| Manual checks M1 to M13 | Not yet run (Owner task) |
+
+### Commits so far
+
+| Hash | Content |
+|------|---------|
+| `194b533` | Layer (`key-expiry.js`, `resolveTierTimeline`) and loaders |
+| `ef38374` | Read function |
+| `9e39cde` | Auth function |
+| `2262139` | Static site |
+| `a99bc0b` | OpenAPI spec and documentation |
+
+The commits for the manual procedure (task 9.4) and for the changelog, TODO, and gate record (task 10.5) are added when made.
+
+### Existing tests changed or updated
+
+Read function (task 4.5):
+
+- `tests/property/auth-resolver.property.test.js`: mocked records carry an active `keyExpiresAt`.
+- `tests/property/ttl-refresh.property.test.js`: active `keyExpiresAt`, `nowMs` passed, exact `ttl` expectation.
+- `tests/property/key-regeneration.property.test.js`: `keyExpiresAt` built with `computeKeyExpiresAt`.
+- `tests/property/auth-resolver-preservation.property.test.js` and `tests/property/effective-tier-delegation.property.test.js`: needed no change.
+- `tests/unit/utils/auth-resolver.test.js`: projection assertion lists nine names; records carry a fixed `keyExpiresAt`.
+- `tests/unit/architecture/users-table-access.test.js`: `READ_ATTRIBUTES` has nine names, new P7, mocks `cache-data`.
+- `tests/index.test.js`: updated for the key-expiry decision.
+
+Auth function (tasks 5.6 and 5.7):
+
+- `profile-service.test.js`: "`tierExpiresAt` in the past" now expects `null` and `nextTier` `null`.
+- `voucher-redeem-service.test.js`: five-key response; `ttl` computed with `computeAccountTtl`.
+- `key-regenerate-response.property.test.js`: field set is `['apiKey', 'createdAt', 'keyExpiresAt', 'message']`.
+- `profile-response.property.test.js` and `profile-response-structure.property.test.js`: the response has ten fields.
+- `voucher-redeem-response.property.test.js`: five-field response.
+
+## Local gate
+
+Baseline counts come from task 1.2 (before any edit). The "After" columns and the tested commit are filled in task 10.3. Commands and timeouts are in design.md, Testing Strategy, Local gate.
+
+| Package | Baseline suites | Baseline tests | Baseline ESLint | After: `Test Suites:` | After: `Tests:` | After: ESLint | Commit tested |
+|---------|-----------------|----------------|-----------------|-----------------------|-----------------|---------------|---------------|
+| `src/lambda/layers/tier-common` | 5 | 277 | exit 0 | | | | |
+| `src/lambda/read-function` | 203 | 2441 (1 snapshot) | exit 0 | | | | |
+| `src/lambda/auth-function` | 46 | 559 | exit 0 | | | | |
+| `src/lambda/cleanup-function` | 2 | 18 | exit 0 | | | | |
+| `src/static` | 15 | 312 | exit 0 | | | | |
+
+| Check | Result |
+|-------|--------|
+| Jest processes before and after each run | |
+| `cmp` of the two `tier-common-loader.js` copies | |
+
+## Manual checks
+
+Outcome is `pass` or `fail`, from `MANUAL-RESULTS.md`. For a failure, the follow-up the Owner chose. Filled in task 12.1.
+
+| # | Check | Outcome | Follow-up (failures only) |
+|---|-------|---------|---------------------------|
+| M1 | A valid key keeps its tier right after the deploy (IAM ordering) | | |
+| M2 | `X-MCP-Key-Expires` on a 200 and on a 429 | | |
+| M3 | An expired key is refused and `ttl` is unchanged | | |
+| M4 | A legacy item works until the Grace date | | |
+| M5 | Profile page: key dates, notices, and the upgrade section | | |
+| M6 | Regenerating after expiry | | |
+| M7 | Voucher redemption leaves the key expiry alone | | |
+| M8 | Administrator-set temporary password | | |
+| M9 | Administrator reset | | |
+| M10 | R2: is `custom:tier` in the ID token? | | |
+| M11 | R3: `AuthSessionValidity` | | |
+| M12 | Profile sign-in renews `ttl` | | |
+| M13 | Cleanup: delete the test users and their records | | |
+
+| Open question | Answer |
+|---------------|--------|
+| R2 (M10): `custom:tier` present in the ID token | |
+| R3 (M11): `AuthSessionValidity` value | |
+
+## Deviations
+
+1. **Results layout.** `MANUAL.md` uses the `manual-cli-tests` skill's `.manual-results/` and `MANUAL-RESULTS.md` in place of the design's `results/`.
+2. **`check` helper.** It takes a description argument.
+3. **Read-prompt blocks.** Each block ends with the question, so M6 to M9 are split into several blocks.
+4. **"Then:" lines for a voucher over `paid`.** They are checked in M7, not M5.
+5. **M2 burst.** It uses test user A's rate-limit window, so M4 accepts 200 or 429.
+6. **Test users.** Two: A for M1 to M7 and M12, B for M8 and M9.
+7. **Tools.** GNU `date` and `curl -K -` are required. M4 skips with a NOTE after the Grace date.
+8. **M10 and M11.** They record NOTE outcomes. The API client allows only SRP, and profile, regenerate, and redeem need a browser token.
+9. **Task 5.5, `recordProfileSignIn`.** `TierCommon.renewAccountTtl` is called inside the `try` (the design has it outside), so the function never throws.
+10. **Task 6.3.** `#admin-reset-info` is after the `<noscript>` note in `#request-step`, because an existing SDK-gate test requires the `<noscript>` directly after `#reset-error`.
+11. **Task 8.2.** `PRIVACY.md` keeps the first three sentences of the paragraph. Only the 180-day sentences are replaced.
+12. **Task 8.4.** It also edited `docs/admin-ops/voucher-management.md` and `docs/developer/post-deploy-verification.md`, which held stale lifetime statements.
+13. **OpenAPI `ProfileResponse`.** All ten fields are listed as required, and `nextTier` is nullable without `null` in the enum.
+
+## Owner tasks
+
+These are outside the agents' authority (W1). None is done.
+
+- [ ] Push `dev` and promote it to `test`; wait for the pipeline to finish. Reason: agents never push, merge, or deploy (W1, Requirement 22.4).
+- [ ] Create `.env.sh` from `env.sh.example` and run `MANUAL.md` on `test`, starting with M1 right after the deploy. Reason: the checks need a deployed stack, AWS credentials, and a browser sign-in. M1 must run first to catch the IAM ordering problem on the Read function's Users table permission.
+- [ ] Report the run to an agent so it can do task 12, and choose a follow-up for any failed check. Reason: the Record needs the outcomes, and only the Owner decides what to do about a failure.
+- [ ] Replace `Mcp_PostDeployTestVerifyApiKey` on each stage before its key expires (a legacy key expires on the later of its creation + 120 days and `2027-01-31`), with the steps in `docs/admin-ops/post-deploy-verification.md`. Reason: it is an SSM SecureString per stage that holds a real key, and agents make no AWS calls.
+- [ ] Before release: date the CHANGELOG heading and run the prepare-release skill, which now checks that the Grace date is at least 30 days after the release date. Reason: release dates and release preparation belong to the Owner.
+- [ ] Promote to `beta` and `main`, and tell users with existing keys about the Grace date. Reason: promotion is a deployment decision, and notifying users is outside the repository.
