@@ -15,13 +15,19 @@
  *      each on the Users table ARN only, with the leading-key and attribute
  *      conditions of the design, and no other action.
  *
- * The test only reads template.yml. It needs no network or AWS access and
- * spawns no process.
+ * The test only reads template.yml (P7 also loads auth-resolver with cache-data mocked). It needs
+ * no network or AWS access and spawns no process.
  *
  * Spec: .kiro/specs/0-0-7-lapsed-tier-downgrade/
  *   design.md section 5 (layer), section 10 (IAM), section 11 (this file's row)
  * Requirements: 15.9 (this test); 6.4, 6.5, 6.8 (layer wiring);
  *   13.1, 13.2, 13.3, 13.4 (narrowed statements)
+ *
+ * Spec: .kiro/specs/0-0-9-api-key-expiry-and-profile-updates/
+ *   design.md section 2.1 and 2.3, Testing Strategy (Read function), CP10
+ * Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 18.2 (UsersTableAuthRead gains keyExpiresAt and
+ *   createdAt; P3 lists nine attributes; P7 compares the template list with the Read function's
+ *   projection; UsersTableAuthUpdate is unchanged, checked by P4)
  *
  * What design.md section 11 says about this file: it parses the template with
  * the CloudFormation-tag schema from openapi-integration-targets.test.js
@@ -44,6 +50,8 @@
  *   P4  UsersTableAuthUpdate: UpdateItem only, on UsersTable.Arn, with its conditions
  *   P5  No Users table statement grants another action or a wildcard resource
  *   P6  No other statement in the role grants a DynamoDB action on a wildcard resource
+ *   P7  The UsersTableAuthRead attribute list, the projection constant, and the GetItem
+ *       projection of resolveAuth are the same set (CP10)
  *
  * @module tests/unit/architecture/users-table-access
  */
@@ -54,6 +62,19 @@ const { describe, it, expect, beforeAll } = require('@jest/globals');
 const fs = require('fs');
 const path = require('path');
 const yaml = require('js-yaml');
+
+// >! P7 loads the real auth-resolver for its projection list. Only the cache-data classes it
+// >! constructs or calls are replaced, so no AWS call and no SSM read can happen.
+jest.mock('@63klabs/cache-data', () => ({
+  tools: {
+    DebugAndLog: { error: jest.fn(), warn: jest.fn(), debug: jest.fn(), log: jest.fn(), info: jest.fn() },
+    AWS: { dynamo: { get: jest.fn(), update: jest.fn() } },
+    CachedSsmParameter: jest.fn().mockImplementation(() => ({ getValue: jest.fn() }))
+  }
+}));
+
+const { resolveAuth, TestHarness } = require('../../../utils/auth-resolver');
+const { tools: { AWS } } = require('@63klabs/cache-data');
 
 // application-infrastructure/ is six levels above this file:
 // architecture -> unit -> tests -> read-function -> lambda -> src -> application-infrastructure
@@ -74,9 +95,11 @@ const USERS_TABLE_SIDS = Object.freeze([READ_SID, UPDATE_SID]);
 // design.md section 10: the Users table ARN, as the parser renders !GetAtt
 const USERS_TABLE_ARN = Object.freeze({ '!GetAtt': 'UsersTable.Arn' });
 
-// requirements.md 13.3 and 13.4 / design.md section 10
+// requirements.md 13.3 and 13.4 / design.md section 10; keyExpiresAt and createdAt are added by
+// spec 0-0-9-api-key-expiry-and-profile-updates (requirements.md 4.1 and 4.2)
 const READ_ATTRIBUTES = Object.freeze([
-  'pk', 'tier', 'tierExpiresAt', 'ttl', 'cognitoSub', 'fallbackTier', 'fallbackExpiresAt'
+  'pk', 'tier', 'tierExpiresAt', 'ttl', 'cognitoSub', 'fallbackTier', 'fallbackExpiresAt',
+  'keyExpiresAt', 'createdAt'
 ]);
 const UPDATE_ATTRIBUTES = Object.freeze([
   'pk', 'tier', 'tierExpiresAt', 'ttl', 'fallbackTier', 'fallbackExpiresAt'
@@ -324,7 +347,7 @@ describe('Architecture: Users table access and tier-common layer', () => {
       expect(sids).toEqual([READ_SID, UPDATE_SID]);
     });
 
-    it('P3: UsersTableAuthRead allows GetItem on user records and the seven auth attributes only', () => {
+    it('P3: UsersTableAuthRead allows GetItem on user records and the nine auth attributes only', () => {
       const statement = requireStatement(statements, READ_SID);
 
       expectUsersTableShape(statement, 'dynamodb:GetItem');
@@ -370,6 +393,28 @@ describe('Architecture: Users table access and tier-common layer', () => {
         .map(s => s.Sid);
 
       expect(offenders).toEqual([]);
+    });
+
+    it('P7: the template list, USERS_READ_ATTRIBUTES, and the GetItem projection are the same nine names (CP10)', async () => {
+      const { USERS_READ_ATTRIBUTES, apiKeyHashSalt } = TestHarness.getInternals();
+      const templateList = requireStatement(statements, READ_SID)
+        .Condition['ForAllValues:StringEquals']['dynamodb:Attributes'];
+
+      // >! Capture the GetItem the resolver really sends, so the projection and its
+      // >! ExpressionAttributeNames are checked as sent, not only as declared
+      apiKeyHashSalt.getValue.mockResolvedValue('architecture-test-salt');
+      AWS.dynamo.get.mockResolvedValue({ Item: null });
+      await resolveAuth({ headers: { authorization: 'Bearer atl_architecturetestkey0000' } }, '10.0.0.1');
+      expect(AWS.dynamo.get).toHaveBeenCalledTimes(1);
+      const call = AWS.dynamo.get.mock.calls[0][0];
+
+      expect(USERS_READ_ATTRIBUTES).toHaveLength(9);
+      expect(new Set(USERS_READ_ATTRIBUTES).size).toBe(9);
+      expect(sorted(templateList)).toEqual(sorted(USERS_READ_ATTRIBUTES));
+      expect(sorted(Object.values(call.ExpressionAttributeNames))).toEqual(sorted(USERS_READ_ATTRIBUTES));
+      // Every placeholder in the projection is defined, and every defined placeholder is projected
+      const projected = call.ProjectionExpression.split(',').map(part => part.trim());
+      expect(sorted(projected)).toEqual(sorted(Object.keys(call.ExpressionAttributeNames)));
     });
   });
 });

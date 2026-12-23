@@ -302,6 +302,8 @@ describe('Property 7: Authenticated identity uses cognitoSub', () => {
               tier,
               cognitoSub,
               tierExpiresAt: null,
+              // >! An active key needs keyExpiresAt; without it the Legacy rule applies
+              keyExpiresAt: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(),
               ttl: Math.floor(Date.now() / 1000) + 120 * 24 * 60 * 60
             }
           });

@@ -8,6 +8,10 @@
  * expired tier, TTL refresh trigger, TTL no-refresh.
  *
  * Requirements: 5.1–5.6, 18.1–18.4
+ *
+ * Spec 0-0-9-api-key-expiry-and-profile-updates (Requirements 3, 4, 18.2): the nine-name
+ * projection, active / expired / malformed / Legacy keys, `keyExpiresAt` on the result, no write
+ * and no tier resolution for a refused key, and the two refusal log lines.
  */
 
 'use strict';
@@ -37,6 +41,7 @@ jest.mock('@63klabs/cache-data', () => ({
 const { resolveAuth, TestHarness } = require('../../../utils/auth-resolver');
 const { apiKeyHashSalt } = TestHarness.getInternals();
 const { tools: { AWS, DebugAndLog } } = require('@63klabs/cache-data');
+const TierCommon = require('../../../utils/tier-common');
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                           */
@@ -57,6 +62,19 @@ function createEvent(options = {}) {
       identity: { sourceIp: options.sourceIp || '192.168.1.1' }
     }
   };
+}
+
+/** Active Key expiry (ISO 8601 UTC) 100 days from load: fixed once, so repeated calls in one test agree. */
+const ACTIVE_KEY_EXPIRY = new Date(Date.now() + 100 * 24 * 60 * 60 * 1000).toISOString();
+
+/**
+ * Return an active Key expiry, so a record in a test that is not about key expiry is not refused
+ * (a record without `keyExpiresAt` falls under the Legacy rule).
+ *
+ * @returns {string} ISO 8601 UTC timestamp, 100 days after the test file loaded
+ */
+function activeKeyExpiry() {
+  return ACTIVE_KEY_EXPIRY;
 }
 
 /* ------------------------------------------------------------------ */
@@ -116,6 +134,7 @@ describe('Auth Resolver — resolveAuth()', () => {
     const farFutureTtl = Math.floor(Date.now() / 1000) + 200 * 24 * 60 * 60;
     AWS.dynamo.get.mockResolvedValue({
       Item: {
+        keyExpiresAt: activeKeyExpiry(),
         tier: 'registered',
         cognitoSub: 'sub-123',
         tierExpiresAt: null,
@@ -221,6 +240,7 @@ describe('Auth Resolver — resolveAuth()', () => {
     const farFutureTtl = Math.floor(Date.now() / 1000) + 200 * 24 * 60 * 60;
     AWS.dynamo.get.mockResolvedValue({
       Item: {
+        keyExpiresAt: activeKeyExpiry(),
         tier: 'paid',
         cognitoSub: 'sub-expired-456',
         tierExpiresAt: pastIso,
@@ -259,6 +279,7 @@ describe('Auth Resolver — resolveAuth()', () => {
     const ttlIn30Days = nowSec + 30 * 24 * 60 * 60;
     AWS.dynamo.get.mockResolvedValue({
       Item: {
+        keyExpiresAt: activeKeyExpiry(),
         tier: 'registered',
         cognitoSub: 'sub-ttl-refresh-789',
         tierExpiresAt: null,
@@ -298,6 +319,7 @@ describe('Auth Resolver — resolveAuth()', () => {
     const ttlIn100Days = nowSec + 100 * 24 * 60 * 60;
     AWS.dynamo.get.mockResolvedValue({
       Item: {
+        keyExpiresAt: activeKeyExpiry(),
         tier: 'registered',
         cognitoSub: 'sub-ttl-norefresh-101',
         tierExpiresAt: null,
@@ -331,6 +353,7 @@ describe('Auth Resolver — resolveAuth()', () => {
       const nowSec = Math.floor(Date.now() / 1000);
       AWS.dynamo.get.mockResolvedValue({
         Item: {
+          keyExpiresAt: activeKeyExpiry(),
           tier,
           cognitoSub: `sub-${tier}-renew`,
           tierExpiresAt: null,
@@ -361,6 +384,7 @@ describe('Auth Resolver — resolveAuth()', () => {
       const nowSec = Math.floor(Date.now() / 1000);
       AWS.dynamo.get.mockResolvedValue({
         Item: {
+          keyExpiresAt: activeKeyExpiry(),
           tier,
           cognitoSub: `sub-${tier}-norenew`,
           tierExpiresAt: null,
@@ -401,6 +425,7 @@ describe('Auth Resolver — resolveAuth()', () => {
       const nowSec = Math.floor(Date.now() / 1000);
       AWS.dynamo.get.mockResolvedValue({
         Item: {
+          keyExpiresAt: activeKeyExpiry(),
           tier: 'registered',
           cognitoSub: 'sub-write-outcome',
           tierExpiresAt: null,
@@ -496,7 +521,9 @@ describe('Auth Resolver — lapsed tier Downgrade and Restore', () => {
 	 */
   async function resolveRecord(item, updateImpl = () => Promise.resolve({})) {
     apiKeyHashSalt.getValue.mockResolvedValue(SALT);
-    AWS.dynamo.get.mockResolvedValue({ Item: { cognitoSub: COGNITO_SUB, ttl: farTtl(), ...item } });
+    AWS.dynamo.get.mockResolvedValue({
+      Item: { cognitoSub: COGNITO_SUB, ttl: farTtl(), keyExpiresAt: activeKeyExpiry(), ...item }
+    });
     AWS.dynamo.update.mockImplementation(updateImpl);
 
     const result = await resolveAuth(createEvent({
@@ -889,23 +916,32 @@ describe('Auth Resolver — lapsed tier Downgrade and Restore', () => {
 
   describe('GetItem projection', () => {
 
-    it('should request only the attributes auth resolution uses', async () => {
+    it('should request only the nine attributes auth resolution uses', async () => {
       await resolveRecord({ tier: 'registered', tierExpiresAt: null });
 
       expect(AWS.dynamo.get).toHaveBeenCalledTimes(1);
       const call = AWS.dynamo.get.mock.calls[0][0];
 
       expect(call.Key).toEqual({ pk: PK });
-      expect(call.ProjectionExpression).toBe('#pk, #tier, #exp, #ttl, #sub, #fbTier, #fbExp');
+      expect(call.ProjectionExpression).toBe('#a0, #a1, #a2, #a3, #a4, #a5, #a6, #a7, #a8');
       expect(call.ExpressionAttributeNames).toEqual({
-        '#pk': 'pk',
-        '#tier': 'tier',
-        '#exp': 'tierExpiresAt',
-        '#ttl': 'ttl',
-        '#sub': 'cognitoSub',
-        '#fbTier': 'fallbackTier',
-        '#fbExp': 'fallbackExpiresAt'
+        '#a0': 'pk',
+        '#a1': 'tier',
+        '#a2': 'tierExpiresAt',
+        '#a3': 'ttl',
+        '#a4': 'cognitoSub',
+        '#a5': 'fallbackTier',
+        '#a6': 'fallbackExpiresAt',
+        '#a7': 'keyExpiresAt',
+        '#a8': 'createdAt'
       });
+    });
+
+    it('should list the same nine names in USERS_READ_ATTRIBUTES, in the order of the placeholders', () => {
+      expect(TestHarness.getInternals().USERS_READ_ATTRIBUTES).toEqual([
+        'pk', 'tier', 'tierExpiresAt', 'ttl', 'cognitoSub', 'fallbackTier', 'fallbackExpiresAt',
+        'keyExpiresAt', 'createdAt'
+      ]);
     });
   });
 
@@ -1070,5 +1106,413 @@ describe('Auth Resolver — resolveAuth() without a client address', () => {
     expect(result.identity).toBeNull();
     expect(result.isAuthenticated).toBe(false);
     expect(result.degraded).toBe(true);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  Key expiry (spec 0-0-9-api-key-expiry-and-profile-updates,        */
+/*  Design 2.1)                                                       */
+/*  Requirements: 3.1-3.6, 4.1, 5.1, 18.2                             */
+/* ------------------------------------------------------------------ */
+
+describe('Auth Resolver — key expiry', () => {
+
+  const crypto = require('crypto');
+
+  const SALT = 'unit-test-salt-value';
+  const RAW_KEY = 'atl_keyexpirytestkey00000000000000';
+  const COGNITO_SUB = 'sub-key-expiry-8d2f4b6a-unique';
+  const DAY_MS = TierCommon.DAY_MS;
+  const GRACE_MS = TierCommon.LEGACY_KEY_GRACE_MS;
+
+  // >! The pk the resolver derives from RAW_KEY and SALT (same scrypt parameters as resolveAuth)
+  const KEY_HASH = crypto.scryptSync(RAW_KEY, SALT, 32, { N: 16384, r: 8, p: 1 }).toString('hex');
+  const PK = `KEY#${KEY_HASH}`;
+
+  const EXPIRED_BODY = '{"jsonrpc":"2.0","error":{"code":-32001,"message":"API key expired"}}';
+
+  /** A fixed request time well before the Grace date, so the tests do not depend on the clock. */
+  const NOW_MS = Date.UTC(2026, 11, 23, 12, 0, 0);
+  const NOW_SEC = Math.floor(NOW_MS / 1000);
+
+  /**
+	 * Resolve a request for the given stored record at a fixed request time, then flush pending promises.
+	 *
+	 * @param {Object} item - User record returned by the mocked GetItem
+	 * @param {number} [nowMs=NOW_MS] - Value returned by Date.now()
+	 * @returns {Promise<Object>} The resolveAuth result
+	 */
+  async function resolveAt(item, nowMs = NOW_MS) {
+    jest.spyOn(Date, 'now').mockReturnValue(nowMs);
+    apiKeyHashSalt.getValue.mockResolvedValue(SALT);
+    AWS.dynamo.get.mockResolvedValue({
+      Item: { pk: PK, tier: 'registered', tierExpiresAt: null, cognitoSub: COGNITO_SUB, ttl: NOW_SEC + 200 * 86400, ...item }
+    });
+    AWS.dynamo.update.mockResolvedValue({});
+
+    const result = await resolveAuth(createEvent({ headers: { authorization: `Bearer ${RAW_KEY}` } }));
+    await new Promise(setImmediate);
+    return result;
+  }
+
+  /**
+	 * Flatten every argument of every DebugAndLog call into one string.
+	 *
+	 * @returns {string} All logged text
+	 */
+  function allLoggedText() {
+    const parts = [];
+    for (const fn of ['error', 'warn', 'debug', 'log', 'info']) {
+      for (const args of DebugAndLog[fn].mock.calls) {
+        for (const arg of args) {
+          parts.push(typeof arg === 'string' ? arg : JSON.stringify(arg));
+        }
+      }
+    }
+    return parts.join('\n');
+  }
+
+  /**
+	 * Parse the JSON payload of a `NAME {json}` log line.
+	 *
+	 * @param {string} line - Log message
+	 * @param {string} name - Event name prefix
+	 * @returns {Object} Parsed payload
+	 */
+  function payloadOf(line, name) {
+    expect(line.startsWith(`${name} `)).toBe(true);
+    return JSON.parse(line.slice(name.length + 1));
+  }
+
+  beforeEach(() => {
+    apiKeyHashSalt.getValue.mockReset();
+    AWS.dynamo.get.mockReset();
+    AWS.dynamo.update.mockReset();
+    DebugAndLog.warn.mockClear();
+    DebugAndLog.debug.mockClear();
+    DebugAndLog.info.mockClear();
+    DebugAndLog.error.mockClear();
+    DebugAndLog.log.mockClear();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  /* -------------------------------------------------------------- */
+  /*  Active keys                                                   */
+  /* -------------------------------------------------------------- */
+
+  describe('active key', () => {
+
+    it('should return keyExpiresAt as the ISO 8601 UTC form of the stored Key expiry', async () => {
+      const expiresAtMs = NOW_MS + 30 * DAY_MS;
+
+      const result = await resolveAt({ keyExpiresAt: new Date(expiresAtMs).toISOString() });
+
+      expect(result.isAuthenticated).toBe(true);
+      expect(result.error).toBeUndefined();
+      expect(result.keyExpiresAt).toBe(new Date(expiresAtMs).toISOString());
+      expect(result.keyExpiresAt).toBe('2027-01-22T12:00:00.000Z');
+    });
+
+    it('should normalize a stored date-only or offset Key expiry to UTC', async () => {
+      const dateOnly = await resolveAt({ keyExpiresAt: '2027-03-01' });
+      const offset = await resolveAt({ keyExpiresAt: '2027-03-01T02:00:00+02:00' });
+
+      expect(dateOnly.keyExpiresAt).toBe('2027-03-01T00:00:00.000Z');
+      expect(offset.keyExpiresAt).toBe('2027-03-01T00:00:00.000Z');
+    });
+
+    it('should accept a key one millisecond before its expiry and refuse it at the expiry', async () => {
+      const expiresAtMs = NOW_MS + 10 * DAY_MS;
+      const item = { keyExpiresAt: new Date(expiresAtMs).toISOString() };
+
+      const justBefore = await resolveAt(item, expiresAtMs - 1);
+      const atExpiry = await resolveAt(item, expiresAtMs);
+
+      expect(justBefore.isAuthenticated).toBe(true);
+      expect(justBefore.keyExpiresAt).toBe(item.keyExpiresAt);
+      expect(atExpiry.error).toBe(true);
+      expect(atExpiry.errorResponse.statusCode).toBe(401);
+    });
+
+    it('should keep resolving the tier and the background write for an active key', async () => {
+      const result = await resolveAt({
+        tier: 'paid',
+        tierExpiresAt: new Date(NOW_MS - 30 * DAY_MS).toISOString(),
+        keyExpiresAt: new Date(NOW_MS + 30 * DAY_MS).toISOString()
+      });
+
+      expect(result.tier).toBe('registered');
+      expect(AWS.dynamo.update).toHaveBeenCalledTimes(1);
+      expect(AWS.dynamo.update.mock.calls[0][0].ExpressionAttributeValues[':toTier']).toBe('registered');
+    });
+
+    it('should leave keyExpiresAt off the public result', async () => {
+      const result = await resolveAuth(createEvent(), '10.0.0.1');
+
+      expect(result.isAuthenticated).toBe(false);
+      expect(result).not.toHaveProperty('keyExpiresAt');
+    });
+
+    it('should call resolveRecordTier once, with the same clock reading used for the key check', async () => {
+      const spy = jest.spyOn(TierCommon, 'resolveRecordTier');
+
+      await resolveAt({ keyExpiresAt: new Date(NOW_MS + 30 * DAY_MS).toISOString() });
+
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy.mock.calls[0][1]).toBe(NOW_MS);
+    });
+  });
+
+  /* -------------------------------------------------------------- */
+  /*  Expired keys                                                  */
+  /* -------------------------------------------------------------- */
+
+  describe('expired key', () => {
+
+    const expiredItem = () => ({ keyExpiresAt: new Date(NOW_MS - 1).toISOString() });
+
+    it('should return the exact 401 "API key expired" response and no keyExpiresAt', async () => {
+      const result = await resolveAt(expiredItem());
+
+      expect(result.error).toBe(true);
+      expect(result).not.toHaveProperty('keyExpiresAt');
+      expect(result.errorResponse).toEqual({
+        statusCode: 401,
+        headers: { 'Content-Type': 'application/json' },
+        body: EXPIRED_BODY
+      });
+    });
+
+    it('should make no update and not call resolveRecordTier', async () => {
+      const spy = jest.spyOn(TierCommon, 'resolveRecordTier');
+
+      await resolveAt(expiredItem());
+
+      expect(AWS.dynamo.update).not.toHaveBeenCalled();
+      expect(AWS.dynamo.put).not.toHaveBeenCalled();
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a lapsed tier (no Downgrade)', { tier: 'paid', tierExpiresAt: new Date(NOW_MS - 30 * DAY_MS).toISOString() }],
+      ['a lapsed tier with a valid fallback (no Restore)', {
+        tier: 'private',
+        tierExpiresAt: new Date(NOW_MS - 30 * DAY_MS).toISOString(),
+        fallbackTier: 'paid',
+        fallbackExpiresAt: new Date(NOW_MS + 30 * DAY_MS).toISOString()
+      }],
+      ['a ttl within 90 days (no renewal)', { ttl: NOW_SEC + 10 * 86400 }]
+    ])('should make no write for an expired key on a record with %s', async (_label, extra) => {
+      const result = await resolveAt({ ...expiredItem(), ...extra });
+
+      expect(result.error).toBe(true);
+      expect(AWS.dynamo.update).not.toHaveBeenCalled();
+    });
+
+    it('should log one API_KEY_EXPIRED line with only the legacy flag', async () => {
+      await resolveAt(expiredItem());
+
+      expect(DebugAndLog.info).toHaveBeenCalledTimes(1);
+      expect(payloadOf(DebugAndLog.info.mock.calls[0][0], 'API_KEY_EXPIRED')).toEqual({ legacy: false });
+      expect(DebugAndLog.warn).not.toHaveBeenCalled();
+    });
+
+    it('should log no pk, hash, cognitoSub, or raw key', async () => {
+      await resolveAt(expiredItem());
+
+      const text = allLoggedText();
+      expect(text).toContain('API_KEY_EXPIRED');
+      expect(text).not.toContain(PK);
+      expect(text).not.toContain(KEY_HASH);
+      expect(text).not.toContain(COGNITO_SUB);
+      expect(text).not.toContain(RAW_KEY);
+    });
+
+    it('should expose nothing from the record in the response body', async () => {
+      const result = await resolveAt({ ...expiredItem(), email: 'person@example.com' });
+
+      expect(result.errorResponse.body).not.toContain(COGNITO_SUB);
+      expect(result.errorResponse.body).not.toContain(KEY_HASH);
+      expect(result.errorResponse.body).not.toContain('person@example.com');
+    });
+  });
+
+  /* -------------------------------------------------------------- */
+  /*  Malformed keyExpiresAt                                        */
+  /* -------------------------------------------------------------- */
+
+  describe('malformed keyExpiresAt', () => {
+
+    it.each([
+      ['a number', 1767225600, 'number'],
+      ['an object', { date: '2027-01-01' }, 'object'],
+      ['an array', ['2027-01-01'], 'array'],
+      ['a boolean', true, 'boolean'],
+      ['an impossible date', '2027-02-30', 'string'],
+      ['text that is not a date', 'not-a-date', 'string']
+    ])('should refuse %s with the same 401 response, no write, and no tier resolution', async (_label, value, valueType) => {
+      const spy = jest.spyOn(TierCommon, 'resolveRecordTier');
+
+      const result = await resolveAt({ keyExpiresAt: value, ttl: NOW_SEC + 10 * 86400 });
+
+      expect(result.error).toBe(true);
+      expect(result).not.toHaveProperty('keyExpiresAt');
+      expect(result.errorResponse).toEqual({
+        statusCode: 401,
+        headers: { 'Content-Type': 'application/json' },
+        body: EXPIRED_BODY
+      });
+      expect(AWS.dynamo.update).not.toHaveBeenCalled();
+      expect(spy).not.toHaveBeenCalled();
+
+      expect(DebugAndLog.warn).toHaveBeenCalledTimes(1);
+      const payload = payloadOf(DebugAndLog.warn.mock.calls[0][0], 'KEY_EXPIRY_MALFORMED');
+      expect(Object.keys(payload).sort()).toEqual(['value', 'valueType']);
+      expect(payload.valueType).toBe(valueType);
+      expect(DebugAndLog.info).not.toHaveBeenCalled();
+    });
+
+    it('should cut the logged value to 40 characters', async () => {
+      await resolveAt({ keyExpiresAt: 'x'.repeat(200) });
+
+      const payload = payloadOf(DebugAndLog.warn.mock.calls[0][0], 'KEY_EXPIRY_MALFORMED');
+      expect(payload.value).toBe('x'.repeat(40));
+    });
+
+    it('should log no pk, hash, cognitoSub, or raw key', async () => {
+      await resolveAt({ keyExpiresAt: 'not-a-date' });
+
+      const text = allLoggedText();
+      expect(text).toContain('KEY_EXPIRY_MALFORMED');
+      expect(text).not.toContain(PK);
+      expect(text).not.toContain(KEY_HASH);
+      expect(text).not.toContain(COGNITO_SUB);
+      expect(text).not.toContain(RAW_KEY);
+    });
+
+    it('should treat a null keyExpiresAt as absent (the Legacy rule), not as malformed', async () => {
+      const result = await resolveAt({ keyExpiresAt: null, createdAt: '2026-06-01T00:00:00.000Z' });
+
+      expect(result.isAuthenticated).toBe(true);
+      expect(result.keyExpiresAt).toBe(new Date(GRACE_MS).toISOString());
+      expect(DebugAndLog.warn).not.toHaveBeenCalled();
+    });
+  });
+
+  /* -------------------------------------------------------------- */
+  /*  Legacy keys (no keyExpiresAt)                                 */
+  /* -------------------------------------------------------------- */
+
+  describe('legacy key (no keyExpiresAt)', () => {
+
+    it('should be active until the Grace date when createdAt + 120 days falls before it', async () => {
+      const item = { createdAt: '2026-06-01T00:00:00.000Z' };
+
+      const beforeGrace = await resolveAt(item, GRACE_MS - 1);
+      const atGrace = await resolveAt(item, GRACE_MS);
+
+      expect(beforeGrace.isAuthenticated).toBe(true);
+      expect(beforeGrace.keyExpiresAt).toBe('2027-01-31T00:00:00.000Z');
+      expect(atGrace.error).toBe(true);
+      expect(atGrace.errorResponse.body).toBe(EXPIRED_BODY);
+    });
+
+    it('should be active until createdAt + 120 days when that is after the Grace date', async () => {
+      const createdMs = Date.UTC(2027, 0, 15);
+      const expiresAtMs = createdMs + 120 * DAY_MS;
+      const item = { createdAt: new Date(createdMs).toISOString() };
+
+      const afterGrace = await resolveAt(item, GRACE_MS + 30 * DAY_MS);
+      const atExpiry = await resolveAt(item, expiresAtMs);
+
+      expect(afterGrace.isAuthenticated).toBe(true);
+      expect(afterGrace.keyExpiresAt).toBe(new Date(expiresAtMs).toISOString());
+      expect(atExpiry.error).toBe(true);
+    });
+
+    it.each([
+      ['no createdAt', {}],
+      ['a malformed createdAt', { createdAt: 'garbage' }],
+      ['a null createdAt', { createdAt: null }]
+    ])('should use the Grace date for a record with %s', async (_label, item) => {
+      const before = await resolveAt(item, GRACE_MS - 1);
+      const at = await resolveAt(item, GRACE_MS);
+
+      expect(before.keyExpiresAt).toBe('2027-01-31T00:00:00.000Z');
+      expect(at.error).toBe(true);
+    });
+
+    it('should log API_KEY_EXPIRED with legacy true for a Legacy refusal', async () => {
+      await resolveAt({ createdAt: '2026-06-01T00:00:00.000Z' }, GRACE_MS + DAY_MS);
+
+      expect(DebugAndLog.info).toHaveBeenCalledTimes(1);
+      expect(payloadOf(DebugAndLog.info.mock.calls[0][0], 'API_KEY_EXPIRED')).toEqual({ legacy: true });
+      expect(AWS.dynamo.update).not.toHaveBeenCalled();
+    });
+  });
+
+  /* -------------------------------------------------------------- */
+  /*  Unchanged paths and helpers                                   */
+  /* -------------------------------------------------------------- */
+
+  describe('unchanged behavior', () => {
+
+    it('should keep the "Invalid API key" response for an unknown key, distinct from the expired response', async () => {
+      jest.spyOn(Date, 'now').mockReturnValue(NOW_MS);
+      apiKeyHashSalt.getValue.mockResolvedValue(SALT);
+      AWS.dynamo.get.mockResolvedValue({ Item: null });
+
+      const result = await resolveAuth(createEvent({ headers: { authorization: `Bearer ${RAW_KEY}` } }));
+
+      expect(result.error).toBe(true);
+      expect(result).not.toHaveProperty('keyExpiresAt');
+      expect(JSON.parse(result.errorResponse.body).error.message).toBe('Invalid API key');
+    });
+
+    it('should keep the degraded public result when the Users table read fails', async () => {
+      apiKeyHashSalt.getValue.mockResolvedValue(SALT);
+      AWS.dynamo.get.mockRejectedValue(new Error('DynamoDB connection timeout'));
+
+      const result = await resolveAuth(createEvent({ headers: { authorization: `Bearer ${RAW_KEY}` } }), '10.1.2.3');
+
+      expect(result.tier).toBe('public');
+      expect(result.degraded).toBe(true);
+      expect(result).not.toHaveProperty('keyExpiresAt');
+    });
+
+    it('should return a new object from buildKeyExpiredResponse on every call', () => {
+      const { buildKeyExpiredResponse } = TestHarness.getInternals();
+
+      const first = buildKeyExpiredResponse();
+      const second = buildKeyExpiredResponse();
+
+      expect(first).toEqual(second);
+      expect(first).not.toBe(second);
+      expect(first.headers).not.toBe(second.headers);
+      expect(first.body).toBe(EXPIRED_BODY);
+    });
+
+    it('should pass the request time to the Downgrade and the renewal as nowMs', async () => {
+      const lapsed = await resolveAt({
+        tier: 'paid',
+        tierExpiresAt: new Date(NOW_MS - DAY_MS).toISOString(),
+        keyExpiresAt: new Date(NOW_MS + 30 * DAY_MS).toISOString()
+      });
+      const downgradeTtl = AWS.dynamo.update.mock.calls[0][0].ExpressionAttributeValues[':newTtl'];
+
+      AWS.dynamo.update.mockClear();
+      await resolveAt({
+        keyExpiresAt: new Date(NOW_MS + 30 * DAY_MS).toISOString(),
+        ttl: NOW_SEC + 10 * 86400
+      });
+      const renewTtl = AWS.dynamo.update.mock.calls[0][0].ExpressionAttributeValues[':newTtl'];
+
+      expect(lapsed.tier).toBe('registered');
+      expect(downgradeTtl).toBe(NOW_SEC + 120 * 86400);
+      expect(renewTtl).toBe(NOW_SEC + 120 * 86400);
+    });
   });
 });

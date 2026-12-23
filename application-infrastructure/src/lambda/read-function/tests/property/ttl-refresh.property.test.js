@@ -49,7 +49,7 @@ const hexHash64Arb = fc.stringMatching(/^[0-9a-f]{64}$/);
  * For any user record created in the Users table, the pk SHALL start
  * with KEY# followed by a 64-character hex string, and the record
  * SHALL contain non-null values for email, tier, cognitoSub, createdAt,
- * and ttl.
+ * keyExpiresAt (active), and ttl.
  */
 describe('Property 14: User record format invariant', () => {
 
@@ -62,6 +62,11 @@ describe('Property 14: User record format invariant', () => {
     createdAt: fc.integer({
       min: new Date('2020-01-01').getTime(),
       max: new Date('2030-12-31').getTime()
+    }).map(ts => new Date(ts).toISOString()),
+    // >! An active key: keyExpiresAt is in the future
+    keyExpiresAt: fc.integer({
+      min: Date.now() + 24 * 60 * 60 * 1000,
+      max: new Date('2035-12-31').getTime()
     }).map(ts => new Date(ts).toISOString()),
     ttl: fc.integer({ min: 1, max: 2147483647 })
   });
@@ -96,6 +101,10 @@ describe('Property 14: User record format invariant', () => {
 
           expect(record.createdAt).not.toBeNull();
           expect(record.createdAt).toBeDefined();
+
+          expect(record.keyExpiresAt).toBeDefined();
+          expect(Number.isNaN(Date.parse(record.keyExpiresAt))).toBe(false);
+          expect(Date.parse(record.keyExpiresAt)).toBeGreaterThan(Date.now());
 
           expect(record.ttl).not.toBeNull();
           expect(record.ttl).toBeDefined();
@@ -149,6 +158,8 @@ describe('Property 15: TTL refresh for every record without an end date', () => 
           AWS.dynamo.update.mockReset();
           AWS.dynamo.update.mockResolvedValue({});
 
+          // >! One clock reading per iteration, passed to the function under test
+          const nowMs = Date.now();
           const pk = `KEY#${hash}`;
           const record = {
             ttl,
@@ -156,7 +167,7 @@ describe('Property 15: TTL refresh for every record without an end date', () => 
             tierExpiresAt: null
           };
 
-          refreshTtl(pk, record);
+          refreshTtl(pk, record, nowMs);
 
           // >! dynamo.update should have been called
           expect(AWS.dynamo.update).toHaveBeenCalledTimes(1);
@@ -167,10 +178,8 @@ describe('Property 15: TTL refresh for every record without an end date', () => 
 
           // >! New TTL should be approximately now + 120 days
           const newTtl = callArgs.ExpressionAttributeValues[':newTtl'];
-          const expectedTtl = Math.floor(Date.now() / 1000) + ONE_TWENTY_DAYS_SEC;
-          // Allow 2 second tolerance for test execution time
-          expect(newTtl).toBeGreaterThanOrEqual(expectedTtl - 2);
-          expect(newTtl).toBeLessThanOrEqual(expectedTtl + 2);
+          const expectedTtl = Math.floor(nowMs / 1000) + ONE_TWENTY_DAYS_SEC;
+          expect(newTtl).toBe(expectedTtl);
         }
       ),
       { numRuns: 100 }
@@ -189,6 +198,8 @@ describe('Property 15: TTL refresh for every record without an end date', () => 
           AWS.dynamo.update.mockReset();
           AWS.dynamo.update.mockResolvedValue({});
 
+          // >! One clock reading per iteration, passed to the function under test
+          const nowMs = nowSec * 1000; // fixed with the ttl range so a second boundary cannot move the threshold
           const pk = `KEY#${hash}`;
           const record = {
             ttl,
@@ -196,7 +207,7 @@ describe('Property 15: TTL refresh for every record without an end date', () => 
             tierExpiresAt: null
           };
 
-          refreshTtl(pk, record);
+          refreshTtl(pk, record, nowMs);
 
           // >! dynamo.update should NOT have been called
           expect(AWS.dynamo.update).not.toHaveBeenCalled();
@@ -220,10 +231,12 @@ describe('Property 15: TTL refresh for every record without an end date', () => 
           AWS.dynamo.update.mockReset();
           AWS.dynamo.update.mockResolvedValue({});
 
+          // >! One clock reading per iteration, passed to the function under test
+          const nowMs = Date.now();
           const pk = `KEY#${hash}`;
           const record = { ttl, tier, tierExpiresAt };
 
-          refreshTtl(pk, record);
+          refreshTtl(pk, record, nowMs);
 
           // >! Exactly one write, whatever the tier
           expect(AWS.dynamo.update).toHaveBeenCalledTimes(1);
@@ -231,11 +244,10 @@ describe('Property 15: TTL refresh for every record without an end date', () => 
           const callArgs = AWS.dynamo.update.mock.calls[0][0];
           expect(callArgs.Key).toEqual({ pk });
 
-          // >! New TTL is now + 120 days (1 second tolerance)
+          // >! New TTL is now + 120 days (exact, from nowMs)
           const newTtl = callArgs.ExpressionAttributeValues[':newTtl'];
-          const expectedTtl = Math.floor(Date.now() / 1000) + ONE_TWENTY_DAYS_SEC;
-          expect(newTtl).toBeGreaterThanOrEqual(expectedTtl - 1);
-          expect(newTtl).toBeLessThanOrEqual(expectedTtl + 1);
+          const expectedTtl = Math.floor(nowMs / 1000) + ONE_TWENTY_DAYS_SEC;
+          expect(newTtl).toBe(expectedTtl);
 
           // >! The write must not recreate a deleted record
           expect(callArgs.ConditionExpression).toBe('attribute_exists(#pk)');
@@ -275,6 +287,8 @@ describe('Property 15: TTL refresh for every record without an end date', () => 
           AWS.dynamo.update.mockReset();
           AWS.dynamo.update.mockResolvedValue({});
 
+          // >! One clock reading per iteration, passed to the function under test
+          const nowMs = Date.now();
           const pk = `KEY#${hash}`;
           const record = { ttl, tier, tierExpiresAt };
 
@@ -282,7 +296,7 @@ describe('Property 15: TTL refresh for every record without an end date', () => 
           const state = TierCommon.parseTierExpiry(tierExpiresAt).state;
           expect(['active', 'malformed']).toContain(state);
 
-          refreshTtl(pk, record);
+          refreshTtl(pk, record, nowMs);
 
           // >! Exactly one write: a renewal that sets ttl only
           expect(AWS.dynamo.update).toHaveBeenCalledTimes(1);
@@ -292,9 +306,8 @@ describe('Property 15: TTL refresh for every record without an end date', () => 
           expect(callArgs.ConditionExpression).toBe('attribute_exists(#pk)');
 
           const newTtl = callArgs.ExpressionAttributeValues[':newTtl'];
-          const expectedTtl = Math.floor(Date.now() / 1000) + ONE_TWENTY_DAYS_SEC;
-          expect(newTtl).toBeGreaterThanOrEqual(expectedTtl - 1);
-          expect(newTtl).toBeLessThanOrEqual(expectedTtl + 1);
+          const expectedTtl = Math.floor(nowMs / 1000) + ONE_TWENTY_DAYS_SEC;
+          expect(newTtl).toBe(expectedTtl);
         }
       ),
       { numRuns: 100 }
@@ -350,11 +363,13 @@ describe('Property 15: TTL refresh for every record without an end date', () => 
           // >! Clear failure (not a TypeError) while maintainUserRecord does not exist yet
           expect(typeof internals.maintainUserRecord).toBe('function');
 
+          // >! One clock reading per iteration, passed to the function under test
+          const nowMs = Date.now();
           const pk = `KEY#${hash}`;
-          const resolution = TierCommon.resolveRecordTier(record);
+          const resolution = TierCommon.resolveRecordTier(record, nowMs);
           expect(resolution.state).toBe('lapsed');
 
-          internals.maintainUserRecord(pk, record, resolution);
+          internals.maintainUserRecord(pk, record, resolution, nowMs);
 
           // >! Exactly one write, and it is the Downgrade, not a renewal
           expect(AWS.dynamo.update).toHaveBeenCalledTimes(1);
@@ -370,10 +385,9 @@ describe('Property 15: TTL refresh for every record without an end date', () => 
           expect(values[':readTier']).toBe(record.tier);
           expect(values[':readExpiry']).toBe(record.tierExpiresAt);
 
-          // >! ttl is reset to now + 120 days whatever the stored ttl (1 second tolerance)
-          const expectedTtl = Math.floor(Date.now() / 1000) + ONE_TWENTY_DAYS_SEC;
-          expect(values[':newTtl']).toBeGreaterThanOrEqual(expectedTtl - 1);
-          expect(values[':newTtl']).toBeLessThanOrEqual(expectedTtl + 1);
+          // >! ttl is reset to now + 120 days whatever the stored ttl (exact, from nowMs)
+          const expectedTtl = Math.floor(nowMs / 1000) + ONE_TWENTY_DAYS_SEC;
+          expect(values[':newTtl']).toBe(expectedTtl);
         }
       ),
       { numRuns: 100 }
@@ -390,11 +404,13 @@ describe('Property 15: TTL refresh for every record without an end date', () => 
           AWS.dynamo.update.mockReset();
           AWS.dynamo.update.mockResolvedValue({});
 
+          // >! One clock reading per iteration, passed to the function under test
+          const nowMs = Date.now();
           const pk = `KEY#${hash}`;
           // >! No ttl property at all
           const record = { tier, tierExpiresAt };
 
-          refreshTtl(pk, record);
+          refreshTtl(pk, record, nowMs);
 
           expect(AWS.dynamo.update).not.toHaveBeenCalled();
         }

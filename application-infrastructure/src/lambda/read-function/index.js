@@ -56,6 +56,8 @@ Config.init(); // >! we will await completion in the handler
  *    - Checks rate limits using Config.settings().rateLimits
  *    - Returns 429 Too Many Requests if limit exceeded
  *    - Adds rate limit headers to the Response
+ *    - For a valid, active API key, adds X-MCP-Key-Expires (ISO 8601 UTC) to
+ *      both the 429 and the routed responses
  *
  * 4. Request Processing:
  *    - Delegates to Routes.process() for tool routing
@@ -104,6 +106,7 @@ Config.init(); // >! we will await completion in the handler
  * //     'X-RateLimit-Remaining': '99',
  * //     'X-RateLimit-Reset': '1234567890',
  * //     'X-MCP-Version': '1.0',
+ * //     'X-MCP-Key-Expires': '2027-04-21T14:03:00.000Z', // only for a valid, active API key
  * //     ...
  * //   },
  * //   body: '{"templates": [...]}'
@@ -158,6 +161,10 @@ exports.handler = async (event, context) => {
       return authInfo.errorResponse;
     }
 
+    // >! Tell the holder of a valid key when it stops working. Only an active key gets the header;
+    // >! no key, an unknown key, and a refused key never reach this line with keyExpiresAt set.
+    const keyHeaders = authInfo.keyExpiresAt ? { 'X-MCP-Key-Expires': authInfo.keyExpiresAt } : {};
+
     // >! Check rate limit before processing request
     // >! Rate limit tier and identity determined by auth resolution
     // >! Returns 429 if limit exceeded with Retry-After header
@@ -170,14 +177,19 @@ exports.handler = async (event, context) => {
       }
       // >! Return 429 Too Many Requests with rate limit headers
       // >! Include Retry-After header indicating when to retry
+      // >! The 429 response is built outside the shared Response, so the key header is added here too
       return RateLimiter.createRateLimitResponse(
-        rateLimitCheck.headers,
+        { ...rateLimitCheck.headers, ...keyHeaders },
         rateLimitCheck.retryAfter
       );
     }
 
     // >! Add rate-limit and MCP headers to the Response before routing
     for (const [name, value] of Object.entries(rateLimitCheck.headers)) {
+      response.addHeader(name, value);
+    }
+    // >! Key expiry header (valid key only); no CORS change, same exposure as X-RateLimit-*
+    for (const [name, value] of Object.entries(keyHeaders)) {
       response.addHeader(name, value);
     }
     response.addHeader('X-MCP-Version', '1.0');

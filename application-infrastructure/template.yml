@@ -2104,6 +2104,8 @@ Resources:
                 - cognitoSub
                 - fallbackTier
                 - fallbackExpiresAt
+                - keyExpiresAt
+                - createdAt
               StringEqualsIfExists:
                 dynamodb:Select: SPECIFIC_ATTRIBUTES
           # >! The Read Function writes only ttl (renewal) and tier, tierExpiresAt, ttl and the two

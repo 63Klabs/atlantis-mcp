@@ -3,6 +3,7 @@
 
 const fc = require('fast-check');
 const { generateApiKey, hashApiKey } = require('../../../auth-function/utils/api-key');
+const TierCommon = require('../../utils/tier-common');
 
 /**
  * Validates: Requirements 8.3
@@ -11,7 +12,7 @@ const { generateApiKey, hashApiKey } = require('../../../auth-function/utils/api
  *
  * For any key regeneration operation, the new Users table record SHALL
  * preserve the original user's email, tier, cognitoSub, and tierExpiresAt
- * values. Only the pk (key hash) and createdAt SHALL differ.
+ * values. Only the pk (key hash), createdAt, and keyExpiresAt SHALL differ.
  */
 
 /** Arbitrary tier generator matching the three stored tiers */
@@ -45,6 +46,7 @@ const TEST_SALT = 'test-property-salt-key-regeneration';
  * @returns {{oldRecord: Object, newRecord: Object}} Old and new records
  */
 function simulateKeyRegeneration(original) {
+  const nowMs = Date.now();
   // >! Original key and record
   const oldRawKey = generateApiKey();
   const oldHash = hashApiKey(oldRawKey, TEST_SALT);
@@ -54,7 +56,9 @@ function simulateKeyRegeneration(original) {
     tier: original.tier,
     cognitoSub: original.cognitoSub,
     tierExpiresAt: original.tierExpiresAt,
-    createdAt: new Date(Date.now() - 86400000).toISOString(),
+    createdAt: new Date(nowMs - 86400000).toISOString(),
+    // >! An active key: issued one day ago, expires KEY_LIFETIME_DAYS after issue
+    keyExpiresAt: TierCommon.computeKeyExpiresAt(nowMs - 86400000),
     ttl: Math.floor(Date.now() / 1000) + (120 * 24 * 60 * 60)
   };
 
@@ -67,7 +71,9 @@ function simulateKeyRegeneration(original) {
     tier: oldRecord.tier,
     cognitoSub: oldRecord.cognitoSub,
     tierExpiresAt: oldRecord.tierExpiresAt,
-    createdAt: new Date().toISOString(),
+    createdAt: new Date(nowMs).toISOString(),
+    // >! The new key has its own full lifetime, counted from the regeneration
+    keyExpiresAt: TierCommon.computeKeyExpiresAt(nowMs),
     ttl: Math.floor(Date.now() / 1000) + (120 * 24 * 60 * 60)
   };
 
@@ -118,6 +124,10 @@ describe('Property 10: Key regeneration preserves user fields', () => {
           // Both should be valid ISO strings
           expect(new Date(newRecord.createdAt).toISOString()).toBe(newRecord.createdAt);
           expect(new Date(oldRecord.createdAt).toISOString()).toBe(oldRecord.createdAt);
+          // Both keys are active, and the new key expires later than the old one
+          expect(TierCommon.resolveKeyExpiry(oldRecord, Date.now()).state).toBe(TierCommon.KEY_STATE.ACTIVE);
+          expect(TierCommon.resolveKeyExpiry(newRecord, Date.now()).state).toBe(TierCommon.KEY_STATE.ACTIVE);
+          expect(Date.parse(newRecord.keyExpiresAt)).toBeGreaterThan(Date.parse(oldRecord.keyExpiresAt));
         }
       ),
       { numRuns: 100 }
