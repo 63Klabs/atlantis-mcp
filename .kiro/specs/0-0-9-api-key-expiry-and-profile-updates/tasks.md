@@ -314,13 +314,13 @@ Before and after each run, count Jest processes (`ps aux | grep -E "jest|node.*t
   - Starts after task 13. The agent has pushed `dev` to `test` and the pipeline has finished. The Owner runs `MANUAL.md` (M1 first, right after the deploy) and says the run is done (W1)
   - _Requirements: 19.4_
 
-- [ ] 12. Record the manual results (Phase 6)
+- [x] 12. Record the manual results (Phase 6)
   - [x] 12.1 Fill in the manual checks
     - Read `MANUAL-RESULTS.md` (and, only where a line needs it, the files in `.manual-results/`). For each of M1 to M13 write `pass` or `fail` in `VERIFICATION.md`, with the follow-up the Owner chose for each failure
     - Record the R2 answer (M10: `custom:tier` present or not) and the R3 value (M11: `AuthSessionValidity` only)
     - Copy no key, hash, token, password, account ID, or email into the Record
     - _Requirements: 19.6_
-  - [-] 12.2 Commit the Record
+  - [x] 12.2 Commit the Record
     - Stage this spec's `VERIFICATION.md` (and `MANUAL-RESULTS.md` if the skill marks it as committed), through the commit scan
     - Message: `0-0-9-api-key-expiry-and-profile-updates: record manual verification on test`
     - Do not push
@@ -362,9 +362,9 @@ Before and after each run, count Jest processes (`ps aux | grep -E "jest|node.*t
 
 These are outside the agents' authority (W1). The agent copies them into the Record in task 9.3.
 
-- [~] Push `dev` and promote it to `test`; wait for the pipeline to finish (done by the agent in task 13, under W2)
-- [~] Create `.env.sh` from `env.sh.example` and run `MANUAL.md` on `test`, starting with M1 right after the deploy (IAM ordering)
-- [~] Report the run to an agent so it can do task 12; choose a follow-up for any failed check
+- [x] Push `dev` and promote it to `test`; wait for the pipeline to finish (done by the agent in task 13, under W2)
+- [x] Create `.env.sh` from `env.sh.example` and run `MANUAL.md` on `test`, starting with M1 right after the deploy (IAM ordering)
+- [x] Report the run to an agent so it can do task 12; choose a follow-up for any failed check
 - [~] Replace `Mcp_PostDeployTestVerifyApiKey` on each stage before its key expires (a legacy key expires on the later of its creation + 120 days and `2027-01-31`), with the steps in `docs/admin-ops/post-deploy-verification.md`
 - [~] Before release: date the CHANGELOG heading and run the prepare-release skill, which now checks that the Grace date is at least 30 days after the release date
 - [~] Promote to `beta` and `main`, and tell users with existing keys about the Grace date
