@@ -11,6 +11,8 @@ Verification needs no setup beyond enabling the PostDeploy stage. The main build
 | `${PARAM_STORE_HIERARCHY}Mcp_PostDeployTestVerifyApiKey` | `BLANK` (SecureString) | An optional private-tier API key. While it is `BLANK`, or missing, the run uses the public tier and the key checks are skipped |
 | `${PARAM_STORE_HIERARCHY}Mcp_PostDeployTestVerifySkip` | `false` | The skip switch. `true` turns verification off for the stage |
 
+A stored verification key stops working 120 days after it was issued, whether or not the Verifier uses it, and deployments do not extend it. When it expires, S2 warns and the run goes on at the public tier. See [Replace the verification key](#replace-the-verification-key).
+
 ## Checks and severity
 
 Every check is made of sub-checks with stable IDs such as `P2.3`. An ID is never reused for a different assertion, so runs can be compared over time.
@@ -254,6 +256,31 @@ A stage can be retried only while it is in the failed state. A retry runs the wh
 
 For a `failed` run, fix the cause first. Redeploying through the pipeline (a new commit) also runs verification again.
 
+## Replace the verification key
+
+Replace the stored key before it expires, or after S2 starts to warn. The key lasts 120 days from the day it was issued. Regenerating it does not change the verification user's account or tier.
+
+1. **Sign in as the verification user** at the stage's `/login/` page, which opens `/profile/`. The profile shows the key's expiry date.
+2. **Regenerate the key** on the profile page and copy the new key (`atl_...`). It is shown once. The old key stops working at once. Regeneration also works when the old key has expired.
+3. **Store the new key** in the stage's SSM parameter. Read it without echo, so it is not shown and not saved in shell history:
+
+   ```bash
+   read -rs -p "Verification API key: " verify_api_key; echo
+   aws ssm put-parameter \
+     --profile <profile> \
+     --name "<PARAM_STORE_HIERARCHY>Mcp_PostDeployTestVerifyApiKey" \
+     --type SecureString \
+     --value "$verify_api_key" \
+     --overwrite
+   unset verify_api_key
+   ```
+
+4. **Check it.** Retry the PostDeploy stage. S2.1 to S2.3 should PASS.
+
+The developer guide has the commands to [find the parameter's name and confirm the change without reading the value](../developer/post-deploy-verification.md#storing-the-key-in-the-parameter). Do not read the value back with `--with-decryption`.
+
+If the verification user's account is gone (no activity for 120 days), register it again, promote it to the private tier (see [user management](./user-management.md#change-a-users-tier)), and store the new key the same way.
+
 ## Request budget
 
 Verification is designed to stay small. These counts are for POST requests that reach the Read Function's rate limiter, not counting retries. The invalid-key request (S1) and the O1.1 request (when the stage is protected) are rejected before the rate limiter, and API Gateway answers the preflights.
@@ -287,7 +314,7 @@ Verification is designed to stay small. These counts are for POST requests that 
 - **No client verification.** Verification checks the protocol from a script. It does not prove that a real MCP client connects, and it cannot see CloudWatch alarms or repository state. Those checks stay manual.
 - **Runs only when the PostDeploy stage is enabled.** Stages deployed with `PostDeployStageEnabled` set to false are not verified.
 - **Advisory checks do not block.** A broken backend (T1), a lapsed key (S2), or an edge that drops the MCP headers (X2) produces only a `WARN`. Read the warnings after a deploy that touched those areas.
-- **The key is renewed by each verification run.** A stage with no deployment for 120 days loses the key's account; register it again and store the new key. S2 then warns, and the run continues without the key at the public tier. The [developer guide](../developer/post-deploy-verification.md#key-lifetime) explains how to get and store a key.
+- **The key expires 120 days after it was issued.** Verification runs do not extend it. Once it expires, S2 warns and the run continues at the public tier. Replace it as described in [Replace the verification key](#replace-the-verification-key). The [developer guide](../developer/post-deploy-verification.md#key-lifetime) explains how to get and store a key.
 - **Rate limits can make a run inconclusive.** An `inconclusive` run fails the build until it is retried, as described in [Retrying the stage](#retrying-the-stage).
 - **A key that cannot be read is a warning.** If the key parameter cannot be read (for example, access denied), the run logs a `WARN` and goes on without a key.
 

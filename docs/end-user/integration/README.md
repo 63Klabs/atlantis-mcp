@@ -39,6 +39,20 @@ See the [rate limits page](https://mcp.atlantis.63klabs.net/docs/rate-limits/) f
 
 Each integration guide includes the specific configuration for adding your API key.
 
+### API key lifetime
+
+An API key is valid for 120 days from the day it is issued, at registration or when you regenerate it. Using the key, redeeming a promotion code, or a change to your tier does not extend it. Your account, tier, and sign-in remain after the key expires.
+
+Every response to a request made with a valid key includes the `X-MCP-Key-Expires` header. Its value is the date and time the key expires, in ISO 8601 UTC format:
+
+```text
+X-MCP-Key-Expires: 2027-04-21T14:03:00.000Z
+```
+
+Your [profile page](https://mcp.atlantis.63klabs.net/profile/) shows the same date and a notice during the last 14 days and after the key has expired. Responses to requests without a key, or with an unknown or expired key, do not include the header.
+
+To get a new key, sign in to your [profile page](https://mcp.atlantis.63klabs.net/profile/) and choose **Regenerate API Key**. The new key is valid for 120 days from that day. Regenerating revokes the old key, so update the key in your AI assistant's configuration. A request with an expired key returns HTTP 401 with the message "API key expired" (see [Troubleshooting](../troubleshooting/README.md#problem-http-401-api-key-expired)).
+
 ---
 
 ## Related Documentation

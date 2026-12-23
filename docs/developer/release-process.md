@@ -33,6 +33,25 @@ The prepare pass runs on `dev` after the verify pass is finished and committed.
 
 If the skill finds nothing to update, the pass is still valid. Only `CHANGELOG.md` is committed and promoted.
 
+### Grace date check
+
+While the Legacy key rule exists, the `prepare-release` skill checks in its first step that `LEGACY_KEY_GRACE_DATE` is at least 30 days after the release date, so existing users keep their keys for at least 30 days. The check runs after you date the heading in step 1, because the release date is the date on the newest dated heading in `CHANGELOG.md`. Run by hand, it looks like this:
+
+```bash
+GRACE=$(sed -n "s/^const LEGACY_KEY_GRACE_DATE = '\(.*\)';$/\1/p" application-infrastructure/src/lambda/layers/tier-common/nodejs/key-expiry.js)
+RELEASE=$(sed -n '0,/^## v[0-9.]* (\([0-9-]*\))$/s//\1/p' CHANGELOG.md)
+test "$(date -u -d "$GRACE" +%s)" -ge "$(date -u -d "$RELEASE + 30 days" +%s)"
+```
+
+- When `GRACE` is empty, the Legacy rule has been removed and the check is skipped.
+- When the test exits 0, the pass continues.
+- When it exits 1, the skill stops. Moving the date is a code change, so it belongs to a verify pass:
+  1. Restore the header with `git checkout -- CHANGELOG.md`.
+  2. In a verify-pass commit, set `LEGACY_KEY_GRACE_DATE` in `key-expiry.js` to a date at least 30 days after the planned release date.
+  3. Rerun the `tier-common`, Read, and Auth test suites.
+  4. Update the Grace date in the CHANGELOG entry.
+  5. Date the heading again and promote.
+
 ### What `prepare-release` does
 
 Before it changes anything, the skill checks that the branch is `dev` and that the only uncommitted change is the version header going from `(unreleased)` to a date. If anything else is modified or untracked, it stops and lists it.

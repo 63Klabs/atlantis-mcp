@@ -35,11 +35,25 @@ User records use the following structure:
 | `email` | String (GSI) | User email address |
 | `tier` | String | `registered`, `paid`, or `private` |
 | `cognitoSub` | String | Cognito user sub ID |
-| `createdAt` | String (ISO 8601) | Record creation timestamp |
+| `createdAt` | String (ISO 8601 UTC) | When the current API key was issued. Set at registration and again at key regeneration |
+| `keyExpiresAt` | String (ISO 8601 UTC) | When the current API key stops working: 120 days after it was issued. Written only when a key is issued. Use, vouchers, and tier changes never move it. Absent on records created before this field existed. For those records the key stops working on the later of `createdAt` plus 120 days and the Grace date (see [Key and account lifetimes](#key-and-account-lifetimes)). Do not set it by hand |
+| `accountCreatedAt` | String (ISO 8601 UTC) | When the account was first registered, shown as "Member since" on the profile. Copied to the new record when a key is regenerated. Absent on records created before this field existed, until the user regenerates a key |
 | `tierExpiresAt` | String (ISO 8601 UTC) or null | When the current tier ends, for example `2026-12-31T00:00:00Z`. Null means no end date. See [Tier end dates](#tier-end-dates). |
-| `ttl` | Number | DynamoDB TTL in Unix epoch seconds. Renewed while the key is in use: when fewer than 90 days remain, an authenticated request sets it to 120 days ahead. This applies to every record, with or without a `tierExpiresAt`. A record whose key is not used for 120 days is deleted, and the cleanup function removes the user's Cognito account. |
+| `ttl` | Number | The account's lifetime, as DynamoDB TTL in Unix epoch seconds. It is separate from the key's life: an account outlives its expired key while the user stays active. A qualifying activity sets it to 120 days ahead, or does so when fewer than 90 days remain. See [Key and account lifetimes](#key-and-account-lifetimes). When `ttl` passes, the record is deleted and the cleanup function removes the user's Cognito account. |
 | `fallbackTier` | String (optional) | The lower tier (`paid`) a higher voucher replaced. Written by voucher redemption, never by hand. See [Remembered lower tier](#remembered-lower-tier). |
 | `fallbackExpiresAt` | String (ISO 8601 UTC) or null (optional) | When the remembered tier ends. Null means it has no end date. Present only together with `fallbackTier`. |
+
+---
+
+## Key and account lifetimes
+
+A user has two lifetimes, and they end separately.
+
+- **The API key** stops working 120 days after it was issued (`keyExpiresAt`), whether or not it is used. A request with an expired key gets HTTP 401 with "API key expired". The user signs in at `/profile/` and regenerates the key, which sets a new `keyExpiresAt`. Regeneration works with an expired key.
+- **The account** (the record, the tier, and the Cognito login) lasts until `ttl`. Each qualifying activity sets `ttl` to 120 days ahead, or does so when fewer than 90 days remain: a request with an active key, a profile sign-in, key regeneration, voucher redemption, and an administrator's tier change. A refused sign-in, an expired, malformed, or unknown key, and a failed profile request do not extend it. A user whose key has expired therefore keeps the account for 90 to 120 days after the last qualifying activity, then loses the record and the Cognito account.
+- **Records created before this change** have no `keyExpiresAt`. Their key stops working on the later of `createdAt` plus 120 days and the Grace date, `2027-01-31T00:00:00Z` (`LEGACY_KEY_GRACE_DATE` in the `tier-common` layer).
+
+The commands in this document never touch `keyExpiresAt`. To give a user a working key, ask them to regenerate it.
 
 ---
 
@@ -55,7 +69,7 @@ aws dynamodb query \
   --expression-attribute-values '{":email":{"S":"user@example.com"}}'
 ```
 
-The response includes the user's `pk` (key hash), `tier`, `cognitoSub`, `tierExpiresAt`, `ttl`, and the `fallbackTier` and `fallbackExpiresAt` attributes when present. You will need the `pk` value for update operations.
+The response includes the user's `pk` (key hash), `tier`, `cognitoSub`, `createdAt`, `keyExpiresAt` and `accountCreatedAt` (when present), `tierExpiresAt`, `ttl`, and the `fallbackTier` and `fallbackExpiresAt` attributes when present. You will need the `pk` value for update operations.
 
 ---
 
@@ -65,7 +79,7 @@ Changing a user's tier requires two steps: update the Users table record and upd
 
 ### Step 1: Update the Users table
 
-Use the `pk` value from the email lookup. Set the new tier and optionally set `tierExpiresAt` (an ISO 8601 UTC string, never an epoch number). Also update the `ttl` to 120 days from now.
+Use the `pk` value from the email lookup. Set the new tier and optionally set `tierExpiresAt` (an ISO 8601 UTC string, never an epoch number). Also update the `ttl` to 120 days from now. Setting `ttl` extends the account, not the key. Do not change `keyExpiresAt`: it belongs to the key, and only key issue writes it, so a tier change leaves the key's expiry date as it was.
 
 Every command below also removes `fallbackTier` and `fallbackExpiresAt`. A tier set by hand replaces whatever the user held, so a remembered lower tier left on the record could otherwise be restored later when the tier you set ends. `REMOVE` of an attribute the record does not have is allowed.
 
@@ -142,9 +156,9 @@ aws cognito-idp list-user-pools --max-results 20 \
 | Tier | Rate limit | Expiration behavior |
 |:-----|:-----------|:--------------------|
 | `public` | 50/hr (IP-based) | N/A (unauthenticated) |
-| `registered` | 100/hr (user-based) | Default for all new users. No tier expiry. The account is kept while the key is used at least once every 120 days. |
+| `registered` | 100/hr (user-based) | Default for all new users. No tier expiry. The account is kept for 90 to 120 days after the last qualifying activity (see [Key and account lifetimes](#key-and-account-lifetimes)). The key itself stops 120 days after it is issued. |
 | `paid` | 3000/day (user-based) | Set `tierExpiresAt` to the end of the billing period. When it passes, the user's first API request after it writes the record back as `registered`. |
-| `private` | 6000/day (user-based) | Set `tierExpiresAt` to `null` for no tier expiry (the account is kept while the key is used at least once every 120 days), or to a date for temporary access. When the date passes, the first API request after it writes the record back as `registered`, or restores the remembered lower tier. |
+| `private` | 6000/day (user-based) | Set `tierExpiresAt` to `null` for no tier expiry (the account is kept as for `registered`), or to a date for temporary access. When the date passes, the first API request after it writes the record back as `registered`, or restores the remembered lower tier. |
 
 **Rate-limit counts per tier.** Each tier has its own count in each window. A tier change, whether by hand, by voucher, or by a lapse, starts a fresh count for the new tier. Returning to an earlier tier in the same window continues that tier's count. A tier whose `MCP_*_RATE_LIMIT` setting is `0` (or negative, or not a number) refuses every request of that tier, and `X-RateLimit-Limit` and the profile then show `0`.
 
@@ -173,6 +187,61 @@ When a user who holds `paid` redeems a `private` voucher, the voucher replaces `
 - Key regeneration copies both attributes to the new record.
 - The profile endpoint reports the tier the user holds, remembered tier included, and does not return the two attributes.
 - Do not set these attributes by hand. The commands in [Change a user's tier](#change-a-users-tier) remove them.
+
+---
+
+## Force a password change
+
+Use these commands to make a user choose a new password at their next sign-in, for example after a suspected compromise. They change the Cognito user only. The Users table record, the tier, and the API key are not touched, and the key keeps working.
+
+Both commands name the stage's User Pool (see [Step 2](#step-2-update-cognito-user-attributes) for how to find its ID) and use an AWS CLI profile with Cognito administrator access.
+
+### Set a temporary password
+
+`admin-set-user-password` with `--no-permanent` gives the user a temporary password. At the next sign-in the user must replace it.
+
+Read the temporary password with `read -s`, so it is not shown and not saved in shell history:
+
+```bash
+read -rs -p "Temporary password: " temp_password; echo
+aws cognito-idp admin-set-user-password \
+  --profile <profile> \
+  --user-pool-id "<user-pool-id>" \
+  --username "<email>" \
+  --password "$temp_password" \
+  --no-permanent
+unset temp_password
+```
+
+The temporary password must meet the pool's password policy (at least 8 characters with an upper-case letter, a lower-case letter, a number, and a symbol). Send it to the user through a channel other than the one that carries their API key.
+
+> **Note**: `--password` is part of the `aws` command's argument list while the command runs, so other users on the same machine could see it. Run the command on a machine you control.
+
+### Send a reset code
+
+`admin-reset-user-password` makes Cognito email the user a verification code. The user's old password no longer signs in until they set a new one.
+
+```bash
+aws cognito-idp admin-reset-user-password \
+  --profile <profile> \
+  --user-pool-id "<user-pool-id>" \
+  --username "<email>"
+```
+
+### What the user sees
+
+| Command | At sign-in |
+|:--------|:-----------|
+| `admin-set-user-password --no-permanent` | The sign-in page shows a notice that an administrator requires a new password, with a new-password step. After the user sets one, the site opens the profile page. |
+| `admin-reset-user-password` | The sign-in page tells the user an administrator reset the password and sends them to the forgot-password page with their email filled in. The user enters the emailed code and a new password. |
+
+### How long it lasts
+
+A temporary password is valid for 7 days. That is the User Pool's default, because the pool does not set `TemporaryPasswordValidityDays`. After 7 days the user can no longer sign in with it, and you must set a new one.
+
+### Do not create users with `admin-create-user`
+
+> **Warning**: Never create a user with `aws cognito-idp admin-create-user`. A Users table record, with its API key, is written only when a person registers on the site and confirms their email. A user created with `admin-create-user` has no record. They can sign in, but the profile returns HTTP 422 and they have no API key. Ask the person to register at `/register/` instead.
 
 ---
 

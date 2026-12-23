@@ -244,11 +244,9 @@ To stop using a key, store `BLANK` again. Do not read the value back with `--wit
 
 ## Key lifetime
 
-The Users table sets `ttl` to 120 days ahead when an account is registered, when a key is regenerated, and when a tier is changed. DynamoDB deletes the record once `ttl` passes, and the cleanup function then deletes the Cognito account. The key stops working.
+A key stops working 120 days after it is issued, at registration or when it is regenerated. The date is fixed in the record's `keyExpiresAt`. Using the key, including every verification run, does not extend it, and neither do a deployment, a voucher, or a tier change.
 
-The key is renewed while it is in use. When a request authenticated with the key arrives and fewer than 90 days remain on the record's `ttl`, the Read function sets `ttl` to 120 days ahead. This applies to any record without a `tierExpiresAt`, which includes a private-tier account with no end date. Every verification run that has a stored key sends authenticated requests, so each run renews the record once fewer than 90 days remain. A stage that is deployed at least once every 120 days therefore keeps its key.
-
-If a stage goes 120 days without a deployment, the key's account is removed. Register the account again, promote it to the private tier, and store the new key as described above.
+The account is separate from the key. The record's `ttl` is the account's lifetime, and activity such as a request with an active key renews it. An expired key does not remove the account, so you can sign in and regenerate the key. Replace the stored key before it expires: see [Replace the verification key](../admin-ops/post-deploy-verification.md#replace-the-verification-key).
 
 A lapsed key does not break the build. S2.1 and S2.2 no longer get an accepted answer and print `WARN`, S2.3 points at S2.1, and the reason says the remaining checks run without the key. The run continues at the public tier, so it passes unless the public rate limit is exhausted. The warning in the log is the only sign that the key has lapsed.
 

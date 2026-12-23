@@ -25,7 +25,7 @@ Usage logs are used to understand feature usage and guide development priorities
 Access limits are enforced using IP address (public users) or user identifier (authenticated users). A hashed value derived from the identifier and time window is stored along with request counts and expiration. This data is retained only for the duration of the rate limit window (typically 24 hours or less).
 
 **User Accounts**
-Public users do not have profiles. Authenticated users have a profile containing subscription-related information. Usage metrics (such as total usage per time window) may be associated with accounts; however, detailed logs (such as queries or precise timestamps) are not tied back to individual users. Registered, free user accounts are deleted after 180 days of inactivity. If a subscription or private user account expires, it will drop to the registered, free tier and delete after 180 days of inactivity.
+Public users do not have profiles. Authenticated users have a profile containing subscription-related information. Usage metrics (such as total usage per time window) may be associated with accounts; however, detailed logs (such as queries or precise timestamps) are not tied back to individual users. Accounts are deleted when 90 to 120 days pass without activity (using a valid API key, signing in to the profile, regenerating a key, or redeeming a voucher). API keys expire 120 days after they are issued.
 
 ## Data Classification
 

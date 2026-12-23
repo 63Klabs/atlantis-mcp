@@ -136,7 +136,7 @@ The Auth Lambda finds the user through the `email-index` GSI, which DynamoDB upd
 
 ### Renewal of voucher users
 
-A voucher user's record is renewed by use like any other. While the key is in use, an authenticated request sets `ttl` to 120 days ahead when fewer than 90 days remain, whether the tier has an end date or not. Redemption also sets `ttl` to `now + 120 days`. A voucher user who stops using their key is removed when `ttl` passes. When a voucher's tier lapses, the first API request after it writes the record back (see [User Management](./user-management.md#tier-end-dates)) and sets `ttl` 120 days ahead.
+A voucher user's account is renewed by activity like any other. While the key is active, an authenticated request sets `ttl` to 120 days ahead when fewer than 90 days remain, whether the tier has an end date or not. Redemption also sets `ttl` to `now + 120 days`. Redemption does not change the key's expiry (`keyExpiresAt`), which is fixed 120 days after the key was issued. A voucher user who has no qualifying activity is removed when `ttl` passes. When a voucher's tier lapses, the first API request after it writes the record back (see [User Management](./user-management.md#tier-end-dates)) and sets `ttl` 120 days ahead.
 
 ### Remembered lower tier
 

@@ -17,6 +17,20 @@ Steps:
    - `git rev-parse --abbrev-ref HEAD` prints `dev`.
    - `git status --porcelain` lists only ` M CHANGELOG.md`. Untracked or other modified files mean the verify pass is not finished or committed.
    - `git diff -U0 CHANGELOG.md` shows one changed line: the top header going from `(unreleased)` to a `(YYYY-MM-DD)` date, for the same version.
+   - **Grace date.** While the Legacy key rule exists, the Grace date must be at least 30 days after the release date. Run this only after the maintainer has dated the top heading, because `RELEASE` is the date of the newest dated heading. Before that, it prints the previous release's date. Read both values from the repository:
+     ```bash
+     GRACE=$(sed -n "s/^const LEGACY_KEY_GRACE_DATE = '\(.*\)';$/\1/p" application-infrastructure/src/lambda/layers/tier-common/nodejs/key-expiry.js)
+     RELEASE=$(sed -n '0,/^## v[0-9.]* (\([0-9-]*\))$/s//\1/p' CHANGELOG.md)
+     ```
+     - If `GRACE` is empty, the Legacy rule has been removed. Skip this check.
+     - If `RELEASE` is empty, or `date -u -d` cannot parse either value, stop and report the value.
+     - Otherwise run `test "$(date -u -d "$GRACE" +%s)" -ge "$(date -u -d "$RELEASE + 30 days" +%s)"`. Continue when it exits 0.
+     - If it exits 1, stop. Moving the date is a code change, and the prepare pass cannot carry code changes (step 5). Tell the maintainer to:
+       1. Restore the CHANGELOG header with `git checkout -- CHANGELOG.md`. Show the command and do not run it.
+       2. In a verify-pass commit, set `LEGACY_KEY_GRACE_DATE` in `key-expiry.js` to a date at least 30 days after the planned release date.
+       3. Rerun the `tier-common`, Read, and Auth test suites.
+       4. Update the Grace date in the CHANGELOG entry for the version.
+       5. Date the heading again and promote.
 
 2. **Run the three update skills, in this order.** Activate each skill, tell it to apply its updates in the working tree and not to commit, and read its report before starting the next.
    1. `audit-update-npm-packages`

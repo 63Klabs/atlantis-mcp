@@ -10,6 +10,7 @@ This guide helps you diagnose and resolve common issues when using the 63Klabs A
 - [Performance Issues](#performance-issues)
 - [Authentication Problems](#authentication-problems)
   - ["User not found" returns HTTP 422](#problem-user-not-found-returns-http-422)
+  - [HTTP 401 API key expired](#problem-http-401-api-key-expired)
   - [API key returns 401 after a long break](#problem-api-key-returns-401-after-a-long-break)
   - [Forgot your password](#problem-forgot-your-password)
   - [Change your password while signed in](#problem-want-to-change-your-password-while-signed-in)
@@ -373,22 +374,48 @@ If your own code checks for `404` on `/mcp/auth/profile`, `/mcp/auth/key/regener
 
 ---
 
+### Problem: HTTP 401 API key expired
+
+**Symptoms:**
+- A key that used to work returns HTTP 401 Unauthorized
+- The JSON-RPC error has code `-32001` and the message "API key expired"
+- Signing in at [/login/](https://mcp.atlantis.63klabs.net/login/) still works
+
+**Cause:**
+
+An API key is valid for 120 days from the day it is issued, whether or not you use it. Using the key does not extend it. Your account, tier, and sign-in are not affected when the key expires.
+
+**Solution:**
+
+1. Sign in at [/login/](https://mcp.atlantis.63klabs.net/login/) and open your [profile page](https://mcp.atlantis.63klabs.net/profile/). It shows the date your key expired.
+2. Choose **Regenerate API Key** and copy the new key. It is shown only once.
+3. Replace the old key in your AI assistant's configuration.
+
+To avoid a surprise, check the `X-MCP-Key-Expires` header on responses to your requests, or the key dates on your profile page. See [API key lifetime](../integration/README.md#api-key-lifetime).
+
+> **Note**: A key that is not recognized returns a 401 with the message "Invalid API key" instead. Check that the key was copied completely and that it hasn't been regenerated since. Regenerating a key revokes the old one.
+
+---
+
 ### Problem: API key returns 401 after a long break
 
 **Symptoms:**
 - A key that used to work now returns HTTP 401 Unauthorized
-- You haven't used the key for more than 120 days
+- The message is "Invalid API key" and not "API key expired"
+- You haven't used the key, signed in to your profile, regenerated a key, or redeemed a promotion code for more than 90 to 120 days
 - Signing in at [/login/](https://mcp.atlantis.63klabs.net/login/) fails as well
 
 **Cause:**
 
-Your account is kept while your API key is in use. Each time you make an authenticated request, the account's retention period is renewed. An account whose key is not used for 120 days is removed for inactivity, along with its sign-in. The key cannot be recovered, and resetting your password won't bring the account back.
+Your account is kept for 90 to 120 days after your last activity. These count as activity: a request with a valid API key, signing in to your profile, regenerating a key, and redeeming a promotion code. Failed sign-in attempts and requests with an expired or unknown key do not count. An account with no activity in that time is removed for inactivity, along with its sign-in. The key cannot be recovered, and resetting your password won't bring the account back.
+
+A key on its own stops working 120 days after it is issued, however often you use it (see [HTTP 401 API key expired](#problem-http-401-api-key-expired)). That case keeps your account, so you can sign in and regenerate the key.
 
 **Solution:**
 
 [Register again](https://mcp.atlantis.63klabs.net/register/) with your email address, verify it, and copy the new API key from your [profile page](https://mcp.atlantis.63klabs.net/profile/). Then update the key in your AI assistant's configuration.
 
-> **Note**: A key that returns 401 after less than 120 days of non-use has a different cause. Check that the key was copied completely and that it hasn't been regenerated since. Regenerating a key revokes the old one.
+> **Note**: A key that returns "Invalid API key" with recent activity has a different cause. Check that the key was copied completely and that it hasn't been regenerated since. Regenerating a key revokes the old one.
 
 ---
 

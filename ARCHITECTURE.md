@@ -676,7 +676,9 @@ sequenceDiagram
 │                                                                     │
 │  Record Types:                                                      │
 │  ├─ KEY#<hmac_sha256_hash>                                          │
-│  │   { email, tier, cognitoSub, createdAt, tierExpiresAt }          │
+│  │   { email, tier, cognitoSub, createdAt, keyExpiresAt,            │
+│  │     accountCreatedAt, tierExpiresAt, ttl,                        │
+│  │     fallbackTier, fallbackExpiresAt }                            │
 │  └─ VOUCHER#<code>                                                  │
 │      { targetTier, durationDays, maxUses, currentUses,              │
 │        expiresAt, createdBy }                                       │
@@ -720,32 +722,73 @@ sequenceDiagram
 
 #### User record lifecycle
 
-A `KEY#` record is created at registration with `ttl` set 120 days ahead. The Read Function resolves the
-record once per request (`auth-resolver.js` calls `resolveRecordTier` from the `tier-common` layer) and
-makes at most one background, fire-and-forget write, chosen by the result. If the tier has lapsed, it
-writes the **Downgrade**: the record becomes `registered` with `tierExpiresAt` cleared, or, when the user
-has a remembered lower tier (`fallbackTier`, `fallbackExpiresAt`) that still applies, that tier is
-restored with its own end date. Either way `ttl` is set 120 days ahead and the two fallback attributes are
-removed. Otherwise, any tier with fewer than 90 days of `ttl` left is renewed to 120 days ahead, with or
-without an end date, so a key is renewed while it is in use. Both writes are conditional: the Downgrade
-only if `tier` and `tierExpiresAt` are still what was read, and the renewal only if the record still
-exists, so a renewal cannot recreate a record that key regeneration has deleted. A write that loses its
-condition is skipped (logged at debug level), and the next request retries while the condition still
-holds. The Read Function's role allows this and nothing more: `UsersTableAuthRead` (`GetItem` on `KEY#*`,
-seven named attributes) and `UsersTableAuthUpdate` (`UpdateItem` on `KEY#*`, limited to `tier`,
-`tierExpiresAt`, `ttl`, `fallbackTier`, and `fallbackExpiresAt`).
+A `KEY#` record is the API key, the tier, and the account in one item. Three dates describe it:
 
-The Auth Function changes the record only on request from the user. Voucher redemption never lowers a
-tier or shortens an end date: a higher tier applies and remembers the tier it replaces, the same tier
-extends to the later end date, and anything else is rejected with HTTP 400 without using up the voucher.
-The write is conditional on the `tier` and `tierExpiresAt` it read, and a conflict returns HTTP 409.
-Key regeneration deletes the old record and writes a new one with a fresh `ttl`, copying the tier, end
-date, and fallback attributes. The profile only reads the record; it shows the tier from the same
-`tier-common` rule, and Cognito `custom:tier` is a display hint that can be stale after a lapse.
+| Attribute | Meaning |
+|-----------|---------|
+| `createdAt` | When the current key was issued |
+| `keyExpiresAt` | When the current key stops working: 120 days after issue. Written once, when the key is issued (registration or regeneration). Nothing else writes it, so use, vouchers, and tier changes never extend it |
+| `accountCreatedAt` | When the account was first registered ("Member since"). Written at registration and copied when a key is regenerated |
+| `ttl` | The **Account lifetime**, in epoch seconds. When it passes, DynamoDB deletes the record |
 
-When `ttl` passes, DynamoDB deletes the record. The delete is published on the table's stream
+A record created before this change has no `keyExpiresAt`. The **Legacy rule** gives it a key expiry of the
+later of `createdAt` plus 120 days and the **Grace date** (`LEGACY_KEY_GRACE_DATE` in the `tier-common`
+layer's `key-expiry.js`, `2027-01-31T00:00:00Z`), so every existing key gets at least the Grace date. A
+legacy record without a usable `createdAt` gets the Grace date. Each release made while the Legacy rule
+exists checks that the Grace date is at least 30 days away (see the release process).
+
+**Read Function.** It resolves the record once per request (`auth-resolver.js` calls `resolveKeyExpiry` and
+`resolveRecordTier` from the `tier-common` layer). A key that is expired, or whose `keyExpiresAt` does not
+parse, is refused with HTTP 401, JSON-RPC code `-32001`, and the message "API key expired", before any
+write: a refused request does not change `ttl`. The same applies to an unknown key. For a key that is
+active, every response, including the 429 response, carries the `X-MCP-Key-Expires` header with the key
+expiry as an ISO 8601 UTC string. The 401 response does not.
+
+For an active key the function makes at most one background, fire-and-forget write, chosen by the result.
+If the tier has lapsed, it writes the **Downgrade**: the record becomes `registered` with `tierExpiresAt`
+cleared, or, when the user has a remembered lower tier (`fallbackTier`, `fallbackExpiresAt`) that still
+applies, that tier is restored with its own end date. Either way `ttl` is set 120 days ahead and the two
+fallback attributes are removed. Otherwise, any tier with fewer than 90 days of `ttl` left is renewed to
+120 days ahead (the **Renewal rule**), with or without an end date, so an account is kept while the key is
+in use. Both writes are conditional: the Downgrade only if `tier` and `tierExpiresAt` are still what was
+read, and the renewal only if the record still exists, so a renewal cannot recreate a record that key
+regeneration has deleted. A write that loses its condition is skipped (logged at debug level), and the next
+request retries while the condition still holds. The Read Function's role allows this and nothing more:
+`UsersTableAuthRead` (`GetItem` on `KEY#*`, nine named attributes: `pk`, `tier`, `tierExpiresAt`, `ttl`,
+`cognitoSub`, `fallbackTier`, `fallbackExpiresAt`, `keyExpiresAt`, and `createdAt`) and
+`UsersTableAuthUpdate` (`UpdateItem` on `KEY#*`, limited to `tier`, `tierExpiresAt`, `ttl`, `fallbackTier`,
+and `fallbackExpiresAt`). The Read Function never writes `keyExpiresAt`, `createdAt`, or `accountCreatedAt`.
+
+**Auth Function.** It changes the record only on request from the signed-in user. The account is extended by
+these **qualifying activities**, and by nothing else:
+
+- a request with an active key, through the Read Function's renewal or Downgrade (above)
+- a profile sign-in: a successful `GET /mcp/auth/profile` applies the Renewal rule, conditional on the
+  record still existing and on its `cognitoSub` matching the signed-in user. If the write fails or the
+  owner differs, the profile is still returned and `PROFILE_SIGNIN_RENEWAL_SKIPPED` is logged
+- key regeneration
+- voucher redemption
+- an administrator's tier change (see [user management](docs/admin-ops/user-management.md#change-a-users-tier))
+
+A refused sign-in, an expired, malformed, or unknown key, and a failed profile request change nothing.
+Because `ttl` outlives `keyExpiresAt`, a user whose key has expired keeps the account, the tier, and the
+Cognito login for 90 to 120 days after the last qualifying activity, and regenerates a key from the profile
+page. Regeneration finds the record by the signed-in user and does not look at the key's state, so an
+expired key can be replaced.
+
+Voucher redemption never lowers a tier or shortens an end date: a higher tier applies and remembers the
+tier it replaces, the same tier extends to the later end date, and anything else is rejected with HTTP 400
+without using up the voucher. The write is conditional on the `tier` and `tierExpiresAt` it read, and a
+conflict returns HTTP 409. Key regeneration deletes the old record and writes a new one with a fresh
+`createdAt`, `keyExpiresAt`, and `ttl`, copying the tier, end date, fallback attributes, and
+`accountCreatedAt` (a legacy record without it gives its `createdAt`). The profile returns the key's dates
+and `keyState`, the resolved tier and its end date, and the tier that follows it. It shows the tier from the
+same `tier-common` rule, and Cognito `custom:tier` is a display hint that can be stale after a lapse.
+
+**Cleanup.** When `ttl` passes, DynamoDB deletes the record. The delete is published on the table's stream
 (`OLD_IMAGE`), and the Cleanup Function removes the matching Cognito user, for TTL deletions of `KEY#`
-records only. A key that goes unused for 120 days therefore loses both its record and its account.
+records only. An account with no qualifying activity for 120 days therefore loses both its record and its
+Cognito account. A key alone stops after 120 days, whatever its use, while the account lives on.
 
 #### DocIndex Table Item Shapes
 
