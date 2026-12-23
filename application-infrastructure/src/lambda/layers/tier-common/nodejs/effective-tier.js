@@ -295,6 +295,101 @@ function resolveRecordTier(record, nowMs = Date.now()) {
 }
 
 /**
+ * Format a millisecond instant as an ISO 8601 UTC string with milliseconds.
+ *
+ * @private
+ * @param {number} ms - Milliseconds since the epoch
+ * @returns {string} For example `2027-08-29T00:00:00.000Z`
+ */
+function toIso(ms) {
+  return new Date(ms).toISOString();
+}
+
+/**
+ * Work out the tier a record holds now, when that tier ends, and the tier that follows it.
+ *
+ * Built on {@link resolveRecordTier} and {@link parseTierExpiry} only; no date is parsed
+ * anywhere else. The result per resolution state:
+ *
+ * - `none`: stored tier, no end date, no next tier.
+ * - `active`: stored tier, its end date; the next tier is the Fallback's tier when it is
+ *   still valid at that instant, otherwise `registered` with no end date.
+ * - `malformed`: `registered`, no end date, no next tier.
+ * - `lapsed` with a restorable Fallback: the restored tier and its end date (`null` when it
+ *   has none). When that end date exists, the next tier is `registered` with no end date.
+ * - `lapsed` without a restorable Fallback: `registered`, no end date, no next tier.
+ *
+ * Stored end dates are returned normalized to UTC with milliseconds, so a stored
+ * `2027-08-29` comes back as `2027-08-29T00:00:00.000Z`. `nextTier` is `null` exactly when
+ * `tierExpiresAt` is `null`.
+ *
+ * @param {Object} record - A user record with `tier`, `tierExpiresAt`, and optionally
+ *   `fallbackTier` and `fallbackExpiresAt`
+ * @param {number} [nowMs=Date.now()] - The moment to compare against, in ms since the epoch
+ * @returns {{resolution: Object, tier: string, tierExpiresAt: string|null, nextTier: string|null, nextTierExpiresAt: string|null}}
+ *   `resolution` is the {@link resolveRecordTier} result for `nowMs`, so callers can log
+ *   `TIER_EXPIRY_MALFORMED` from the same evaluation
+ * @example
+ * // A paid tier that ends on a date, with a remembered lower tier behind it
+ * const timeline = resolveTierTimeline({
+ *   tier: 'private',
+ *   tierExpiresAt: '2027-03-01',
+ *   fallbackTier: 'paid',
+ *   fallbackExpiresAt: null
+ * }, Date.UTC(2026, 0, 1));
+ * // {
+ * //   resolution: { tier: 'private', state: 'active', ... },
+ * //   tier: 'private',
+ * //   tierExpiresAt: '2027-03-01T00:00:00.000Z',
+ * //   nextTier: 'paid',
+ * //   nextTierExpiresAt: null
+ * // }
+ *
+ * @example
+ * // A lapsed tier that has not been written back yet
+ * resolveTierTimeline({ tier: 'paid', tierExpiresAt: '2020-01-01' }, Date.UTC(2026, 0, 1));
+ * // tier: 'registered', tierExpiresAt: null, nextTier: null, nextTierExpiresAt: null
+ */
+function resolveTierTimeline(record, nowMs = Date.now()) {
+  const resolution = resolveRecordTier(record, nowMs);
+  let tier = resolution.tier;
+  let tierExpiresAt = null;
+  let nextTier = null;
+  let nextTierExpiresAt = null;
+
+  if (resolution.state === EXPIRY_STATE.NONE) {
+    // Stored tier with no end date: nothing follows it
+    tier = record.tier;
+  } else if (resolution.state === EXPIRY_STATE.ACTIVE) {
+    tier = record.tier;
+    tierExpiresAt = toIso(resolution.expiresAtMs);
+    // At the end date the stored tier is lapsed; ask what the record resolves to then
+    const atExpiry = resolveRecordTier(record, resolution.expiresAtMs);
+    if (atExpiry.restoreTo) {
+      nextTier = atExpiry.restoreTo.tier;
+      nextTierExpiresAt = atExpiry.restoreTo.expiresAtMs === null
+        ? null
+        : toIso(atExpiry.restoreTo.expiresAtMs);
+    } else {
+      nextTier = 'registered';
+    }
+  } else if (resolution.state === EXPIRY_STATE.LAPSED && resolution.restoreTo) {
+    // Not yet written back: report the restored tier
+    tier = resolution.restoreTo.tier;
+    if (resolution.restoreTo.state !== EXPIRY_STATE.NONE) {
+      tierExpiresAt = toIso(resolution.restoreTo.expiresAtMs);
+      // The write-back removes the Fallback, so registered follows the restored tier
+      nextTier = 'registered';
+    }
+  } else {
+    // Malformed, or lapsed with no restorable Fallback
+    tier = 'registered';
+  }
+
+  return { resolution, tier, tierExpiresAt, nextTier, nextTierExpiresAt };
+}
+
+/**
  * Describe a malformed end date for the `TIER_EXPIRY_MALFORMED` log line, bounded in size.
  *
  * @param {*} storedTier - The record's tier; cut to 20 characters (an absent tier gives `''`)
@@ -336,6 +431,7 @@ module.exports = {
   computeEffectiveTier,
   fallbackFromRecord,
   resolveRecordTier,
+  resolveTierTimeline,
   tierRank,
   malformedExpiryLogFields
 };

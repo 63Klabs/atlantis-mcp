@@ -1,13 +1,15 @@
 'use strict';
 
 /**
- * Loader for the `tier-common` Lambda Layer: the tier end-date rule (`effective-tier.js`) and
- * the rate-limit window and Sessions key rule (`rate-window.js`).
+ * Loader for the `tier-common` Lambda Layer: the tier end-date rule (`effective-tier.js`), the
+ * rate-limit window and Sessions key rule (`rate-window.js`), and the API key expiry and
+ * account lifetime rules (`key-expiry.js`).
  *
  * Neither function declares the layer as an npm dependency; the layer is attached at runtime
  * and extracted to `/opt/nodejs`. This module is identical in the Read Function and the Auth
- * Function (specs 0-0-7-lapsed-tier-downgrade, Design 5, and
- * 0-0-8-rate-limit-record-shared-across-tiers).
+ * Function (specs 0-0-7-lapsed-tier-downgrade, Design 5,
+ * 0-0-8-rate-limit-record-shared-across-tiers, and
+ * 0-0-9-api-key-expiry-and-profile-updates, Design 1.3).
  *
  * @module utils/tier-common
  */
@@ -21,12 +23,12 @@
 const DEFAULT_TIER_COMMON_LAYER_PATH = '/opt/nodejs';
 
 /**
- * Load both tier-common layer modules and return their exports as one object.
+ * Load the three tier-common layer modules and return their exports as one object.
  *
- * Fails the cold start when either module is missing: there is deliberately no local
+ * Fails the cold start when any module is missing: there is deliberately no local
  * fallback copy (spec 0-0-7-lapsed-tier-downgrade, Requirement 6.6).
  *
- * @returns {Object} The exports of effective-tier.js and rate-window.js
+ * @returns {Object} The exports of effective-tier.js, rate-window.js, and key-expiry.js
  * @throws {Error} When a module cannot be resolved
  * @example
  * const TierCommon = require('./tier-common');
@@ -39,7 +41,8 @@ function loadTierCommon() {
   const base = process.env.TIER_COMMON_LAYER_PATH || DEFAULT_TIER_COMMON_LAYER_PATH;
   const effectiveTier = require(`${base}/effective-tier`);
   const rateWindow = require(`${base}/rate-window`);
-  return Object.assign({}, effectiveTier, rateWindow);
+  const keyExpiry = require(`${base}/key-expiry`);
+  return Object.assign({}, effectiveTier, rateWindow, keyExpiry);
 }
 
 module.exports = loadTierCommon();
