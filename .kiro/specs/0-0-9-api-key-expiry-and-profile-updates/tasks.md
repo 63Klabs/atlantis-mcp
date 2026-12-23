@@ -4,7 +4,7 @@
 
 This plan implements [design.md](design.md). It adds a fixed `keyExpiresAt` to each Key record and enforces it in the Read function, keeps `ttl` as the Account lifetime and renews it on profile sign-in, returns and shows the key and tier dates on the profile page, hides the upgrade section for `paid` and `private`, and completes administrator-forced password changes on the login page (issue [#10](https://github.com/63Klabs/atlantis-mcp/issues/10)).
 
-Implementing agents stop at the Local gate (W1). They commit on local `dev`, push nothing, and call no AWS service. The Owner deploys to `test` and runs `MANUAL.md`; task 12 records the results afterwards.
+Implementing agents stop at the Local gate (W1). They commit on local `dev`, push nothing, and call no AWS service. Task 13, added later with the Owner's approval, is the one exception (W2): an agent pushes `dev` to `test` with the `agent-deploy` skill, follows the pipeline, and records the read-only stage checks. The Owner then runs `MANUAL.md`; task 12 records the results afterwards.
 
 It runs in six phases:
 
@@ -13,7 +13,7 @@ It runs in six phases:
 3. **Phase 3 (tasks 4 to 6):** the Read function, the Auth function, and the static pages.
 4. **Phase 4 (tasks 7 to 8):** the OpenAPI spec, the documentation, and the release checklist step.
 5. **Phase 5 (tasks 9 to 11):** `MANUAL.md`, the Record skeleton, the changelog, the full Local gate, and the hand-over.
-6. **Phase 6 (task 12):** after the Owner's `MANUAL.md` run, the Record.
+6. **Phase 6 (tasks 13 and 12):** the agent-deploy run on `test` (task 13), then, after the Owner's `MANUAL.md` run, the Record (task 12).
 
 Paths are relative to the repository root. `APP` means `application-infrastructure`, `LAMBDA` means `application-infrastructure/src/lambda`, and `STATIC` means `application-infrastructure/src/static`. "Design N" refers to the numbered sections of [design.md](design.md), "CP" and "M" numbers to its Correctness Properties and `MANUAL.md` checks, and requirement numbers to [requirements.md](requirements.md).
 
@@ -42,6 +42,7 @@ Before and after each run, count Jest processes (`ps aux | grep -E "jest|node.*t
 ### Rules for the whole plan
 
 - **Authority (W1, Requirement 22.4).** Allowed: edit the files below, run the local suites and ESLint, commit on local `dev`. Forbidden: `git push`, any merge into `test`, `beta`, or `main`, any AWS CLI or SDK call, any request to a deployed stage, running any `MANUAL.md` step, and reading `.env-*` or `.env.sh` files.
+- **Authority for task 13 only (W2, approved by the Owner).** The agent follows the `agent-deploy` skill and `agent-run-policy @1`. Allowed: `.kiro/agent-deploy/ad` operations on the `test` Stage and `local` operations, commits through `ad local commit`, and the two pushes `git push origin dev` and `git push origin dev:test`, each after `prepush ok`. Forbidden: any push to `beta` or `main`, any direct `aws` command, any AWS write, reading a Stage file (`.env-*`) or `.env.sh`, any `MANUAL.md` step, and any request other than `ad test request discover`. This differs from Requirement 22.4; the Record notes it under "Deviations".
 - **Scope (Requirement 22).** Change only the files named in design.md, their tests, their documentation, `.gitignore` (task 9.1 only), and this spec's files. Do not change the Cleanup Function's code, any upstream template, the Users table definition, the Cognito resources, the CORS block, any buildspec, or another spec's directory. Add no dependency to any `package.json`.
 - **Commits (Requirement 19.5).** Messages start with `0-0-9-api-key-expiry-and-profile-updates:`. Stage named paths only; never `git add -A` or `git add .`. Run the commit scan below on every commit.
 - **Commit scan (Design, Record).** Before each commit, run:
@@ -276,7 +277,7 @@ Before and after each run, count Jest processes (`ps aux | grep -E "jest|node.*t
     - Message: `0-0-9-api-key-expiry-and-profile-updates: manual verification procedure and record skeleton`
     - _Requirements: 19.1, 19.5_
 
-- [ ] 10. Changelog, TODO, full Local gate, and hand-over (Phase 5)
+- [x] 10. Changelog, TODO, full Local gate, and hand-over (Phase 5)
   - [x] 10.1 Changelog
     - Repeat the version lookup in this task. Write only under the single `(unreleased)` heading; if it is not `## v0.0.9 (unreleased)`, stop and ask the Owner
     - Categories in order **Fixed**, **Breaking Changes**, **Added**, with the content of Design 10. The Breaking Changes entry states the Grace date `2027-01-31` and tells operators to replace `Mcp_PostDeployTestVerifyApiKey`; sub-bullets for `tier-common`, `read-function`, `auth-function`, `template.yml`, and the static pages
@@ -298,19 +299,19 @@ Before and after each run, count Jest processes (`ps aux | grep -E "jest|node.*t
     - `git diff --name-only 9db956f..HEAD` plus the staged files list only files named in design.md, their tests, the documents of Design 8, `.gitignore`, `CHANGELOG.md`, `TODO.md`, and this spec's files
     - No file under `LAMBDA/cleanup-function`, no buildspec, and no `package.json` changed; `template.yml` changed only in `UsersTableAuthRead`
     - _Requirements: 22.1 to 22.3_
-  - [-] 10.5 Final commit
+  - [x] 10.5 Final commit
     - Stage: `CHANGELOG.md`, `TODO.md`, this spec's `VERIFICATION.md` and `tasks.md`
     - Message: `0-0-9-api-key-expiry-and-profile-updates: changelog, TODO, and local gate record`
     - `git status --short` still shows the files from task 1.1 that are not this spec's, untouched
     - _Requirements: 19.5, 20_
-  - [~] 10.6 Hand over to the Owner
+  - [x] 10.6 Hand over to the Owner
     - Report: the commits (hash and subject), the Local gate counts, every deviation, the files left untouched, and the Owner tasks below
     - Tell the Owner which variables to set in `.env.sh` and which `MANUAL.md` steps change data
     - Stop here. Do not push
     - _Requirements: 19.4, 22.4_
 
 - [~] 11. Checkpoint: wait for the Owner
-  - The Owner pushes `dev` to `test`, waits for the pipeline, runs `MANUAL.md`, and says the run is done (W1)
+  - Starts after task 13. The agent has pushed `dev` to `test` and the pipeline has finished. The Owner runs `MANUAL.md` (M1 first, right after the deploy) and says the run is done (W1)
   - _Requirements: 19.4_
 
 - [ ] 12. Record the manual results (Phase 6)
@@ -325,11 +326,37 @@ Before and after each run, count Jest processes (`ps aux | grep -E "jest|node.*t
     - Do not push
     - _Requirements: 19.5, 19.6_
 
+- [ ] 13. Push to `test` and check the stage with agent-deploy (Phase 6, W2)
+  - [x] 13.1 Write the Run file and start the Run
+    - Activate the `agent-deploy` skill and follow its Run lifecycle. Read `agent-run-policy.md` and `record-template.md`
+    - Run `git diff --name-only origin/test..dev`. Write this spec's `agent-run.json` (schema `run-file.schema.json`): `policy` `@1`; `commitPrefix` `0-0-9-api-key-expiry-and-profile-updates:`; `rideAlong` patterns that cover every path in that diff and nothing wider than needed (for example `application-infrastructure/src/lambda/**`, `application-infrastructure/src/static/**`, `application-infrastructure/template.yml`, `application-infrastructure/template-openapi-spec.yml`, `ARCHITECTURE.md`, `PRIVACY.md`, `docs/**`, `.kiro/skills/prepare-release/**`, `CHANGELOG.md`, `TODO.md`, `.kiro/specs/0-0-9-api-key-expiry-and-profile-updates/**`); `modules` as the operations below need (`core`, `traffic`); `caps` `{ "requestsPerStageHour": 5, "correctivePushes": 0 }`; and the DF decisions below. A path in the diff that belongs to another spec and is not yet on `test`: stop and ask the Owner
+    - DF decisions: **DF1** pipeline busy at `prepush`: run `ad test idle` once, then `prepush` again; still busy is a stop. **DF2** Build or PostDeploy fails: record `build-failure` and `build-lines`, make no corrective push, stop, and list the fix as an Owner task. **DF3** `discover` returns a status other than 200: record it, send no second request, continue with the read-only checks. **DF4** a gate failure in `knownFlakes`: rerun the file alone with its seed, as the skill says
+    - `ad local run-start .kiro/specs/0-0-9-api-key-expiry-and-profile-updates`, then `ad local preflight`. Any `STOP` ends the task
+    - _Requirements: 19.5, 22.4 (deviation, W2)_
+  - [-] 13.2 Local gate and commit
+    - `ad local gate all TEST`. A failure stops the task, except DF4
+    - Commit `agent-run.json`, `tasks.md`, and `VERIFICATION.md` through `ad local commit` (message file under `.agent-run/<run-id>/`). Never stage `tasks.meta.json`, a Stage file, or `.agent-run/`
+    - _Requirements: 18.6, 19.5_
+  - [ ] 13.3 Push to `test` and follow the pipeline
+    - `ad test prepush dev`; only on `prepush ok`, `git push origin dev`, then `git push origin dev:test`, each in its own tool call
+    - `ad test exec-for-sha <sha>`, `ad test exec-start <execId>`, then `ad test poll <execId> <polls>` until the execution ends; `ad test actions <execId>`
+    - `ad test build-lines <execId> Build` and `ad test build-lines <execId> PostDeploy`: record the `Test Suites:` and `Tests:` lines
+    - _Requirements: 19.2_
+  - [ ] 13.4 Read-only checks on `test`
+    - `ad test request discover` once (partial M1: a key from SSM is accepted after the deploy, with the new IAM attributes)
+    - `ad test alarms <sha>` and `ad test stack-status application`
+    - _Requirements: 19.2_
+  - [ ] 13.5 Record and commit
+    - Add the skill's Record sections to `VERIFICATION.md` under a heading "Agent-deploy run on `test`": Summary, Preflight, Local gate, Stage `test`, Carried values, Requests, Deviations (including W2), Owner tasks. Keep the existing sections; mark the Owner task "push `dev` to `test`" as done by task 13
+    - Commit `VERIFICATION.md` and `tasks.md` through `ad local commit`. Do not push this commit (it changes only spec files; the Owner pushes it with the task 12 commit)
+    - Report to the Owner that `test` is ready for `MANUAL.md`
+    - _Requirements: 19.5, 19.6_
+
 ## Owner tasks
 
 These are outside the agents' authority (W1). The agent copies them into the Record in task 9.3.
 
-- [~] Push `dev` and promote it to `test`; wait for the pipeline to finish
+- [~] Push `dev` and promote it to `test`; wait for the pipeline to finish (done by the agent in task 13, under W2)
 - [~] Create `.env.sh` from `env.sh.example` and run `MANUAL.md` on `test`, starting with M1 right after the deploy (IAM ordering)
 - [~] Report the run to an agent so it can do task 12; choose a follow-up for any failed check
 - [~] Replace `Mcp_PostDeployTestVerifyApiKey` on each stage before its key expires (a legacy key expires on the later of its creation + 120 days and `2027-01-31`), with the steps in `docs/admin-ops/post-deploy-verification.md`
@@ -372,14 +399,19 @@ These are outside the agents' authority (W1). The agent copies them into the Rec
     { "id": 28, "tasks": ["10.4"] },
     { "id": 29, "tasks": ["10.5"] },
     { "id": 30, "tasks": ["10.6"] },
-    { "id": 31, "tasks": ["11"] },
-    { "id": 32, "tasks": ["12.1"] },
-    { "id": 33, "tasks": ["12.2"] }
+    { "id": 31, "tasks": ["13.1"] },
+    { "id": 32, "tasks": ["13.2"] },
+    { "id": 33, "tasks": ["13.3"] },
+    { "id": 34, "tasks": ["13.4"] },
+    { "id": 35, "tasks": ["13.5"] },
+    { "id": 36, "tasks": ["11"] },
+    { "id": 37, "tasks": ["12.1"] },
+    { "id": 38, "tasks": ["12.2"] }
   ]
 }
 ```
 
-Task 2.5 gates the function changes: the layer exports must exist before either function uses them. Each package's run (2.5, 4.6, 5.8, 6.5) gates its commit. Task 10.3 gates the hand-over. Task 12 starts only after the Owner's report in task 11. Tasks 6.1 to 6.3 and tasks 7 and 8.1 to 8.3 touch different files and may run in any order.
+Task 2.5 gates the function changes: the layer exports must exist before either function uses them. Each package's run (2.5, 4.6, 5.8, 6.5) gates its commit. Task 10.3 gates the hand-over. Task 13 runs after the hand-over and before the Owner's `MANUAL.md` run. Task 12 starts only after the Owner's report in task 11. Tasks 6.1 to 6.3 and tasks 7 and 8.1 to 8.3 touch different files and may run in any order.
 
 ## Notes
 

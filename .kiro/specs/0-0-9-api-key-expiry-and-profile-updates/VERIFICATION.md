@@ -118,3 +118,81 @@ These are outside the agents' authority (W1). None is done.
 - [ ] Replace `Mcp_PostDeployTestVerifyApiKey` on each stage before its key expires (a legacy key expires on the later of its creation + 120 days and `2027-01-31`), with the steps in `docs/admin-ops/post-deploy-verification.md`. Reason: it is an SSM SecureString per stage that holds a real key, and agents make no AWS calls.
 - [ ] Before release: date the CHANGELOG heading and run the prepare-release skill, which now checks that the Grace date is at least 30 days after the release date. Reason: release dates and release preparation belong to the Owner.
 - [ ] Promote to `beta` and `main`, and tell users with existing keys about the Grace date. Reason: promotion is a deployment decision, and notifying users is outside the repository.
+
+## Agent-deploy run on `test`
+
+Task 13, under W2. The Run file is [agent-run.json](agent-run.json).
+
+### Summary
+
+| Item | Value |
+|------|-------|
+| Kit version | `1.0.0` |
+| Policy | `agent-run-policy @1` |
+| Run ID | `20261223t180328z` |
+| Spec | `0-0-9-api-key-expiry-and-profile-updates` |
+| Identity kind | `test`: agent role (`AgentReadOnly`). `beta`: agent role (`AgentReadOnly`). No transition mode |
+| Started (UTC) | `2026-12-23T18:03:28Z` |
+| Finished (UTC) | not yet |
+| Outcome | in progress (task 13.1 done, task 13.2 local gate passed) |
+
+The range `origin/test..dev` (`94e0f8f..19ad7e1`) holds 99 paths. Besides this spec's eight commits, it carries commits that are already on `origin/dev` or `origin/main` and belong to no spec: `12bbadb` (steering trim, 11 files under `.kiro/steering/`) and the Dependabot bumps merged into `main` (the `package.json` and `package-lock.json` files of the Lambda packages, layers, `src/static`, and `tests/*`). The `rideAlong` list names each of them. `ad local ride-along origin/test dev` printed `ride-along ok`.
+
+### Preflight
+
+Run at `2026-12-23T18:04:28Z`. No `STOP` and no `WARN`.
+
+```text
+ok    kit 1.0.0 checksum, manifest agent-deploy@1
+ok    tools bash 5.2 node 24 aws 2 git 2.43 curl 8.5 python3 3.12
+ok    kiro version not read
+ok    .env-test mode 0600 ignored names match
+ok    .env-beta mode 0600 ignored names match
+ok    agent environment holds no manifest variable
+ok    rule snippet installed (54 rules)
+ok    hook enabled mode enforce
+ok    refs on dev; dev ahead 8; test level with origin/test; beta level with origin/beta
+ok    test account check
+ok    test names: 19 exist
+ok    test templates: pipeline@2: template pipeline v2.0.25; network@0.2: template network v0.2.0; storage-s3-oac-for-cloudfront@0.2: template storage-s3-oac-for-cloudfront v0.2.0
+ok    test secrets: 2 resolved
+ok    test probe: 14 reads ok, 13 writes denied
+ok    test identity: AgentReadOnly role
+ok    test idle
+ok    beta account check
+ok    beta names: 19 exist
+ok    beta templates: pipeline@2: template pipeline v2.0.25; network@0.2: template network v0.2.0; storage-s3-oac-for-cloudfront@0.2: template storage-s3-oac-for-cloudfront v0.2.0
+ok    beta secrets: 1 resolved
+ok    beta probe: 14 reads ok, 13 writes denied
+ok    beta identity: AgentReadOnly role
+ok    beta idle
+ok    extensions: none changed
+```
+
+DF decisions in force (from the Run file, applied without asking, `agent-run-policy §11`):
+
+| ID | Question | Default |
+|----|----------|---------|
+| DF1 | The `test` pipeline is busy when `prepush` runs | Run `ad test idle` once, then `prepush` again. Still busy is a stop |
+| DF2 | Build or PostDeploy fails on `test` | Record `build-failure` and `build-lines`, make no corrective push, stop, and list the fix as an Owner task |
+| DF3 | `ad test request discover` returns a status other than 200 | Record it, send no second request, continue with the read-only checks |
+| DF4 | A local gate failure is in `knownFlakes` | Rerun the file alone with its seed, as the skill says |
+
+### Local gate
+
+`ad local gate all TEST`, finished at `2026-12-23T18:08:02Z`, on `dev` at `19ad7e1` with the uncommitted spec files `agent-run.json`, `tasks.md`, and `VERIFICATION.md` (no code or test). It printed `gate ok`. No failure, so no `flake re-run` line and no DF4 rerun. The spec names only `TEST`, so `PROD` was not run.
+
+| Package | Environment | Lint exit | Test Suites | Tests | Jest exit | Jest processes before and after |
+|---------|-------------|-----------|-------------|-------|-----------|---------------------------------|
+| `application-infrastructure/build-scripts` (python-unittest) | TEST | not run (no lint step for this kind) | `Ran 127 tests in 0.577s`, `OK` | 127 | `unittest exit=0` | not counted (no Jest) |
+| `application-infrastructure/tests/repo-checks` | TEST | `0` | `Test Suites: 27 passed, 27 total` | `Tests:       1372 passed, 1372 total` | `0` | `0` and `0` |
+| `application-infrastructure/src/lambda/auth-function` | TEST | `0` | `Test Suites: 47 passed, 47 total` | `Tests:       650 passed, 650 total` | `0` | `0` and `0` |
+| `application-infrastructure/src/lambda/cleanup-function` | TEST | `0` | `Test Suites: 2 passed, 2 total` | `Tests:       18 passed, 18 total` | `0` | `0` and `0` |
+| `application-infrastructure/src/lambda/doc-indexer` | TEST | `0` | `Test Suites: 36 passed, 36 total` | `Tests:       561 passed, 561 total` | `0` | `0` and `0` |
+| `application-infrastructure/src/lambda/read-function` | TEST | `0` | `Test Suites: 205 passed, 205 total` | `Tests:       2495 passed, 2495 total` | `0` | `0` and `0` |
+| `application-infrastructure/src/lambda/s3-vectors-provisioner` | TEST | `0` | `Test Suites: 2 passed, 2 total` | `Tests:       36 passed, 36 total` | `0` | `0` and `0` |
+| `application-infrastructure/src/lambda/layers/doc-ai-common` | TEST | `0` | `Test Suites: 12 passed, 12 total` | `Tests:       247 passed, 247 total` | `0` | `0` and `0` |
+| `application-infrastructure/src/lambda/layers/search-common` | TEST | `0` | `Test Suites: 3 passed, 3 total` | `Tests:       40 passed, 40 total` | `0` | `0` and `0` |
+| `application-infrastructure/src/lambda/layers/tier-common` | TEST | `0` | `Test Suites: 10 passed, 10 total` | `Tests:       378 passed, 378 total` | `0` | `0` and `0` |
+
+`application-infrastructure/src/static` is not a gate package in the Manifest, so `ad local gate` does not run it. Its last full run is the task 10.3 gate at `cfbd3ec` (`Test Suites: 19 passed, 19 total`, `Tests:       378 passed, 378 total`, ESLint exit 0). `git diff --name-only cfbd3ec..19ad7e1` lists only `CHANGELOG.md`, `TODO.md`, and this spec's `VERIFICATION.md` and `tasks.md`, so that result still covers the code pushed to `test`.

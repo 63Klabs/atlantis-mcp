@@ -1,0 +1,72 @@
+{
+  "policy": "@1",
+  "commitPrefix": "0-0-9-api-key-expiry-and-profile-updates:",
+  "rideAlong": [
+    ".kiro/specs/0-0-9-api-key-expiry-and-profile-updates/**",
+    ".kiro/skills/prepare-release/SKILL.md",
+    ".kiro/steering/documentation-standards-common.md",
+    ".kiro/steering/documentation-standards-jsdoc.md",
+    ".kiro/steering/documentation-standards-markdown.md",
+    ".kiro/steering/secure-coding-cicd.md",
+    ".kiro/steering/secure-coding-core.md",
+    ".kiro/steering/secure-coding-practices.md",
+    ".kiro/steering/secure-coding-python.md",
+    ".kiro/steering/test-execution-core.md",
+    ".kiro/steering/test-execution-monitoring.md",
+    ".kiro/steering/test-harness-for-private-classes-and-methods.md",
+    ".kiro/steering/test-requirements.md",
+    "ARCHITECTURE.md",
+    "CHANGELOG.md",
+    "PRIVACY.md",
+    "TODO.md",
+    "application-infrastructure/src/lambda/auth-function/**",
+    "application-infrastructure/src/lambda/read-function/**",
+    "application-infrastructure/src/lambda/layers/tier-common/**",
+    "application-infrastructure/src/lambda/*/package.json",
+    "application-infrastructure/src/lambda/*/package-lock.json",
+    "application-infrastructure/src/lambda/layers/*/package.json",
+    "application-infrastructure/src/lambda/layers/*/package-lock.json",
+    "application-infrastructure/src/static/package.json",
+    "application-infrastructure/src/static/package-lock.json",
+    "application-infrastructure/src/static/public/forgot-password/index.html",
+    "application-infrastructure/src/static/public/login/index.html",
+    "application-infrastructure/src/static/public/profile/index.html",
+    "application-infrastructure/src/static/tests/**",
+    "application-infrastructure/template.yml",
+    "application-infrastructure/template-openapi-spec.yml",
+    "application-infrastructure/tests/*/package.json",
+    "application-infrastructure/tests/*/package-lock.json",
+    "docs/admin-ops/post-deploy-verification.md",
+    "docs/admin-ops/user-management.md",
+    "docs/admin-ops/voucher-management.md",
+    "docs/developer/post-deploy-verification.md",
+    "docs/developer/release-process.md",
+    "docs/end-user/integration/README.md",
+    "docs/end-user/troubleshooting/README.md"
+  ],
+  "modules": ["core", "traffic"],
+  "caps": { "requestsPerStageHour": 5, "correctivePushes": 0 },
+  "extensions": [],
+  "decisions": [
+    {
+      "id": "DF1",
+      "question": "The test pipeline is busy when prepush runs.",
+      "default": "Run ad test idle once, then run ad test prepush again. If it is still busy, stop the Run and record it."
+    },
+    {
+      "id": "DF2",
+      "question": "The Build or PostDeploy action fails on test.",
+      "default": "Record build-failure and build-lines for the failed action, make no corrective push, stop the Run, and list the fix as an Owner task."
+    },
+    {
+      "id": "DF3",
+      "question": "ad test request discover returns a status other than 200.",
+      "default": "Record the status, send no second request, and continue with the read-only checks."
+    },
+    {
+      "id": "DF4",
+      "question": "A local gate failure is in the Manifest knownFlakes list.",
+      "default": "Rerun the file alone with its recorded seed, as the agent-deploy skill says. A pass is not a reason to change code; a second failure is a stop."
+    }
+  ]
+}
