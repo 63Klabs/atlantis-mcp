@@ -254,7 +254,7 @@ Before and after each run, count Jest processes (`ps aux | grep -E "jest|node.*t
     - Message: `0-0-9-api-key-expiry-and-profile-updates: document key expiry, account lifetime, admin password changes, and the Grace date release check`
     - _Requirements: 19.5_
 
-- [ ] 9. Manual procedure and the Record skeleton (Phase 5)
+- [x] 9. Manual procedure and the Record skeleton (Phase 5)
   - [x] 9.1 Write `MANUAL.md` with the `manual-cli-tests` skill
     - Activate the `manual-cli-tests` skill and follow it. Run its `git check-ignore` step for `.env.sh`, `.state.sh`, and `.manual-results/` in this spec directory. If one is not ignored, add an explicit line for it to `.gitignore`
     - Write `env.sh.example` (empty values: `STAGE`, `AWS_PROFILE_NAME`, `USERS_TABLE`, `USER_POOL_ID`, `API_BASE`, and the tester's test-user variables) and `MANUAL.md` with checks M1 to M13 from Design, Testing Strategy. Derive values that the AWS CLI can look up (for example `PK` by `query` on `email-index`) instead of asking for them
@@ -271,13 +271,13 @@ Before and after each run, count Jest processes (`ps aux | grep -E "jest|node.*t
     - Sections from Design, Testing Strategy, Record: Summary; Local gate (filled in task 10.3); Manual checks M1 to M13 (empty, one row each); Deviations; Owner tasks (copied from the Owner tasks below, unchecked, each with its reason)
     - Fill in the baseline counts from task 1.2 and the changed or updated existing tests noted in tasks 4.5 and 5.7
     - _Requirements: 19.6_
-  - [-] 9.4 Commit the procedure
+  - [x] 9.4 Commit the procedure
     - Stage: `.gitignore` (only if changed in 9.1), this spec's `MANUAL.md`, `env.sh.example`, `VERIFICATION.md`, and `tasks.md`. Never stage `.env.sh`, `.state.sh`, or `.manual-results/`
     - Message: `0-0-9-api-key-expiry-and-profile-updates: manual verification procedure and record skeleton`
     - _Requirements: 19.1, 19.5_
 
 - [ ] 10. Changelog, TODO, full Local gate, and hand-over (Phase 5)
-  - [~] 10.1 Changelog
+  - [x] 10.1 Changelog
     - Repeat the version lookup in this task. Write only under the single `(unreleased)` heading; if it is not `## v0.0.9 (unreleased)`, stop and ask the Owner
     - Categories in order **Fixed**, **Breaking Changes**, **Added**, with the content of Design 10. The Breaking Changes entry states the Grace date `2027-01-31` and tells operators to replace `Mcp_PostDeployTestVerifyApiKey`; sub-bullets for `tier-common`, `read-function`, `auth-function`, `template.yml`, and the static pages
     - Release ranges in the Fixed entry come from `git log` and the dated headings (for example, find the release that first added the login page's `authenticateUser` call and the profile's tier end date). Do not guess
@@ -285,20 +285,20 @@ Before and after each run, count Jest processes (`ps aux | grep -E "jest|node.*t
     - Do not change component versions in `package.json` files, write a release date, or add intro text
     - Work through the "Before finishing" list of the changelog convention
     - _Requirements: 17.2, 20.1 to 20.4_
-  - [~] 10.2 TODO
+  - [x] 10.2 TODO
     - In `TODO.md` under `## 0-0-9`, change the two `[~]` items ("Ensure keys expire after 120 days, …" and "Ensure all API keys expire even when used. …") to `[x]`
     - Keep the Far Out item "Supplement api key with better auth …" unchanged
     - _Requirements: 20.5_
-  - [~] 10.3 Full Local gate
+  - [x] 10.3 Full Local gate
     - Whole suite and ESLint in `LAMBDA/layers/tier-common`, `LAMBDA/read-function`, `LAMBDA/auth-function`, `LAMBDA/cleanup-function`, and `STATIC`, one at a time, with the process counts before and after
     - `cmp` the two loaders
     - Record in `VERIFICATION.md`, per package, the `Test Suites:` and `Tests:` lines, the ESLint result, and the commit hash tested. Any failure: fix, commit through the scan, and rerun the gate
     - _Requirements: 18.6, 19.5_
-  - [~] 10.4 Scope review
+  - [x] 10.4 Scope review
     - `git diff --name-only 9db956f..HEAD` plus the staged files list only files named in design.md, their tests, the documents of Design 8, `.gitignore`, `CHANGELOG.md`, `TODO.md`, and this spec's files
     - No file under `LAMBDA/cleanup-function`, no buildspec, and no `package.json` changed; `template.yml` changed only in `UsersTableAuthRead`
     - _Requirements: 22.1 to 22.3_
-  - [~] 10.5 Final commit
+  - [-] 10.5 Final commit
     - Stage: `CHANGELOG.md`, `TODO.md`, this spec's `VERIFICATION.md` and `tasks.md`
     - Message: `0-0-9-api-key-expiry-and-profile-updates: changelog, TODO, and local gate record`
     - `git status --short` still shows the files from task 1.1 that are not this spec's, untouched

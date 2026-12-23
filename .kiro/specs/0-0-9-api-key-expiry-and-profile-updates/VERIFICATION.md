@@ -9,7 +9,7 @@ Record for [requirements.md](requirements.md) Requirement 19.6 and [design.md](d
 | Spec | `0-0-9-api-key-expiry-and-profile-updates` |
 | Starting state | Branch `dev`, HEAD `9db956f`. No modified files from outside this spec. Only this spec's `tasks.md` and `tasks.meta.json` were untracked |
 | Baseline (task 1.2, before any edit) | All five packages passed, ESLint exit 0 (counts in the Local gate table) |
-| Local gate (task 10.3) | Not yet run |
+| Local gate (task 10.3) | Passed at `cfbd3ec`, all five packages, ESLint exit 0 in each, loaders identical (see Local gate) |
 | Manual checks M1 to M13 | Not yet run (Owner task) |
 
 ### Commits so far
@@ -21,6 +21,8 @@ Record for [requirements.md](requirements.md) Requirement 19.6 and [design.md](d
 | `9e39cde` | Auth function |
 | `2262139` | Static site |
 | `a99bc0b` | OpenAPI spec and documentation |
+| `25d7c40` | Manual verification procedure and record skeleton |
+| `cfbd3ec` | Fix for a flaky CP14 property test (found by the gate) |
 
 The commits for the manual procedure (task 9.4) and for the changelog, TODO, and gate record (task 10.5) are added when made.
 
@@ -50,16 +52,20 @@ Baseline counts come from task 1.2 (before any edit). The "After" columns and th
 
 | Package | Baseline suites | Baseline tests | Baseline ESLint | After: `Test Suites:` | After: `Tests:` | After: ESLint | Commit tested |
 |---------|-----------------|----------------|-----------------|-----------------------|-----------------|---------------|---------------|
-| `src/lambda/layers/tier-common` | 5 | 277 | exit 0 | | | | |
-| `src/lambda/read-function` | 203 | 2441 (1 snapshot) | exit 0 | | | | |
-| `src/lambda/auth-function` | 46 | 559 | exit 0 | | | | |
-| `src/lambda/cleanup-function` | 2 | 18 | exit 0 | | | | |
-| `src/static` | 15 | 312 | exit 0 | | | | |
+| `src/lambda/layers/tier-common` | 5 | 277 | exit 0 | `Test Suites: 10 passed, 10 total` | `Tests:       378 passed, 378 total` | exit 0 | `cfbd3ec` |
+| `src/lambda/read-function` | 203 | 2441 (1 snapshot) | exit 0 | `Test Suites: 205 passed, 205 total` | `Tests:       2495 passed, 2495 total` (`Snapshots:   1 passed, 1 total`) | exit 0 | `cfbd3ec` |
+| `src/lambda/auth-function` | 46 | 559 | exit 0 | `Test Suites: 47 passed, 47 total` | `Tests:       650 passed, 650 total` | exit 0 | `cfbd3ec` |
+| `src/lambda/cleanup-function` | 2 | 18 | exit 0 | `Test Suites: 2 passed, 2 total` | `Tests:       18 passed, 18 total` | exit 0 | `cfbd3ec` |
+| `src/static` | 15 | 312 | exit 0 | `Test Suites: 19 passed, 19 total` | `Tests:       378 passed, 378 total` | exit 0 | `cfbd3ec` |
+
+Tested commit `cfbd3ec` (HEAD of local `dev`). The working tree also held uncommitted changes to `CHANGELOG.md` and `TODO.md` (documentation only, tasks 10.1 and 10.2) and this spec's `tasks.md`, `tasks.meta.json`, and `VERIFICATION.md`; none is code or a test.
+
+First gate run (at `25d7c40`): every package passed except `src/static`, where `tests/profile/profile-dates-property.jest.mjs` (CP14) failed once (`Tests: 1 failed, 377 passed, 378 total`). Cause: a test defect. `fc.date` in `src/static`'s fast-check 4.9.0 can draw an Invalid Date unless `noInvalidDate: true` is set, and `toISOString()` then throws `RangeError: Invalid time value`. The test draws a random seed each run, so it failed in one full run, passed on the next single run, and failed again on a rerun with seed `466994552`. The product code was not at fault. The fix (commit `cfbd3ec`) adds `noInvalidDate: true`; the same seed now passes, and 25 further runs of the file passed. `lambda/*` packages use fast-check 3.23.2, where the option defaults to on, so they are not affected. The whole gate was then rerun at `cfbd3ec`, which gave the counts above.
 
 | Check | Result |
 |-------|--------|
-| Jest processes before and after each run | |
-| `cmp` of the two `tier-common-loader.js` copies | |
+| Jest processes before and after each run | 0 before and 0 after, for each of the five packages (`ps aux \| grep -E "jest\|node.*test" \| grep -v grep \| wc -l`) |
+| `cmp` of the two `utils/tier-common.js` loaders (read-function and auth-function) | Identical (exit 0) |
 
 ## Manual checks
 
