@@ -5,8 +5,10 @@ All notable changes to the 63Klabs Atlantis MCP Server will be documented in thi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## v0.0.9 (unreleased)
+## v0.0.9 (2026-12-24)
+
 ### Fixed
+
 - **`login` page, `forgot-password` page: an administrator-forced password change completes at sign-in** - When an administrator required a user to change their password, signing in showed the alert `n.newPasswordRequired is not a function` and the user could not sign in. The login page now shows a new-password step with a notice that an administrator requires a new password. The user sets the password there and goes on to the profile. When the administrator used the code-based reset, the login page tells the user and sends them to the forgot-password page with the email filled in. Affects v0.0.3 through v0.0.8. No operator action is needed. [Spec: 0-0-9-api-key-expiry-and-profile-updates](.kiro/specs/0-0-9-api-key-expiry-and-profile-updates/) addresses [#10](https://github.com/63Klabs/atlantis-mcp/issues/10)
   - `src/static` login page: the page passes a `newPasswordRequired` callback to `authenticateUser`, as the Cognito SDK requires. The new password is checked with the same rules as registration.
   - `src/static` forgot-password page: reads an optional `admin-reset` query parameter to show why the user was sent there. Without it the page behaves as before.
@@ -14,7 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`profile` page, `auth-function`: the profile shows correct tier end dates** - The profile page could show "Invalid Date" as the tier end date when the stored date could not be read, and could show an end date that had already passed next to a tier that had lapsed or been restored. The tier section now shows when the tier in force ends, or no date when it has none, and never "Invalid Date". Affects v0.0.3 through v0.0.8; the restored-tier case affects v0.0.7 through v0.0.8. No user or operator action is needed. [Spec: 0-0-9-api-key-expiry-and-profile-updates](.kiro/specs/0-0-9-api-key-expiry-and-profile-updates/)
   - `auth-function`: the profile response returns `tierExpiresAt` as the end of the tier in force, in ISO 8601 UTC, or `null`. `createdAt` is now documented as the time the current key was issued.
   - `tier-common` layer: new `resolveTierTimeline` in `effective-tier.js` gives the tier in force, its end, the tier that follows, and that tier's end.
+
 ### Breaking Changes
+
 - **API keys expire 120 days after issue, whether or not they are used** - A key now stops working 120 days after it is issued (registration or regeneration). Using the key, redeeming a voucher, or an administrator's tier change no longer extends it. A request with an expired or malformed key is refused with HTTP `401`, error code `-32001`, and the message `API key expired`. Before, a key used at least once in 90 days never expired. Existing keys expire on the later of 120 days after their creation and the Grace date `2027-01-31`, so no existing key stops working before then. Users must regenerate their key from the profile page before it expires. Operators must replace the post-deploy verification key `Mcp_PostDeployTestVerifyApiKey`, which expires like any other key; see `docs/admin-ops/post-deploy-verification.md`. [Spec: 0-0-9-api-key-expiry-and-profile-updates](.kiro/specs/0-0-9-api-key-expiry-and-profile-updates/)
   - **Account lifetime:** the stored `ttl` now sets the account's lifetime and no longer the key's. An account, with its tier and sign-in, is kept 90 to 120 days after the last of these: an authenticated API request with a valid key, the write-back of a lapsed tier, signing in to the profile, key regeneration, voucher redemption, or an administrator's tier change. A request with an expired or unknown key, or a failed sign-in, does not extend it. When you change a tier by hand, keep setting `ttl` 120 days ahead and do not write `keyExpiresAt`.
   - `tier-common` layer: new `key-expiry.js` holds the 120-day key lifetime, the account lifetime and renewal rules, and the Grace date (`LEGACY_KEY_GRACE_DATE`). Both loaders (`read-function/utils/tier-common.js`, `auth-function/utils/tier-common.js`) expose it.
@@ -24,12 +28,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `src/static` profile page: shows the key and tier end dates; see Added.
   - `PRIVACY.md`, `ARCHITECTURE.md`, and the admin, end-user, and troubleshooting documents describe the 120-day key and the account lifetime. `PRIVACY.md` no longer says 180 days.
   - **Release step:** the `prepare-release` skill and `docs/developer/release-process.md` now check that the Grace date is at least 30 days after the release date, and stop the release when it is not.
+
 ### Added
+
 - **Key and tier dates on the profile, and the `X-MCP-Key-Expires` header** - The profile page shows when the current API key ends, with a notice when it ends within 14 days or has ended, and when the current tier ends. When another tier follows (for example a `paid` tier after a voucher), a "Then:" line shows that tier and its end date. The "Upgrade to Paid Tier" section no longer shows to a user on the `paid` or `private` tier. Every response to a request with a valid key, including `429`, carries `X-MCP-Key-Expires` with the key's end as an ISO 8601 UTC time, so a client can warn before its key stops working. [Spec: 0-0-9-api-key-expiry-and-profile-updates](.kiro/specs/0-0-9-api-key-expiry-and-profile-updates/)
   - `auth-function`: the profile response gains `keyExpiresAt`, `keyState` (`active`, `expired`, or `malformed`), `memberSince`, `nextTier`, and `nextTierExpiresAt`.
   - `read-function`: `X-MCP-Key-Expires` is not sent for a request with no key, an unknown key, or a refused key.
   - `template-openapi-spec.yml`: documents the new profile fields, the `401` response and the header on `/mcp/v1`, and the new `KeyRegenerateResponse` and `VoucherRedeemResponse` schemas.
   - `docs/end-user/integration/README.md`, `docs/end-user/troubleshooting/README.md`: describe the header and add "Problem: HTTP 401 API key expired".
+
 ## v0.0.8 (2026-12-21)
 
 ### Security
@@ -42,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`template.yml`: no API Gateway grant on the Read function's `$LATEST`** - API Gateway can no longer invoke the Read function's unqualified ARN (`$LATEST`), because the unused `ReadLambdaPermission` grant for every method and path of the API was removed. Requests to `/mcp/v1` go through the `live` alias and are not affected, so no action is needed; this affects v0.0.1 through v0.0.7. [Spec: 0-0-8-remove-read-lambda-permission](.kiro/specs/0-0-8-remove-read-lambda-permission/)
 
 ### Fixed
+
 - **`buildspec.yml`: Build stage fails when a Lambda test or production audit fails** - In each Lambda function and layer, a failing test or a high-severity production `npm audit` finding did not fail the Build stage, because CodeBuild judges a multi-line command by its last command. The build now stops at the failing package, before anything deploys. Affects v0.0.6 through v0.0.7. Run each package's tests before you push. [Spec: 0-0-8-prune-tests-and-ensure-automation](.kiro/specs/0-0-8-prune-tests-and-ensure-automation/)
   - `docs/developer/testing.md` was rewritten. It described scripts, paths, and an install location that no longer exist.
 - **`read-function`, `auth-function`, `tier-common` layer: each tier has its own rate-limit count** - A user's rate-limit count was stored in one record per window with no tier in its key, so after a tier change (voucher, admin change, or a lapse, including a lapsed `private` tier restoring `paid`) the user kept counting down the old tier's record, and `X-RateLimit-Remaining` could be above `X-RateLimit-Limit`. Each tier now has its own count: a tier change starts a fresh count for the new tier, and returning to an earlier tier in the same window continues that tier's count. `X-RateLimit-Remaining` and the profile's `remaining` are never above the limit. Affects v0.0.3 through v0.0.7. No user or operator action is needed. [Spec: 0-0-8-rate-limit-record-shared-across-tiers](.kiro/specs/0-0-8-rate-limit-record-shared-across-tiers/)
