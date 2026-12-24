@@ -160,22 +160,29 @@ Every package is audited in the stage that tests it. The production scope (`--om
 
 ## Dev-tool overrides
 
-Twelve `package.json` files carry an `overrides` entry that raises a transitive dev dependency above what its parents declare. The entries exist to clear Dependabot alerts that no parent release fixes yet. They affect test and lint tooling only; no deployed Lambda, layer, or page contains these packages.
+Twelve `package.json` files carry `overrides` entries that raise a transitive dev dependency above what its parents declare. The entries exist to clear Dependabot alerts that no parent release fixes yet. They affect test and lint tooling only; no deployed Lambda, layer, or page contains these packages. Each entry is in all 12 projects with a `package.json` and lockfile: the 8 under `application-infrastructure/src/lambda/` (functions and layers), `src/static`, `tests/repo-checks`, `tests/postdeploy-verify`, and `tests/postdeploy`.
 
-| Override | Projects | Why | Remove when |
-|----------|----------|-----|-------------|
-| `"minimatch": "^11.0.12"` | All 12 projects with a `package.json` and lockfile: the 8 under `application-infrastructure/src/lambda/` (functions and layers), `src/static`, `tests/repo-checks`, `tests/postdeploy-verify`, and `tests/postdeploy` | `eslint`, `@eslint/config-array`, `glob`, and `test-exclude` cap `minimatch` at 10.x or 9.x, and versions before 11.0.1 are affected by [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) | The latest `eslint`, `@eslint/config-array`, `test-exclude`, and the `glob` that `@jest/reporters` uses all declare a `minimatch` range that includes 11.x |
+| Override | Why | Remove when |
+|----------|-----|-------------|
+| `"minimatch": "^11.0.12"` | `test-exclude` (through `babel-plugin-istanbul`) caps `minimatch` at 10.x in versions 7 and 8 and at 3.x in version 6, and the `glob` 7.x that `test-exclude` 6 uses caps it at 3.x. Versions before 11.0.1 are affected by [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249), and there is no fixed 10.x release. `eslint` 10.17.0 and `@eslint/config-array` 0.23.7 already accept 11.x | The latest `eslint`, `@eslint/config-array`, `test-exclude`, and the `glob` that `@jest/reporters` uses all declare a `minimatch` range that includes 11.x |
+| `"glob@>=9": "^14.0.6"` | `@jest/reporters`, `jest-config`, and `jest-runtime` 30.4.x use `glob` 10.x and 30.5.x use 13.x, and `test-exclude` 7 uses 10.x. Versions 9.0.0 to 13.0.6 are affected by [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), and 13.0.5 to 14.0.5 by [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c), so no version that Jest accepts is clear of both. The `>=9` selector leaves the `glob` 7.x under `test-exclude` 6 alone, because it is not affected and has a different API | Jest's packages and `test-exclude` declare a `glob` range that includes 14.0.6 or later |
 
-Because an override is not a dependency entry, `npm audit fix` leaves it alone, and the `audit-update-npm-packages` skill neither updates nor removes it. Check it by hand in each prepare pass:
+> **Note**: With the `minimatch` override, `jest --coverage` fails in the projects that still resolve `test-exclude` 6 (`minimatch is not a function`), because `test-exclude` 6 calls the default export that `minimatch` 11 removed. `npm test` and the buildspec do not collect coverage, so the suites are not affected.
+
+Because an override is not a dependency entry, `npm audit fix` leaves it alone, and the `audit-update-npm-packages` skill neither updates nor removes it. Check both by hand in each prepare pass:
 
 ```bash
 npm view eslint dependencies.minimatch
 npm view @eslint/config-array dependencies.minimatch
 npm view test-exclude dependencies.minimatch
 npm view glob dependencies.minimatch
+npm view @jest/reporters dependencies.glob
+npm view jest-config dependencies.glob
+npm view jest-runtime dependencies.glob
+npm view test-exclude dependencies.glob
 ```
 
-When every parent accepts 11.x, delete the `overrides` key from the 12 files, run `npm install --include=dev` in each project, and confirm with `npm ls minimatch` and `npm audit`.
+When an override's condition is met, delete that entry from the 12 files (and the `overrides` key once it is empty), run `npm install --include=dev` in each project, and confirm with `npm ls minimatch glob --all` and `npm audit`.
 
 The 11 Dependabot alerts for `deepmerge` ([GHSA-gcqx-w48m-w2h4](https://github.com/advisories/GHSA-gcqx-w48m-w2h4)) were dismissed as a tolerable risk, because no patched release exists and the only caller is `jest-config` merging maintainer-written configuration. GitHub does not reopen a dismissed alert when a fix appears, so check at each release:
 
